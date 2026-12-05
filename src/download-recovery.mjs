@@ -74,3 +74,29 @@ export async function inspectRecoveryTrial(plan,dir,{downloadRoot,libraryRoot,se
  const report={schemaVersion:1,bundle:plan.bundle,libraryRoot:roots.libraryRoot,stagingDirectory:dir,planHash:planHash(plan),inspectedAt:new Date().toISOString(),filesInspected:results.length,archivesInspected:results.filter(r=>r.members).length,archiveMembers:results.reduce((n,r)=>n+(r.memberCount??0),0),results,issues:plan.issues.filter(x=>!x.includes('No transfer or publication is authorised')),coverageVerified:false,extractionPerformed:false,publicationPerformed:false};
  return report;
 }
+
+export async function extractRecoveryTrial(plan,dir,options={}){
+ const inspection=await inspectRecoveryTrial(plan,dir,options);
+ const {extractInspectedTrial}=await import('./archive-extraction.mjs');
+ return extractInspectedTrial(inspection,options);
+}
+
+// Reuse only reports in a real, isolated extraction directory. Reconcile each
+// record with a fresh archive listing, then re-hash every extracted file.
+export async function findExtractionReports(plan,dir,options={}){
+ const roots=await safeTrialRoots(options.downloadRoot,options.libraryRoot);await prior(dir,roots,plan);const matches=[];
+ for(const e of await readdir(dir,{withFileTypes:true})){if(!e.isDirectory()||!/^extracted-[A-Za-z0-9]+$/.test(e.name))continue;const path=join(dir,e.name);try{if(!pathEqual(await realpath(path),path))continue;const doc=await readJSON(join(path,'extraction-report.json'));if(doc?.extractionVerified===true&&doc.bundle===plan.bundle&&doc.planHash===planHash(plan)&&doc.extractionDirectory===path&&doc.stagingDirectory===dir&&pathEqual(doc.libraryRoot,roots.libraryRoot)&&doc.publicationPerformed===false&&doc.coverageVerified===false)matches.push({directory:path,files:doc.filesVerified});}catch{}}
+ return matches;
+}
+export async function classifyRecoveryTrial(plan,dir,extractionDirectory,options={}){
+ const matches=await findExtractionReports(plan,dir,options);if(!matches.some(m=>m.directory===extractionDirectory))throw Error('No compatible verified extraction report.');
+ const inspection=await inspectRecoveryTrial(plan,dir,options),doc=await readJSON(join(extractionDirectory,'extraction-report.json'));
+ const {fingerprint}=await import('./archive-extraction.mjs');const {classifyExtracted}=await import('./file-classification.mjs');
+ const expected=new Map();for(const r of inspection.results)for(const m of r.members??[{path:r.filename,bytes:r.bytes,crc32:null}])expected.set(JSON.stringify([r.id,m.path]),{source:r,member:m});
+ if(!Array.isArray(doc.results)||doc.results.length!==expected.size||doc.filesVerified!==expected.size)throw Error('Extraction report does not match archive member count.');
+ const names=new Set();let bytes=0;for(const r of doc.results){const key=JSON.stringify([r.sourceId,r.originalPath]),e=expected.get(key);if(!e||r.sourceFilename!==e.source.filename||r.sourceSHA256!==e.source.sha256||r.bytes!==e.member.bytes||!/^\d{6}\.[a-z0-9]{1,12}$/.test(r.extractedName)||names.has(r.extractedName)||!pathEqual(await realpath(extractionDirectory),extractionDirectory))throw Error('Extraction record does not match verified source.');
+ const actual=await fingerprint(join(extractionDirectory,r.extractedName));if(actual.bytes!==r.bytes||actual.sha256!==r.sha256||actual.crc32!==r.crc32||e.member.crc32&&actual.crc32!==e.member.crc32||!e.source.members&&actual.sha256!==e.source.sha256)throw Error('Extracted file changed or failed source verification.');
+ expected.delete(key);names.add(r.extractedName);bytes+=r.bytes;options.progress?.({filename:r.originalPath});}
+ if(expected.size||bytes!==doc.bytesVerified)throw Error('Extraction report totals differ from source.');
+ const result=classifyExtracted(inspection,doc,plan);await saveJSON(extractionDirectory,'classification-report.json',result);return result;
+}

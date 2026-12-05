@@ -1,5 +1,5 @@
 import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prepareSync,savedPlanContext,snapshotFingerprint,savedBundleRows,assertLegacyPresence} from '../src/library-sync.mjs';
-import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial} from '../src/download-recovery.mjs';
+import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial} from '../src/download-recovery.mjs';
 import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/download-engine.mjs';
 import {planScript, buildDownloadPlan, assertSavedPlanEligibility} from '../src/download-plan.mjs';
 import { app, BrowserWindow, session, ipcMain, dialog, Menu } from 'electron';
@@ -220,7 +220,7 @@ function assertLegacyReady(settings,url,legacy,evidence){
  const i=inv.bundles.filter(r=>bundleUrl(r.url)===url),entries=q.entries.filter(r=>bundleUrl(r.url)===url);
  if(i.length!==1||entries.length!==1||i[0].status!=='pending'||entries[0].status!=='pending'||entries[0].queue_state!=='ready'||(i[0].queue_state&&i[0].queue_state!=='ready')||missing.recovery_queue.some(r=>bundleUrl(r.url)===url)||['bundle','category','release_date','bundle_path'].some(k=>i[0][k]!==entries[0][k]))throw new Error('Legacy inventory and queue do not confirm this bundle is ready.');
 }
-async function inspectTrial(raw){
+async function inspectTrial(raw,extract=false,classify=false){
  const url=bundleUrl(raw),review=reviewedPlan,{settings,record,fingerprint}=savedContext(url),legacy=localInventory().records.get(url);
  if(busy||!review||review.plan.bundle!==url||fingerprint!==review.fingerprint||JSON.stringify(settings)!==JSON.stringify(review.settings))throw Error('Generate a fresh download plan before inspecting staging.');
  assertSavedPlanEligibility(record,legacy,url);assertLegacyPresence(record,legacy);assertTrialStatus(record,legacy);assertLegacyReady(settings,url,legacy);
@@ -230,9 +230,10 @@ async function inspectTrial(raw){
  const matches=(await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,review.plan)).filter(m=>!m.legacy&&m.verified===m.selected);
  if(!matches.length)throw Error('No fully verified compatible staging trial found. No downloads started.');
  if(matches.length>8)throw Error('Too many matching trials; review staging manually.');
- const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...matches.map((m,i)=>`Inspect trial ${i+1}`)],defaultId:0,cancelId:0,message:'Inspect verified staged content?',detail:matches.map((m,i)=>`${i+1}. ${m.directory}`).join('\n')+'\nRead-only inspection; no download, extraction or publication.'});
+ const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...matches.map((m,i)=>`${classify?'Classify':extract?'Extract':'Inspect'} trial ${i+1}`)],defaultId:0,cancelId:0,message:classify?'Classify existing extracted files?':extract?'Extract verified staged content?':'Inspect verified staged content?',detail:matches.map((m,i)=>`${i+1}. ${m.directory}`).join('\n')+(classify?'\nReuse existing extraction; no downloads, extraction or publication.':extract?'\nExtract to a new isolated staging folder only. No downloads or publication.':'\nRead-only inspection; no download, extraction or publication.')});
  if(choice.response===0)return {cancelled:true};const chosen=matches[choice.response-1];if(!chosen)throw Error('Invalid staging choice.');
- const result=await inspectRecoveryTrial(review.plan,chosen.directory,{...settings,sevenZip,progress:r=>{notice='Inspecting staged file: '+r.filename;sendState();}});notice='Archive inspection complete; coverage remains unverified.';return result;
+ if(classify){const dirs=await findExtractionReports(review.plan,chosen.directory,settings);if(!dirs.length||dirs.length>8)throw Error('No compatible extraction reports, or too many to select safely.');const selection=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...dirs.map((_,i)=>`Classify extraction ${i+1}`)],defaultId:0,cancelId:0,message:'Select verified extraction',detail:dirs.map((d,i)=>`${i+1}. ${d.directory} (${d.files} files)`).join('\n')});if(selection.response===0)return {cancelled:true};const selected=dirs[selection.response-1];if(!selected)throw Error('Invalid extraction choice.');const report=await classifyRecoveryTrial(review.plan,chosen.directory,selected.directory,{...settings,sevenZip,progress:r=>{notice='Revalidating for classification: '+r.filename;sendState();}});notice=`Classification complete: ${report.classified} classified; ${report.reviewCount} for review; ${report.excluded} excluded. Coverage remains unverified.`;return report;}
+ const result=await (extract?extractRecoveryTrial:inspectRecoveryTrial)(review.plan,chosen.directory,{...settings,sevenZip,progress:r=>{notice=(r.member?'Extracting '+r.member:'Inspecting staged file: '+r.filename);sendState();}});notice=extract?'Extraction verified; coverage remains unverified.':'Archive inspection complete; coverage remains unverified.';return result;
  }finally{busy=false;sendState();}
 }
 async function downloadTrial(raw){
@@ -276,7 +277,9 @@ async function start(){
  handle('catalogue:preview',previewBundle);
  handle('catalogue:plan',previewDownloadPlan);
  handle('catalogue:download-trial',downloadTrial);
- handle('catalogue:inspect-trial',inspectTrial);
+ handle('catalogue:inspect-trial',raw=>inspectTrial(raw));
+ handle('catalogue:extract-trial',raw=>inspectTrial(raw,true));
+ handle('catalogue:classify-trial',raw=>inspectTrial(raw,false,true));
  handle('catalogue:cancel-trial',()=>{trialController?.abort();return {requested:!!trialController};});
  handle('catalogue:saved',currentSnapshot);
  handle('catalogue:classification-rows',classificationRows);

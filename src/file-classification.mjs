@@ -1,0 +1,50 @@
+import {memberKind} from './archive-inspection.mjs';
+const norm=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const scales=s=>[...new Set([...String(s).matchAll(/(?:\d+\s*mm|epic[ _-]*scale)/gi)].map(m=>m[0].toLowerCase().startsWith('epic')?'Epic Scale':`${parseInt(m[0])} mm`))];
+const uniq=a=>[...new Set(a.filter(Boolean))];
+const nameOnly=p=>p.split('/').at(-1);
+const stem=p=>norm(nameOnly(p).replace(/\.[^.]+$/,''));
+const variantOf=(p,kind)=>{
+ if(kind==='Lychee'||kind==='Chitubox')return kind;
+ if(kind!=='printable')return null;
+ if(/\.3mf$/i.test(p))return '3MF';
+ const text=p.replace(/[^a-z0-9]/gi,'').toLowerCase();
+ if(/unsupported|nosupports?/.test(text)){const other=text.replace(/unsupported|nosupports?/g,'');if(/supported|readytoslice/.test(other))return null;return 'Unsupported';}
+ if(/readytoslice/.test(text))return 'Ready to Slice';
+ if(/supported|presupported/.test(text)){if(/hollow/.test(text)&&/solid/.test(text))return null;if(/hollow/.test(text))return 'Presupported Hollow';if(/solid/.test(text))return 'Presupported Solid';return 'Presupported';}
+ return null;
+};
+const approvedGaljin=new Map([
+ ['75mm_Galjin_Supported_Solid/75mm_RunicDruid_Base_Supported.stl','b9b68ad9604e3c2469465ba5574408f0bc0267f17036de25775dae4f0f39e1d9'],
+ ['75mm_Galjin_Supported_Solid/75mm_RunicDruid_Supported.stl','dec5ad35f410e5ae9adf476a998e3bfe5676f55b82ac927ed026ada5f525f81d']
+]);
+function aliases(c,plan){const out=[norm(c.model),norm(c.model.replace(/\bfreebie\b/ig,''))];for(const r of plan.rows){if(!r.contexts.some(x=>x.kind==='individual'&&x.modelId===c.modelId))continue;const raw=r.filename.replace(/\.[^.]+$/,'').replace(/(?:\d+\s*mm|epic[ _-]*scale)/gi,'').replace(/(?:ready[ _-]*to[ _-]*slice|un[ _-]*supported|no[ _-]*supports?|pre[ _-]*supported|supported|chitubox|lychee|slicer|hollow|solid|3mf)/gi,'');out.push(norm(raw));}return uniq(out).filter(a=>a.length>=5);}
+function identity(file,source,plan){const direct=source.contexts.filter(c=>['individual','reference'].includes(c.kind));const candidates=[...new Map((direct.length?direct:source.modelCandidates??[]).filter(c=>c.modelId&&c.model).map(c=>[c.modelId,c])).values()];
+ if(plan.bundle==='https://app.lootstudios.com/bundle/galjin-the-long-lived/'&&source.filename==='All_75mm_Galjin.zip'&&approvedGaljin.get(file.originalPath)===file.sha256&&candidates.some(c=>c.modelId==='8472'))return {model:candidates.find(c=>c.modelId==='8472'),evidence:'User verified Galjin RunicDruid alias, exact path and SHA-256 (2026-12-05)'};
+ if(direct.length&&candidates.length===1)return {model:candidates[0],evidence:'Individual supplier download context'};
+ const basename=stem(file.originalPath);const matches=candidates.filter(c=>aliases(c,plan).some(a=>basename.includes(a)));
+ if(matches.length===1)return {model:matches[0],evidence:'Archive filename and official download candidate'};
+ return {model:null,evidence:matches.length>1?'Multiple possible model identities':'Model identity not confirmed by filename or individual context'};
+}
+export function classifyExtracted(inspection,extraction,plan){
+ const sources=new Map(inspection.results.map(r=>[r.id,r]));const results=extraction.results.map(file=>{
+  const source=sources.get(file.sourceId);if(!source)throw Error('Unknown extracted source.');const kind=memberKind(file.originalPath);const row={...file,kind,modelId:null,model:null,group:null,material:null,scale:null,variant:null,role:null,status:'review',reasons:[],evidence:[]};
+  if(kind==='Lychee Lite (excluded)')return {...row,status:'excluded',role:'policy-excluded',evidence:['Lychee Lite excluded by permanent print scope']};
+  if(source.contexts.every(c=>c.kind==='supplement'))return {...row,status:'review',role:'supplement',reasons:['Supplementary packaging and scope require separate verification']};
+  if(!['printable','Lychee','Chitubox','image','documentation'].includes(kind))return {...row,reasons:['Unsupported or nested archive content requires review']};
+  const id=identity(file,source,plan);if(!id.model)return {...row,reasons:[id.evidence]};const m=id.model;row.modelId=m.modelId;row.model=m.model;row.group=m.group;row.evidence.push(id.evidence);
+  if(kind==='image'&&source.contexts.some(c=>c.kind==='reference'))return {...row,status:'classified',role:'reference'};
+  if(kind==='image'||kind==='documentation')return {...row,reasons:['Embedded reference or documentation purpose requires review']};
+  row.role='print';const context=source.contexts.filter(c=>['individual','bundle-archive','category-archive'].includes(c.kind)&&(!c.modelId||c.modelId===m.modelId));const mats=uniq(context.map(c=>c.material));const scaleContext=uniq(context.map(c=>c.scale));const pathScales=scales(file.originalPath);const allScales=uniq([...scaleContext,...pathScales]);
+  if(mats.length===1)row.material=mats[0];else row.reasons.push('Material not uniquely confirmed');
+  if(allScales.length===1)row.scale=allScales[0];else row.reasons.push('Scale absent or conflicting');
+  const v=variantOf(file.originalPath,kind);const cvs=uniq(context.map(c=>c.variant).filter(x=>x!=='Aggregate'&&!x.includes('(review)')));row.variant=v??(cvs.length===1?cvs[0]:null);
+  const pathText=file.originalPath.replace(/[^a-z0-9]/gi,'').toLowerCase();if(/unsupported|nosupports?/.test(pathText)&&/supported|readytoslice/.test(pathText.replace(/unsupported|nosupports?/g,'')))row.reasons.push('Conflicting support labels in archive path');
+  if(!row.variant)row.reasons.push('Print variant not confirmed');
+  if(v&&cvs.length&& !cvs.includes(v)&&!(cvs.includes('Presupported')&&v.startsWith('Presupported'))&&!(cvs.includes('Presupported')&&['Lychee','Chitubox'].includes(v)))row.reasons.push('Print variant conflicts with delivery context');
+  if(row.material==='Resin'&&row.variant==='3MF')row.reasons.push('3MF in Resin archive requires material review');
+  if(row.material==='FDM'&&['Lychee','Chitubox'].includes(row.variant))row.reasons.push('Resin slicer format in FDM archive requires review');
+  row.status=row.reasons.length?'review':'classified';return row;
+ });
+ return {schemaVersion:1,bundle:inspection.bundle,libraryRoot:inspection.libraryRoot,stagingDirectory:inspection.stagingDirectory,extractionDirectory:extraction.extractionDirectory,planHash:inspection.planHash,classifiedAt:new Date().toISOString(),filesVerified:results.length,classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length,results,issues:inspection.issues,coverageVerified:false,publicationPerformed:false};
+}

@@ -15,7 +15,8 @@ export function legacyRecords(doc){
   records.set(url,{url,title:text(r.bundle),category:allowedCategories.has(r.category)?r.category:null,releaseDate:/^\d{4}-(0[1-9]|1[0-2])$/.test(r.release_date)?r.release_date:null,legacyStatus:statusSet.has(r.status)?r.status:null});}
  return records;
 }
-export function buildSnapshot(scan,legacy,now=new Date().toISOString()){
+export function buildSnapshot(scan,legacy,now=new Date().toISOString(),previous=null){
+ const prior=new Map((previous?.rows||[]).map(r=>[r.url,r]));
  if(!scan?.verified||!scan.ownedSelected||!scan.bundlesSelected||scan.nextPage||scan.loadMore||!Array.isArray(scan.rows)||!Number.isSafeInteger(scan.expected)||scan.expected<0||scan.rows.length!==scan.expected||scan.count!==scan.expected)throw new Error('A complete verified Owned scan is required before importing.');
  const seen=new Set();const rows=scan.rows.map(r=>{
   const url=bundleUrl(r.url);if(seen.has(url))throw new Error('Duplicate URL in scanned catalogue.');seen.add(url);
@@ -23,7 +24,8 @@ export function buildSnapshot(scan,legacy,now=new Date().toISOString()){
   // Free Viking Pack destination correction is explicit; do not rewrite supplier metadata.
   const category=old?(url.endsWith('/vikings-free-pack/')?'Freebies':old.category):null;
   const releaseDate=old?.releaseDate??null;
-  return {url,title,category,releaseDate,legacyStatus:old?.legacyStatus??null,metadataSource:old?'legacy-inventory':'owned-catalogue',metadataReviewRequired:!title||!category||!releaseDate||!old?.legacyStatus};
+  const fresh={url,title,category,releaseDate,legacyStatus:old?.legacyStatus??null,metadataSource:old?'legacy-inventory':'owned-catalogue',metadataReviewRequired:!title||!category||!releaseDate||!old?.legacyStatus};
+  const saved=prior.get(url);if(saved?.classification&&(!old&&saved.metadataSource!=='legacy-inventory'||old&&saved.category===category&&saved.releaseDate===releaseDate)&&saved.title===title){return {...fresh,category:saved.category,releaseDate:saved.releaseDate,journey:saved.journey??null,metadataSource:old?'legacy-inventory':saved.metadataSource,metadataReviewRequired:saved.metadataReviewRequired,classification:saved.classification};}return fresh;
  });
  return {schemaVersion:1,supplier:'loot-studios',importedAt:now,reportedTotal:scan.expected,rows};
 }

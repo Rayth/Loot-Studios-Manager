@@ -8,6 +8,7 @@ import { AUTH_PROBE, classifyAuth } from '../src/auth-status.mjs';
 import { catalogueScript, bundleScript, bundleUrl } from '../src/supplier-catalogue.mjs';
 import { scanAttempt, canRetryCatalogue, wheelParameters, inputFailure } from '../src/catalogue-runner.mjs';
 import { legacyRecords, buildSnapshot, loadSnapshot, saveSnapshot, snapshotSummary } from '../src/catalogue-store.mjs';
+import { classificationScript, classifyRow } from '../src/classification.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const uiFile=join(here,'index.html');
 let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, lastScan=null;
@@ -87,7 +88,7 @@ async function importCatalogue(){
  if(busy||auth!=='connected')throw new Error('Connect Loot Studios and wait for scanning to finish.');
  const settings=loadSettings();if(!settings)throw new Error('Save a library storage location first.');
  const scan=lastScan;if(browser?.isVisible())throw new Error('Hide the supplier browser and run a fresh Owned scan before importing.');if(!scan?.verified)throw new Error('Run a complete verified Owned scan first.');
- const root=settings.libraryRoot;const local=localInventory();const data=buildSnapshot(scan,local.records);
+ const root=settings.libraryRoot;const local=localInventory();const data=buildSnapshot(scan,local.records,new Date().toISOString(),loadSnapshot(settingsDirectory(),root));
  busy=true;sendState();try{
  const confirmation=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel','Import catalogue'],defaultId:1,cancelId:0,message:`Save ${data.rows.length} owned bundles to this application's catalogue?`,detail:`Library: ${root}\nExisting inventory, queue and model files will not be changed. The previous application catalogue for this storage location will be replaced.`});
  if(confirmation.response!==1)return {cancelled:true};
@@ -152,6 +153,40 @@ async function scanCatalogue(currentOnly,visible=false){lastScan=null;return wit
  });}
 async function previewBundle(raw){const url=bundleUrl(raw);if(!lastScan?.rows.some(r=>r.url===url))throw new Error('Select a bundle from the current owned-filter scan.');if(localInventory().records.get(url)?.legacyStatus==='excluded')throw new Error('This bundle is excluded in the existing inventory.');return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,bundleScript(url));if(!data.error)break;await delay(800);}if(data.error)throw new Error(data.error);await navigate(b,SUPPLIER_HOME);notice='Bundle metadata preview finished. No downloads.';return data;});}
 
+// A saved catalogue is not proof of current ownership. Require a fresh complete
+// scan of exactly the imported set before enriching any of its rows.
+function classificationContext(){
+ const settings=loadSettings();if(!settings)throw new Error('Save a library storage location first.');
+ const root=settings.libraryRoot,data=loadSnapshot(settingsDirectory(),root),scan=lastScan;
+ if(!data||!scan?.verified||scan.rows.length!==data.rows.length||!data.rows.every(r=>scan.rows.some(s=>s.url===r.url)))throw new Error('Run a verified Owned scan and import it before classifying bundles.');
+ if(browser?.isVisible())throw new Error('Hide the supplier browser before classifying.');
+ return {root,data,scan};
+}
+function classificationRows(){const settings=loadSettings();if(!settings)return [];const data=loadSnapshot(settingsDirectory(),settings.libraryRoot);return data?.rows.map(r=>({url:r.url,title:r.title,category:r.category,releaseDate:r.releaseDate,journey:r.journey??null,legacyStatus:r.legacyStatus,metadataReviewRequired:r.metadataReviewRequired,classification:r.classification??null}))??[];}
+async function classifyBundles(raw=null){
+ if(busy||auth!=='connected')throw new Error('Connect Loot Studios and wait for the browser to become idle.');
+ const {root,data,scan}=classificationContext();
+ const candidates=raw===null?data.rows.filter(r=>r.metadataReviewRequired&&!r.classification&&r.legacyStatus!=='excluded').slice(0,10):data.rows.filter(r=>r.url===bundleUrl(raw)&&r.legacyStatus!=='excluded');
+ if(raw!==null&&!candidates.length)throw new Error('Select a non-excluded bundle from the imported catalogue.');
+ if(!candidates.length)return {checked:0,remaining:data.rows.filter(r=>r.metadataReviewRequired).length,unattempted:0,warning:'No unchecked review entries. Individual checks remain available.'};
+ return withSupplier(async b=>{b.hide();let checked=0,warning='';
+  for(const row of candidates){
+   if(quitting||lastScan!==scan||loadSettings()?.libraryRoot!==root){warning='Catalogue or library changed. Scan again.';break;}
+   notice=`Checking release and category metadata (${checked+1} / ${candidates.length}).`;sendState();
+   try{await navigate(b,row.url);let evidence;
+    for(let i=0;i<12;i++){evidence=await evalPage(b,classificationScript(row.url));if(evidence.blocked||evidence.ready)break;await delay(800);}
+    if(!evidence?.ready||evidence.blocked){warning='Supplier page could not be verified. Check the browser before retrying.';break;}
+    const result=classifyRow(row,evidence,root);
+    if(lastScan!==scan||loadSettings()?.libraryRoot!==root||quitting){warning='Catalogue or library changed. Scan again.';break;}
+    data.rows=data.rows.map(r=>r.url===row.url?result:r);saveSnapshot(settingsDirectory(),root,data);checked++;
+   }catch{warning='Classification check failed; previous saved checks were retained. Retry the affected bundle.';break;}
+  }
+  if(!warning){try{await navigate(b,SUPPLIER_HOME);}catch{warning='Checks saved, but the supplier catalogue could not be reopened.';}}
+  notice=warning||'Classification checks saved. No legacy files changed.';
+  return {checked,remaining:data.rows.filter(r=>r.metadataReviewRequired).length,unattempted:data.rows.filter(r=>r.metadataReviewRequired&&!r.classification&&r.legacyStatus!=='excluded').length,warning};
+ });
+}
+
 async function start(){
  Menu.setApplicationMenu(null);
  supplierSession=session.fromPartition(SUPPLIER_PARTITION);
@@ -170,6 +205,8 @@ async function start(){
  handle('catalogue:preview',previewBundle);
  handle('catalogue:saved',currentSnapshot);
  handle('catalogue:import',importCatalogue);
+ handle('catalogue:classification-rows',classificationRows);
+ handle('catalogue:classify',classifyBundles);
  handle('browser:state',browserState);
  handle('browser:open',async()=>{if(busy)throw new Error('Wait for the current browser operation to finish.');lastScan=null;const b=ensureBrowser();b.show();b.focus();if(!allowedSupplierNavigation(b.webContents.getURL())&&!busy)return loadSupplier(true);void checkAuth();return browserState();});
  handle('browser:hide',()=>{browser?.hide();void checkAuth();return browserState();});

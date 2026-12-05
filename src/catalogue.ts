@@ -21,7 +21,7 @@ export function safeName(input:string):string {
 function slug(url:string){return canonicalUrl(url).split('/').at(-2)!;}
 // User-approved destination override; preserve supplier metadata in source records.
 function effectiveCategory(r:Pick<Row,'url'|'category'>):string {return slug(r.url)==='vikings-free-pack'?'Freebies':r.category;}
-export function destination(root:string,r:Pick<Row,'url'|'bundle'|'category'|'release_date'>):string {
+export function destination(root:string,r:Pick<Row,'url'|'bundle'|'category'|'release_date'>&{journey?:string|null}):string {
   if(!/^[A-Za-z]:\\/.test(root)||path.normalize(root)!==root||root.includes('\u0000'))throw new Error('Expected normalized absolute Windows library root');
   const category=effectiveCategory(r);
   if(!categories.includes(category as typeof categories[number]))throw new Error('Unrecognised category: '+r.category);
@@ -32,6 +32,7 @@ export function destination(root:string,r:Pick<Row,'url'|'bundle'|'category'|'re
     const id=slug(r.url);
     if(journey.includes(id))result=path.join(base,'Journeys','Journey to Nidavellir',name);
     else if(directSpecial.includes(id))result=path.join(base,name);
+    else if(r.journey&&['Journey to Valhalla','Journey to Alfheim','Journey to Nidavellir'].includes(r.journey))result=path.join(base,'Journeys',r.journey,name);
     else throw new Error('Unknown Special Projects membership; explicit classification required');
   } else result=path.join(base,year,month+' '+name);
   if(result.length>247)throw new Error('Proposed bundle path exceeds 247-character limit');

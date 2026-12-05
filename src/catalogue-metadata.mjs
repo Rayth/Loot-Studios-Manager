@@ -11,6 +11,7 @@ export function inspectCatalogueMetadata(){
  const taxonomy=/^(?:subscriptions?|freebies?|loot rewards?|bonus bundles?|welcome packs?|special projects?|fantasy|sci[- ]?fi|science fiction|journey to (?:valhalla|[áa]lfheim|nidavellir))$/i;
  const month='(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
  const date=new RegExp('^(?:(?:original release(?: date)?|release date|launch date|released(?: on)?|launch|release|published|updated)\\s*:?\\s*)?(?:20\\d{2}[-/]\\d{1,2}(?:[-/]\\d{1,2})?(?:T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})?)?|\\d{1,2}[-/.]\\d{1,2}[-/.]20\\d{2}|(?:\\d{1,2}(?:st|nd|rd|th)?\\s+)?'+month+'\\s+(?:\\d{1,2}(?:st|nd|rd|th)?,?\\s+)?20\\d{2}|'+month+'\\s+20\\d{2})$','i');
+ const dateFragment=new RegExp('(?:\\b20\\d{2}[-/.]\\d{1,2}(?:[-/.]\\d{1,2})?\\b|\\b\\d{1,2}[-/.]\\d{1,2}[-/.](?:20\\d{2}|\\d{2})\\b|\\b\\d{1,2}[-/.]20\\d{2}\\b|\\b(?:\\d{1,2}(?:st|nd|rd|th)?[\\s,./-]+)?'+month+'\\.?[\\s,./-]+(?:\\d{1,2}(?:st|nd|rd|th)?[\\s,./-]+)?20\\d{2}\\b|\\b20\\d{2}[\\s,./-]+'+month+'\\b)','gi');
  const dateOrTax=v=>taxonomy.test(v)||date.test(v);
  const relevantName=n=>/^(?:data-[a-z0-9_-]*(?:date|launch|release|year|month|categor|theme|tax|type|journey|sort|group|publish)[a-z0-9_-]*|datetime|itemprop)$/i.test(n)&&!/token|secret|auth|session|cookie|password|email|user|account|nonce|signature|key|credential/i.test(n);
  const attrs=e=>Array.from(e.attributes||[]).filter(a=>relevantName(a.name)).slice(0,20).map(a=>{const v=a.value.trim();return {name:a.name,value:dateOrTax(v)||/^\d{1,13}$/.test(v)||/^(?:datePublished|dateCreated|dateModified|releaseDate|genre|category)$/i.test(v)?v:null};});
@@ -19,12 +20,13 @@ export function inspectCatalogueMetadata(){
  const filterControls=[...document.querySelectorAll('label,span,p,div,button')].filter(e=>visible(e)&&taxonomy.test(text(e))&&!e.closest('.listingItem,header,footer,nav')&&!Array.from(e.children||[]).some(c=>taxonomy.test(text(c)))).slice(0,30).map(e=>({label:text(e),tag:e.tagName,classes:classes(e),parentClasses:classes(e.parentElement),grandparentClasses:classes(e.parentElement?.parentElement),attributes:attrs(e),parentAttributes:e.parentElement?attrs(e.parentElement):[]}));
  const cards=[];for(const card of document.querySelectorAll('.lootsDisplayCont .listingItem')){
   const urls=[...new Set([...card.querySelectorAll('a[href]')].map(canonical).filter(Boolean))];if(urls.length!==1)continue;
-  const elements=[card,...card.querySelectorAll('*')];const labels=[],attributes=[];
+  const elements=[card,...card.querySelectorAll('*')];const labels=[],attributes=[],dateFragments=[];
   for(const e of elements){
    const t=text(e);if(t.length<=100&&dateOrTax(t)&&visible(e)&&!Array.from(e.children||[]).some(c=>text(c)===t)&&labels.length<20)labels.push({text:t,tag:e.tagName,classes:classes(e),parentClasses:classes(e.parentElement)});
+   if(t.length<=160&&visible(e)&&!Array.from(e.children||[]).some(c=>text(c)===t)){for(const m of t.matchAll(dateFragment)){const value=m[0];if(!dateFragments.some(d=>d.text===value)&&dateFragments.length<10)dateFragments.push({text:value,tag:e.tagName,classes:classes(e),parentClasses:classes(e.parentElement),context:/\b(?:updated|modified)\b/i.test(t)?'update':/\b(?:release|released|launch|launched)\b/i.test(t)?'release-label':'unlabelled'});}}
    const a=attrs(e);if(a.length&&attributes.length<24)attributes.push({tag:e.tagName,classes:classes(e),attributes:a});
   }
-  cards.push({url:urls[0],classes:classes(card),labels,attributes});
+  cards.push({url:urls[0],classes:classes(card),labels,attributes,dateFragments});
  }
  return {cardCount:cards.length,filterControls,cards};
 }
@@ -37,5 +39,5 @@ export function catalogueMetadataReport(evidence,verifiedUrls,legacy){
  const allowed=new Set(verifiedUrls);const cards=evidence.cards.filter(c=>allowed.has(c.url));
  const selected=new Map();for(const c of cards.slice(0,3))selected.set(c.url,c);
  const categories=new Set();for(const c of cards){const category=legacy.get(c.url)?.category;if(category&&!categories.has(category)){categories.add(category);selected.set(c.url,c);}if(selected.size>=12)break;}
- return {cardCount:cards.length,verifiedBundleCount:allowed.size,cardsWithLabels:cards.filter(c=>c.labels.length).length,cardsWithAttributes:cards.filter(c=>c.attributes.length).length,filterControls:evidence.filterControls||[],samples:[...selected.values()].map(c=>({...c,sampleCategory:legacy.get(c.url)?.category??null})),note:'Sample categories are from the legacy inventory, not supplier evidence. Attribute values outside the diagnostic allowlist are omitted. Dates are candidates only, not confirmed original release dates.'};
+ return {cardCount:cards.length,verifiedBundleCount:allowed.size,cardsWithLabels:cards.filter(c=>c.labels.length).length,cardsWithDateFragments:cards.filter(c=>c.dateFragments?.length).length,dateFormats:[...new Set(cards.flatMap(c=>(c.dateFragments||[]).map(d=>d.text.replace(/\d/g,'#'))))].slice(0,30),cardsWithAttributes:cards.filter(c=>c.attributes.length).length,filterControls:evidence.filterControls||[],samples:[...selected.values()].map(c=>({...c,sampleCategory:legacy.get(c.url)?.category??null})),note:'Sample categories are from the legacy inventory, not supplier evidence. Attribute values outside the diagnostic allowlist are omitted. Dates are candidates only, not confirmed original release dates.'};
 }

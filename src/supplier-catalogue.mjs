@@ -1,6 +1,7 @@
 // Supplier-page functions are intentionally self-contained and run only in the
 // isolated authenticated Electron renderer. No credential access or file writes.
-export function cataloguePage(action='inspect') {
+export const classificationFilters=['Subscription','Loot Reward','Freebie','Welcome Pack','Special Projects','Fantasy','Sci-fi'];
+export function cataloguePage(action='inspect',filter=null) {
   if(location.origin!=='https://app.lootstudios.com'||!/^\/my-loots\/?$/.test(location.pathname))return {error:'Not on My Loots.'};
   const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';
   const text=e=>(e?.innerText||e?.textContent||'').replace(/\s+/g,' ').trim();
@@ -22,7 +23,10 @@ export function cataloguePage(action='inspect') {
   // its entire text to match a single filter.
   const supplierFilterChip=e=>e.matches('.compChipLabel')&&chain(e,7).some(p=>p.matches('.compChip')&&chain(p,5).some(q=>q!==p&&q.matches('.lootsFilterActual')));
   const supplierOwnedChip=e=>supplierFilterChip(e)&&owned.test(text(e));
-  const extraFilterCount=all.filter(e=>supplierFilterChip(e)&&!owned.test(text(e))).length;
+  const activeFilters=all.filter(supplierFilterChip).map(text);
+  const extraFilterCount=activeFilters.filter(t=>!owned.test(t)).length;
+  const exactFilter=!!filter&&activeFilters.length===2&&activeFilters.some(t=>owned.test(t))&&activeFilters.some(t=>t.toLowerCase()===filter.toLowerCase());
+  const filtersValid=filter?exactFilter:extraFilterCount===0;
   const ownedChip=e=>supplierOwnedChip(e)||chain(e,5).find(p=>/^My Loots\s*\/\s*Owned(?:\s*[×✕✖x])?(?:\s*[\p{P}\p{S}])?$/iu.test(text(p)));
   const supplierBundleToggle=e=>chain(e,5).find(p=>p.matches('.toggleBundle')&&chain(p,4).some(q=>q!==p&&q.matches('.theToggle')));
   const ownedLabels=exact(/^owned(?: bundles| loots)?(?:\s*[×✕✖x])?$/i),bundleLabels=exact(bundles).filter(e=>supplierBundleToggle(e)||tabGroup(e));
@@ -48,6 +52,13 @@ export function cataloguePage(action='inspect') {
   };
   if(action==='bundles')return activate([...bc,...bundleLabels.map(supplierBundleToggle).filter(Boolean)],bundles,bundleSelected,bundleLabels);
   if(action==='owned')return activate(oc,owned,ownedSelected,ownedLabels.filter(e=>owned.test(text(e))&&!ownedChip(e))); 
+  if(action==='filter-on'||action==='filter-off'){
+    const challenge=/just a moment|attention required|access denied|verify you are human/i.test(document.title)||document.querySelector('#challenge-form,#cf-challenge-running,iframe[src*="challenges.cloudflare.com"],input[type="password"]');
+    if(challenge||!ownedSelected||!bundleSelected||!filter||activeFilters.length!==(action==='filter-on'?1:2)||!(action==='filter-on'?extraFilterCount===0:exactFilter))return {performed:false,reason:'Filter state not confirmed'};
+    const candidates=[...new Set(all.filter(e=>text(e).toLowerCase()===filter.toLowerCase()).map(e=>e.closest('.compCheckable')).filter(e=>e&&visible(e)&&!e.closest('.listingItem,header,footer,nav,.lootsFilterActual')))];
+    if(candidates.length!==1)return {performed:false,reason:'Unique filter control not found'};
+    candidates[0].click();return {performed:true};
+  }
   const links=[...scope.querySelectorAll('a[href]')].filter(a=>visible(a)&&!a.closest('header,footer,nav,[role="navigation"],.menu-item'));
   const canonical=a=>{try{const u=new URL(a.href);return u.origin===location.origin&&/^\/bundle\/[a-z0-9-]+\/?$/.test(u.pathname)?u.origin+u.pathname.replace(/\/?$/,'/'):null;}catch{return null;}};
   const bundleLinks=links.filter(a=>canonical(a));
@@ -59,7 +70,7 @@ export function cataloguePage(action='inspect') {
   const scrollCandidates=[...new Set([...bundleLinks.flatMap(a=>chain(a,30)),scope,document.body])].filter(e=>bundleLinks.length>0&&e!==root&&e.scrollHeight>e.clientHeight+5&&/^(auto|scroll|overlay)$/.test(getComputedStyle(e).overflowY)&&bundleLinks.every(a=>e.contains(a)));
   const target=scrollCandidates[0]||root;
   if(action==='scroll'){
-    if(!ownedSelected||!bundleSelected||extraFilterCount||/just a moment|attention required|access denied/i.test(document.title)||document.querySelector('#challenge-form,#cf-challenge-running,iframe[src*="challenges.cloudflare.com"]'))return {performed:false,reason:'Filters or page state not confirmed'};
+    if(!ownedSelected||!bundleSelected||!filtersValid||/just a moment|attention required|access denied/i.test(document.title)||document.querySelector('#challenge-form,#cf-challenge-running,iframe[src*="challenges.cloudflare.com"]'))return {performed:false,reason:'Filters or page state not confirmed'};
     const before=metrics(target),next=Math.min(before.height-before.viewport,before.top+Math.max(300,Math.floor(before.viewport*.85)));
     if(next>before.top){if(typeof target.scrollTo==='function')target.scrollTo({top:next,behavior:'instant'});else target.scrollTop=next;
       if(target.scrollTop===before.top){target.scrollTop=next;if(target.scrollTop===before.top&&target===root&&typeof window!=='undefined')window.scrollTo({top:next,behavior:'instant'});}}
@@ -88,9 +99,9 @@ export function cataloguePage(action='inspect') {
   // Navigation beyond the visible page is intentionally not automated yet.
   const describe=e=>({tag:e.tagName,role:e.getAttribute('role')||'',classes:[...e.classList].filter(c=>/^[a-z0-9_-]{1,60}$/i.test(c)).slice(0,12),selected:state(e),cursor:getComputedStyle(e).cursor,background:getComputedStyle(e).backgroundColor});
   const diagnostics={viewport:{width:typeof innerWidth==='number'?innerWidth:0,height:typeof innerHeight==='number'?innerHeight:0},visibility:document.visibilityState||'unknown',ownedChip:chip,extraFilterCount,ownedLabels:ownedLabels.slice(0,5).map(e=>chain(e,5).map(describe)),bundleLabels:bundleLabels.slice(0,5).map(e=>chain(e,5).map(describe)),anchorCount:links.length,bundleAnchorCount:rows.length,plainTotals:[...new Set(plainTotals)],scroll:metrics(target),documentScroll:metrics(root),scrollTarget:target===root?'document':describe(target),scrollCandidates:scrollCandidates.slice(0,5).map(e=>({...describe(e),...metrics(e)})),cardStructure:bundleLinks.slice(0,2).map(a=>chain(a,6).map(e=>({...describe(e),headingCount:e.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]').length}))),titlesFound:rows.filter(r=>r.title).length,paginationContainers:pagination.slice(0,5).map(describe),nextControls:next.slice(0,5).map(describe),loadMoreControls:more.slice(0,5).map(describe),pageNumberControls:exact(/^\d{1,3}$/).slice(0,20).map(e=>({...describe(e),number:Number(text(e))}))};
-  return {diagnostics,ownedSelected,bundlesSelected:bundleSelected,extraFilterCount,ownedControls:oc.length,bundleControls:bc.length,rows,totalCandidates:[...new Set([...totals,...plainTotals])],nextPage:next.length>0,loadMore:more.length>0,bottom:metrics(target).bottom,empty:/\b(?:no (?:owned )?(?:bundles|loots) (?:found|yet)|you (?:do not|don't) own any (?:bundles|loots))\b/i.test(body),challenge:/just a moment|attention required|access denied/i.test(document.title)||!!document.querySelector('#challenge-form,#cf-challenge-running,iframe[src*="challenges.cloudflare.com"]')};
+  return {diagnostics,ownedSelected,bundlesSelected:bundleSelected,extraFilterCount,activeFilters,exactFilter,ownedControls:oc.length,bundleControls:bc.length,rows,totalCandidates:[...new Set([...totals,...plainTotals])],nextPage:next.length>0,loadMore:more.length>0,bottom:metrics(target).bottom,empty:/\b(?:no (?:owned )?(?:bundles|loots) (?:found|yet)|you (?:do not|don't) own any (?:bundles|loots))\b/i.test(body),challenge:/just a moment|attention required|access denied/i.test(document.title)||!!document.querySelector('#challenge-form,#cf-challenge-running,iframe[src*="challenges.cloudflare.com"]')};
 }
-export function catalogueScript(action='inspect'){if(!['inspect','bundles','owned','scroll'].includes(action))throw new Error('Unsupported action');return `(${cataloguePage.toString()})(${JSON.stringify(action)})`;}
+export function catalogueScript(action='inspect',filter=null){if(!['inspect','bundles','owned','scroll','filter-on','filter-off'].includes(action)||filter!==null&&!classificationFilters.includes(filter)||action.startsWith('filter-')&&!filter)throw new Error('Unsupported action');return `(${cataloguePage.toString()})(${JSON.stringify(action)},${JSON.stringify(filter)})`;}
 export function bundleUrl(raw){if(typeof raw!=='string'||!/^https:\/\/app\.lootstudios\.com\/bundle\/[a-z0-9-]+\/?$/.test(raw))throw new Error('Invalid supplier bundle URL');return raw.endsWith('/')?raw:raw+'/';}
 export function mergeRows(rows){const map=new Map();for(const row of rows){const url=bundleUrl(row.url);const raw=typeof row.title==='string'?row.title.trim().slice(0,250):'';const title=/^(?:view|open|details|view bundle|view details|learn more|see more|download)(?:\s+(?:east|arrow_forward|arrow forward|chevron_right|→|›))?$/i.test(raw)?'':raw;if(!map.has(url)||(!map.get(url).title&&title))map.set(url,{url,title});}return [...map.values()];}
 export function summarizeScan(samples,localUrls=[],localNames={}){const valid=samples.filter(s=>s&&!s.error&&!s.challenge&&s.ownedSelected&&s.bundlesSelected);const last=samples.at(-1);const rows=mergeRows(valid.flatMap(s=>s.rows||[]));const totals=[...new Set((valid.length?valid:samples.filter(s=>s&&!s.error&&!s.challenge)).flatMap(s=>s.totalCandidates||[]))];const expected=totals.length===1?totals[0]:null;const verified=!!last?.ownedSelected&&!!last?.bundlesSelected&&!last.challenge&&!valid.some(s=>s.extraFilterCount>0)&&last.bottom&&!last.nextPage&&!last.loadMore&&expected!==null&&expected===rows.length&&(rows.length>0||last.empty);const local=new Set(localUrls.map(bundleUrl));const seen=new Set(rows.map(r=>r.url));return {diagnostics:last?.diagnostics??null,rows:rows.map(r=>({...r,title:typeof localNames[r.url]==='string'&&localNames[r.url].trim()?localNames[r.url]:r.title,known:local.has(r.url)})),count:rows.length,expected,verified,ownedSelected:!!last?.ownedSelected,bundlesSelected:!!last?.bundlesSelected,nextPage:!!last?.nextPage,loadMore:!!last?.loadMore,localCount:local.size,knownCount:rows.filter(r=>local.has(r.url)).length,newCount:rows.filter(r=>!local.has(r.url)).length,notSeen:local.size?[...local].filter(u=>!seen.has(u)).length:null,warning:verified?'Reported catalogue total matches the observed owned links. Preview only; no inventory changes.':(!last?.ownedSelected||!last?.bundlesSelected)?'Could not confirm both Bundles and Owned. Open the browser, select Bundles and Owned, then use Scan current page.':valid.some(s=>s.extraFilterCount>0)?'Additional catalogue filters are active. Clear them before scanning the full Owned catalogue. No inventory changes.':'Catalogue coverage is unverified (pagination, count or filter evidence incomplete). No inventory changes.'};}

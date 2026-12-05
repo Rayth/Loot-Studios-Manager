@@ -5,11 +5,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { settingsDirectory, loadSettings, saveSettings, normalizeRoot } from '../src/settings.mjs';
 import { SUPPLIER_HOME, SUPPLIER_PARTITION, allowedSupplierNavigation, publicPage } from '../src/browser-policy.mjs';
 import { AUTH_PROBE, classifyAuth } from '../src/auth-status.mjs';
-import { catalogueScript, bundleScript, bundleUrl } from '../src/supplier-catalogue.mjs';
+import { catalogueScript, bundleScript, bundleUrl, classificationFilters } from '../src/supplier-catalogue.mjs';
 import { scanAttempt, canRetryCatalogue, wheelParameters, inputFailure } from '../src/catalogue-runner.mjs';
 import { legacyRecords, buildSnapshot, loadSnapshot, saveSnapshot, snapshotSummary } from '../src/catalogue-store.mjs';
 import { classificationScript, classifyRow } from '../src/classification.mjs';
 import { catalogueMetadataScript, catalogueMetadataReport } from '../src/catalogue-metadata.mjs';
+import { filteredSample, filterEvidence, membershipReport } from '../src/filter-evidence.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const uiFile=join(here,'index.html');
 let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, lastScan=null;
@@ -102,19 +103,20 @@ async function prepareCatalogue(b,visible=false){
  for(const action of ['bundles','owned']){const result=await evalPage(b,catalogueScript(action));if(result.error)throw new Error(result.error);if(result.performed)await delay(1500);}
 }
 function isCatalogueUrl(raw){try{const u=new URL(raw);return u.origin==='https://app.lootstudios.com'&&/^\/my-loots\/?$/.test(u.pathname);}catch{return false;}}
-async function wheelScroll(b,sample,up){
+async function wheelScroll(b,sample,up,filter=null){
  const params=wheelParameters(sample.diagnostics?.viewport,up),before=sample.diagnostics?.scroll;
  if(!params||b.isDestroyed()||!isCatalogueUrl(b.webContents.getURL())||!sample.ownedSelected||!sample.bundlesSelected||sample.challenge||sample.extraFilterCount)return {performed:false,method:'wheel',reason:'Page or viewport not confirmed'};
  let dbg,attached=false,stage='inspect';
  try{
-  const live=await evalPage(b,catalogueScript());
+  const raw=await evalPage(b,catalogueScript('inspect',filter));
+  const live=filter?filteredSample(filter,raw):raw;
   if(live.error||live.challenge||!live.ownedSelected||!live.bundlesSelected||live.extraFilterCount||!isCatalogueUrl(b.webContents.getURL()))return {performed:false,method:'wheel',reason:'Page state changed'};
   stage='attach';dbg=b.webContents.debugger;
   if(dbg.isAttached())return {performed:false,method:'wheel',stage,code:'already-attached',reason:'Debugger already in use'};
   dbg.attach();attached=true;
   stage='dispatch';await timed(dbg.sendCommand('Input.dispatchMouseEvent',params),3000);
   await delay(450);
-  stage='inspect-after';const current=await evalPage(b,catalogueScript());
+  stage='inspect-after';const current=await evalPage(b,catalogueScript('inspect',filter));
   return {performed:true,method:'wheel',up,before,after:current.diagnostics?.scroll};
  }catch(e){return inputFailure(stage,e);}
  finally{if(attached)try{if(dbg.isAttached())dbg.detach();}catch{}}
@@ -153,6 +155,48 @@ async function scanCatalogue(currentOnly,visible=false){lastScan=null;return wit
  notice='Catalogue preview finished. No library changes.';return lastScan;
  }finally{if(visible&&!b.isDestroyed())b.hide();}
  });}
+// The ownership baseline remains separate from all filtered diagnostic scans.
+// No supplier category is persisted until the user validates the evidence.
+async function scanClassificationFilters(){
+ if(busy||auth!=='connected'||!lastScan?.verified||browser?.isVisible())throw new Error('Run a verified hidden Owned scan first.');
+ const baseline=lastScan, urls=baseline.rows.map(r=>r.url), local=localInventory();
+ return withSupplier(async b=>{
+  const evidence=[];let warning='';
+  try{
+   for(const filter of classificationFilters){
+    if(quitting||lastScan!==baseline){warning='Baseline changed; run a new Owned scan.';break;}
+    notice=`Checking catalogue filter: ${filter} (${evidence.length+1}/${classificationFilters.length}).`;sendState();
+    await prepareCatalogue(b,false);
+    const start=await evalPage(b,catalogueScript());
+    if(start.error||start.challenge||!start.ownedSelected||!start.bundlesSelected||start.extraFilterCount!==0||start.activeFilters?.length!==1){warning='Owned-only baseline filter not confirmed.';break;}
+    const action=await evalPage(b,catalogueScript('filter-on',filter));
+    if(!action.performed){warning=`${filter}: ${action.reason||'Filter could not be selected'}.`;break;}
+    let ready=false;
+    for(let i=0;i<15;i++){
+     await delay(500);const raw=await evalPage(b,catalogueScript('inspect',filter));
+     if(raw.error||raw.challenge)break;
+     if(raw.exactFilter&&raw.ownedSelected&&raw.bundlesSelected){ready=true;break;}
+    }
+    if(!ready){warning=`${filter}: active filter could not be confirmed.`;break;}
+    await delay(1800);
+    let paintUnavailable=false;
+    const options={inspect:async()=>filteredSample(filter,await evalPage(b,catalogueScript('inspect',filter))),scroll:()=>evalPage(b,catalogueScript('scroll',filter)),wheel:(sample,up)=>wheelScroll(b,sample,up,filter),paint:async sample=>{if(paintUnavailable)return {performed:false,method:'paint',code:'previous-failure'};const r=await hiddenPaint(b,sample);if(!r.performed)paintUnavailable=true;return r;},wait:delay,local,mode:'wheel'};
+    const attempt=await scanAttempt(options);
+    // Confirm the final filter and reported total again after the page settles.
+    await delay(1200);const raw=await evalPage(b,catalogueScript('inspect',filter));
+    const stable=!raw.error&&!raw.challenge&&raw.exactFilter&&raw.ownedSelected&&raw.bundlesSelected&&raw.bottom&&!raw.nextPage&&!raw.loadMore&&raw.totalCandidates?.length===1&&raw.totalCandidates[0]===attempt.result.expected&&new Set((raw.rows||[]).map(r=>r.url)).size===attempt.result.count&&raw.rows.every(r=>attempt.result.rows.some(x=>x.url===r.url));
+    evidence.push(filterEvidence(filter,{...attempt.result,verified:attempt.result.verified&&stable},raw,urls));
+    if(raw.error||raw.challenge||!raw.exactFilter){warning=`${filter}: supplier page state changed. Check the browser.`;break;}
+    const off=await evalPage(b,catalogueScript('filter-off',filter));
+    if(!off.performed){warning=`${filter}: could not restore Owned-only filter.`;break;}
+    let restored=false;for(let i=0;i<15;i++){await delay(500);const r=await evalPage(b,catalogueScript());if(r.error||r.challenge)break;if(r.ownedSelected&&r.bundlesSelected&&r.extraFilterCount===0&&r.activeFilters?.length===1){restored=true;break;}}
+    if(!restored){warning=`${filter}: Owned-only filter restoration not confirmed.`;break;}
+   }
+  }catch{warning='Filter diagnostic stopped after a supplier operation failed. Completed evidence retained in this report.';}
+  notice=warning||'Filter diagnostic finished. No saved classification changes.';
+  return {...membershipReport(evidence,urls),warning};
+ });
+}
 async function previewBundle(raw){const url=bundleUrl(raw);if(!lastScan?.rows.some(r=>r.url===url))throw new Error('Select a bundle from the current owned-filter scan.');if(localInventory().records.get(url)?.legacyStatus==='excluded')throw new Error('This bundle is excluded in the existing inventory.');return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,bundleScript(url));if(!data.error)break;await delay(800);}if(data.error)throw new Error(data.error);await navigate(b,SUPPLIER_HOME);notice='Bundle metadata preview finished. No downloads.';return data;});}
 
 // A saved catalogue is not proof of current ownership. Require a fresh complete
@@ -208,6 +252,7 @@ async function start(){
  handle('catalogue:saved',currentSnapshot);
  handle('catalogue:import',importCatalogue);
  handle('catalogue:classification-rows',classificationRows);
+ handle('catalogue:filter-evidence',scanClassificationFilters);
  handle('catalogue:classify',classifyBundles);
  handle('browser:state',browserState);
  handle('browser:open',async()=>{if(busy)throw new Error('Wait for the current browser operation to finish.');lastScan=null;const b=ensureBrowser();b.show();b.focus();if(!allowedSupplierNavigation(b.webContents.getURL())&&!busy)return loadSupplier(true);void checkAuth();return browserState();});

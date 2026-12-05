@@ -26,7 +26,8 @@ export function inspectCatalogueMetadata(){
    if(t.length<=160&&visible(e)&&!Array.from(e.children||[]).some(c=>text(c)===t)){for(const m of t.matchAll(dateFragment)){const value=m[0];if(!dateFragments.some(d=>d.text===value)&&dateFragments.length<10)dateFragments.push({text:value,tag:e.tagName,classes:classes(e),parentClasses:classes(e.parentElement),context:/\b(?:updated|modified)\b/i.test(t)?'update':/\b(?:release|released|launch|launched)\b/i.test(t)?'release-label':'unlabelled'});}}
    const a=attrs(e);if(a.length&&attributes.length<24)attributes.push({tag:e.tagName,classes:classes(e),attributes:a});
   }
-  cards.push({url:urls[0],classes:classes(card),labels,attributes,dateFragments});
+  const releaseLabels=elements.filter(e=>classes(e).includes('bndDate')&&visible(e)).map(text).filter(t=>/^[A-Za-z]+,?\s+20\d{2}$/.test(t));
+  cards.push({url:urls[0],classes:classes(card),labels,attributes,dateFragments,releaseLabels});
  }
  return {cardCount:cards.length,filterControls,cards};
 }

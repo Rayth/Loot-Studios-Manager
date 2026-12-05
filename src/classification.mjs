@@ -3,7 +3,7 @@ import { destination } from './catalogue.ts';
 const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
 const clean=v=>typeof v==='string'?v.trim().replace(/\s+/g,' '):'';
 export function releaseMonth(v){
- const s=clean(v).toLowerCase();let m=s.match(/^(\d{4})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/);
+ const s=clean(v).toLowerCase().replace(/^([a-z]+),\s+(20\d{2})$/, '$1 $2');let m=s.match(/^(\d{4})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/);
  if(m){if(+m[1]<2000||+m[1]>2099)return null;if(m[3]&&new Date(Date.UTC(+m[1],+m[2]-1,+m[3])).getUTCMonth()!==+m[2]-1)return null;return m[1]+'-'+m[2];}
  m=s.match(/^(?:(\d{1,2})(?:st|nd|rd|th)?\s+)?([a-z]+)\s+(?:(\d{1,2})(?:st|nd|rd|th)?,?\s+)?(20\d{2})$/);if(!m||m[1]&&m[3])return null;const i=months.findIndex(x=>x===m[2]||x.slice(0,3)===m[2]);if(i<0)return null;const day=m[1]||m[3];if(day&&(+day<1||new Date(Date.UTC(+m[4],i,+day)).getUTCMonth()!==i))return null;return `${m[4]}-${String(i+1).padStart(2,'0')}`;
 }

@@ -11,9 +11,10 @@ import { legacyRecords, buildSnapshot, loadSnapshot, saveSnapshot, snapshotSumma
 import { classificationScript, classifyRow } from '../src/classification.mjs';
 import { catalogueMetadataScript, catalogueMetadataReport } from '../src/catalogue-metadata.mjs';
 import { filteredSample, filterEvidence, membershipReport } from '../src/filter-evidence.mjs';
+import { cardDateEvidence, enrichCatalogue, enrichmentSummary } from '../src/catalogue-classification.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const uiFile=join(here,'index.html');
-let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, lastScan=null;
+let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, lastScan=null,lastFilterReport=null;
 app.setName('STL Library Manager');
 if(!app.requestSingleInstanceLock()) { app.quit(); } else {
  mkdirSync(settingsDirectory(),{recursive:true});
@@ -149,7 +150,7 @@ async function scanCatalogue(currentOnly,visible=false){lastScan=null;return wit
   final=await scanAttempt({...options,mode:'wheel',paint:visible?undefined:async sample=>{if(paintUnavailable)return {performed:false,method:'paint',code:'previous-failure'};const r=await hiddenPaint(b,sample);if(!r.performed)paintUnavailable=true;return r;}});
  }
  lastScan={...final.result,rows:final.result.rows.map(r=>({...r,legacyStatus:local.records.get(r.url)?.legacyStatus??null})),localAvailable:local.available};
- if(lastScan.verified){try{const evidence=await evalPage(b,catalogueMetadataScript());lastScan.catalogueMetadata=catalogueMetadataReport(evidence,lastScan.rows.map(r=>r.url),local.records);}catch{lastScan.catalogueMetadata={error:'Catalogue metadata diagnostic could not be read.'};}}
+ if(lastScan.verified){try{const evidence=await evalPage(b,catalogueMetadataScript());lastScan.catalogueMetadata=catalogueMetadataReport(evidence,lastScan.rows.map(r=>r.url),local.records);lastScan.cardDates=cardDateEvidence(evidence,lastScan.rows.map(r=>r.url));lastScan.catalogueMetadata.parsedReleaseMonths=lastScan.cardDates.confirmed;}catch{lastScan.catalogueMetadata={error:'Catalogue metadata diagnostic could not be read.'};}}
  if(lastScan.diagnostics)lastScan.diagnostics.scanProgress={...final.progress,visibleDiagnostic:visible,retried:final!==first,initialAttempt:final!==first?first.progress:undefined};
  if(!lastScan.verified&&canRetryCatalogue(final.result,final.last))lastScan.warning+=' Try Test visible scan (no manual scrolling), or open the supplier browser, scroll through all owned bundles, hide it and use Scan current page. Do not disconnect unless sign-in is actually required.';
  notice='Catalogue preview finished. No library changes.';return lastScan;
@@ -158,6 +159,7 @@ async function scanCatalogue(currentOnly,visible=false){lastScan=null;return wit
 // The ownership baseline remains separate from all filtered diagnostic scans.
 // No supplier category is persisted until the user validates the evidence.
 async function scanClassificationFilters(){
+ lastFilterReport=null;
  if(busy||auth!=='connected'||!lastScan?.verified||browser?.isVisible())throw new Error('Run a verified hidden Owned scan first.');
  const baseline=lastScan, urls=baseline.rows.map(r=>r.url), local=localInventory();
  return withSupplier(async b=>{
@@ -194,7 +196,9 @@ async function scanClassificationFilters(){
    }
   }catch{warning='Filter diagnostic stopped after a supplier operation failed. Completed evidence retained in this report.';}
   notice=warning||'Filter diagnostic finished. No saved classification changes.';
-  return {...membershipReport(evidence,urls),warning};
+  const report={...membershipReport(evidence,urls),warning};
+  if(report.complete&&!warning&&lastScan===baseline)lastFilterReport={scan:baseline,report};
+  return report;
  });
 }
 async function previewBundle(raw){const url=bundleUrl(raw);if(!lastScan?.rows.some(r=>r.url===url))throw new Error('Select a bundle from the current owned-filter scan.');if(localInventory().records.get(url)?.legacyStatus==='excluded')throw new Error('This bundle is excluded in the existing inventory.');return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,bundleScript(url));if(!data.error)break;await delay(800);}if(data.error)throw new Error(data.error);await navigate(b,SUPPLIER_HOME);notice='Bundle metadata preview finished. No downloads.';return data;});}
@@ -207,6 +211,18 @@ function classificationContext(){
  if(!data||!scan?.verified||scan.rows.length!==data.rows.length||!data.rows.every(r=>scan.rows.some(s=>s.url===r.url)))throw new Error('Run a verified Owned scan and import it before classifying bundles.');
  if(browser?.isVisible())throw new Error('Hide the supplier browser before classifying.');
  return {root,data,scan};
+}
+async function applyCatalogueClassification(){
+ if(busy||auth!=='connected')throw new Error('Connect Loot Studios and wait for scanning to finish.');
+ const {root,data,scan}=classificationContext();
+ const verified=lastFilterReport;if(!verified||verified.scan!==scan)throw new Error('Run all seven category and theme filters against this Owned scan first.');
+ const enriched=enrichCatalogue(data,scan,verified.report,root);const summary=enrichmentSummary(enriched);
+ busy=true;sendState();try{
+ const result=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel','Save classification'],defaultId:1,cancelId:0,message:`Save classification checks for ${summary.count} bundles?`,detail:`${summary.datesConfirmed} catalogue release months parsed; ${summary.categoryResolved} category destinations resolved. Uncertain entries remain flagged. Legacy inventory and model files will not be changed.`});
+ if(result.response!==1)return {cancelled:true};
+ if(lastScan!==scan||lastFilterReport!==verified||loadSettings()?.libraryRoot!==root||auth!=='connected'||quitting)throw new Error('Catalogue or library changed; scan again.');
+ saveSnapshot(settingsDirectory(),root,enriched);return {cancelled:false,...summary};
+ }finally{busy=false;sendState();void checkAuth();}
 }
 function classificationRows(){const settings=loadSettings();if(!settings)return [];const data=loadSnapshot(settingsDirectory(),settings.libraryRoot);return data?.rows.map(r=>({url:r.url,title:r.title,category:r.category,releaseDate:r.releaseDate,journey:r.journey??null,legacyStatus:r.legacyStatus,metadataReviewRequired:r.metadataReviewRequired,classification:r.classification??null}))??[];}
 async function classifyBundles(raw=null){
@@ -253,6 +269,7 @@ async function start(){
  handle('catalogue:import',importCatalogue);
  handle('catalogue:classification-rows',classificationRows);
  handle('catalogue:filter-evidence',scanClassificationFilters);
+ handle('catalogue:apply-classification',applyCatalogueClassification);
  handle('catalogue:classify',classifyBundles);
  handle('browser:state',browserState);
  handle('browser:open',async()=>{if(busy)throw new Error('Wait for the current browser operation to finish.');lastScan=null;const b=ensureBrowser();b.show();b.focus();if(!allowedSupplierNavigation(b.webContents.getURL())&&!busy)return loadSupplier(true);void checkAuth();return browserState();});

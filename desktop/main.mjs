@@ -1,3 +1,5 @@
+import {readPublicationJournal,recordPublication} from '../src/publication-records.mjs';
+import {destination} from '../src/catalogue.ts';
 import {preparePublication,publishVerified} from '../src/publication.mjs';
 import {missingVariantPlan} from '../src/variant-recovery.mjs';
 import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prepareSync,savedPlanContext,snapshotFingerprint,savedBundleRows,assertLegacyPresence} from '../src/library-sync.mjs';
@@ -291,6 +293,18 @@ async function confirmPublication(report,final,review,settings){
  assertSavedPlanEligibility(record,legacy,report.bundle);assertLegacyPresence(record,legacy);assertTrialStatus(record,legacy);assertLegacyReady(settings,report.bundle,legacy);
  const result=await publishVerified(plan,plan.approvalToken,{progress:r=>{notice='Publishing verified file: '+r.proposedPath;sendState();}});notice=`Publication verified: ${result.filesVerified} files; coverage still outstanding. Inventory unchanged.`;return result;
 }
+async function savePublicationRecord(){
+ const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');
+ busy=true;sendState();try{
+ const selected=await dialog.showOpenDialog(dashboard,{title:'Select completed publication journal',defaultPath:settings.downloadRoot,properties:['openFile'],filters:[{name:'Publication journal',extensions:['jsonl']}]});if(selected.canceled)return {cancelled:true};
+ const receipt=selected.filePaths[0],evidence=await readPublicationJournal(receipt,settings),{record,fingerprint}=savedContext(evidence.plan.bundle);const legacy=localInventory().records.get(record.url);
+ assertSavedPlanEligibility(record,legacy,record.url);assertLegacyPresence(record,legacy);assertTrialStatus(record,legacy);assertLegacyReady(settings,record.url,legacy);
+ const expectedBundlePath=destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey});
+ const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel','Verify and record'],defaultId:0,cancelId:0,message:'Save permanent publication record?',detail:`${expectedBundlePath}\n${evidence.result.filesVerified} files will be rehashed. Save a durable management record only; legacy inventory, coverage and staging remain unchanged.`});if(choice.response!==1)return {cancelled:true};
+ if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');assertLegacyReady(settings,record.url,localInventory().records.get(record.url));
+ const result=await recordPublication(receipt,{...settings,expectedBundlePath,expectedJournalSHA256:evidence.journalSHA256,progress:r=>{notice='Rechecking permanent file: '+r.proposedPath;sendState();}});notice=`Management record verified: ${result.filesVerified} files. Coverage and legacy inventory unchanged.`;return result;
+ }finally{busy=false;sendState();}
+}
 async function downloadTrial(raw,missing=null){
  const url=bundleUrl(raw),review=reviewedPlan,settings=loadSettings();
  if(!review||review.plan.bundle!==url||!settings||JSON.stringify(settings)!==JSON.stringify(review.settings))throw new Error('Generate a fresh download plan for this bundle first.');
@@ -340,6 +354,7 @@ async function start(){
  handle('catalogue:recover-variants',raw=>recoverMissingVariants(raw));
  handle('catalogue:integrate-variants',raw=>integrateMissingVariants(raw));
  handle('catalogue:final-review',raw=>reviewFinalContent(raw));
+ handle('catalogue:record-publication',savePublicationRecord);
  handle('catalogue:publish-verified',raw=>reviewFinalContent(raw,true));
  handle('catalogue:inspect-trial',raw=>inspectTrial(raw));
  handle('catalogue:extract-trial',raw=>inspectTrial(raw,true));

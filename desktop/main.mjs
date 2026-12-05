@@ -1,4 +1,5 @@
-import {previewStagingCleanup} from '../src/staging-cleanup.mjs';
+import {prepareCleanupExecution,applyCleanupExecution,existingCleanupExecution} from '../src/cleanup-execution.mjs';
+import {previewStagingCleanup,permanentRecoveryBaseline} from '../src/staging-cleanup.mjs';
 import {applyManagementReconciliation,resumeManagementReconciliation,readActiveTransaction,activeTransactionPath} from '../src/management-transaction.mjs';
 import {previewManagementReconciliation} from '../src/management-reconciliation.mjs';
 import {readPublicationJournal,recordPublication} from '../src/publication-records.mjs';
@@ -319,13 +320,21 @@ async function previewReconciliation(apply=false){
  if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');const result=await applyManagementReconciliation(path,{...settings,expectedBundlePath},record,report.previewSHA256);reviewedPlan=null;notice='Management transaction verified; coverage and staging remain outstanding.';return result;
  }finally{busy=false;sendState();}
 }
-async function previewCleanup(){
+async function previewCleanup(mode='preview'){
  const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');busy=true;sendState();try{
  const selected=await dialog.showOpenDialog(dashboard,{title:'Select reconciled publication record',defaultPath:join(settings.libraryRoot,'Loot Studios','_Management','Desktop Manager','Publication Records'),properties:['openFile'],filters:[{name:'Publication record',extensions:['json']}]});if(selected.canceled)return {cancelled:true};
  const path=selected.filePaths[0],match=/^([a-z0-9-]+)-publication-[a-f0-9-]{36}\.json$/.exec(basename(path));if(!match)throw Error('Select a permanent publication record.');
  const {record,fingerprint}=savedContext('https://app.lootstudios.com/bundle/'+match[1]+'/');const expectedBundlePath=destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey});
- const sevenZip=win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe');if(!existsSync(sevenZip)||!statSync(sevenZip).isFile())throw Error('7-Zip is required for cleanup archive verification.');
- const result=await previewStagingCleanup(path,{...settings,expectedBundlePath,sevenZip,progress:r=>{notice='Cleanup audit: '+(r.member??r.path??r.proposedPath);sendState();}});
+ const sevenZip=win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe');const options={...settings,expectedBundlePath,sevenZip,progress:r=>{notice='Cleanup: '+(r.member??r.path??r.proposedPath);sendState();}};
+ if(mode==='baseline'){const result=await permanentRecoveryBaseline(path,options);notice='Permanent recovery baseline verified without staged content.';return result;}
+ if(mode==='apply'){
+  const prior=await existingCleanupExecution(path,options);if(!prior&&(!existsSync(sevenZip)||!statSync(sevenZip).isFile()))throw Error('7-Zip is required for cleanup archive verification.');
+  const prepared=prior??await prepareCleanupExecution(path,options),summary=prior??prepared.preview;
+  const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel',prior?'Resume / verify cleanup':'Delete verified temporary files'],defaultId:0,cancelId:0,message:prior?'Resume or verify recorded cleanup?':'Delete only verified redundant staging files?',detail:`${record.title}\n${summary.candidateFiles} files, ${summary.candidateBytes} bytes. Permanent library and management evidence retained. Bundle remains partially completed; future recovery uses permanent provenance, not deleted files. Full recovery downloads will be added later. Do not run another manager or legacy scripts concurrently.\nApproval: ${prepared.approvalToken}`});if(choice.response!==1)return {cancelled:true};
+  if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');const result=await applyCleanupExecution(path,options,prepared.approvalToken);notice='Verified temporary content cleanup finished; permanent records retained.';return result;
+ }
+ if(!existsSync(sevenZip)||!statSync(sevenZip).isFile())throw Error('7-Zip is required for cleanup archive verification.');
+ const result=await previewStagingCleanup(path,options);
  if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');notice='Cleanup preview verified; no files deleted.';return result;
  }finally{busy=false;sendState();}
 }
@@ -389,7 +398,9 @@ async function start(){
  handle('catalogue:preview-reconciliation',()=>previewReconciliation(false));
  handle('catalogue:apply-reconciliation',()=>previewReconciliation(true));
  handle('catalogue:resume-reconciliation',resumeReconciliation);
- handle('catalogue:preview-cleanup',previewCleanup);
+ handle('catalogue:preview-cleanup',()=>previewCleanup());
+ handle('catalogue:recovery-baseline',()=>previewCleanup('baseline'));
+ handle('catalogue:apply-cleanup',()=>previewCleanup('apply'));
  handle('catalogue:publish-verified',raw=>reviewFinalContent(raw,true));
  handle('catalogue:inspect-trial',raw=>inspectTrial(raw));
  handle('catalogue:extract-trial',raw=>inspectTrial(raw,true));

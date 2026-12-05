@@ -4,7 +4,7 @@ import {join,dirname,basename,extname} from 'node:path';
 import {fingerprint,openArchiveMember} from './archive-extraction.mjs';
 import {listArchive} from './archive-inspection.mjs';
 import {safeTrialRoots,validateFile} from './download-engine.mjs';
-import {inspectManagementRecord,readLegacyReconciliationInputs} from './publication-records.mjs';
+import {inspectManagementRecord,readLegacyReconciliationInputs,verifyPermanentRecord} from './publication-records.mjs';
 import {activeTransactionPath} from './management-transaction.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -53,4 +53,26 @@ export async function previewStagingCleanup(recordPath,options){
  }
  await noActive(options.libraryRoot);const again=await readLegacyReconciliationInputs(options.libraryRoot);if(management.managementHashes.some(r=>again[r.name].sha256!==r.sha256))throw Error('Management documents changed during cleanup preview.');
  const result={schemaVersion:1,bundle:plan.bundle,libraryRoot:roots.libraryRoot,recordPath,recordSHA256:e.recordSHA256,...management,filesVerified:e.filesVerified,bytesVerified:e.bytesVerified,sourcesVerified:sources.length,archiveMembersVerified:sources.filter(s=>s.kind==='delivery-archive').reduce((n,s)=>n+s.membersVerified,0),directAssetsVerified:sources.filter(s=>s.kind==='direct-asset').length,candidateFiles:candidates.length,candidateBytes:candidates.reduce((n,r)=>n+r.bytes,0),candidates,retained,sources,coverageVerified:false,bundleCompleted:false,cleanupPerformed:false,previewOnly:true,requiresRecoveryCompatibility:true};return {...result,previewSHA256:sha(JSON.stringify(result))};
+}
+
+// Recovery starts from a committed, hash-bound permanent record, not the old
+// extraction or its journal. This also works when the former staging root is absent.
+export async function permanentRecoveryBaseline(recordPath,options){
+ const root=options.libraryRoot,mg=join(root,'Loot Studios','_Management','Desktop Manager'),records=join(mg,'Publication Records');
+ await directory(root);await directory(join(root,'Loot Studios'));await directory(join(root,'Loot Studios','_Management'));await directory(mg);await directory(records);
+ if(!eq(dirname(recordPath),records)||! /^(?:[a-z0-9-]+)-publication-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.json$/.test(basename(recordPath)))throw Error('Select a permanent publication record.');
+ const {doc:record,sha256:recordSHA256}=await file(recordPath),plan=record.approvedPlan;
+ if(!plan||record.schemaVersion!==1||record.supplier!=='loot-studios'||record.publicationVerified!==true||record.coverageVerified!==false||record.bundleCompleted!==false||record.status!=='organised-pending-coverage'||!eq(record.libraryRoot,root)||!eq(record.bundlePath,options.expectedBundlePath)||!eq(plan.bundlePath,record.bundlePath)||!eq(plan.libraryRoot,root)||plan.bundle!==record.bundle||plan.planHash!==record.planHash||!Array.isArray(plan.rows)||!plan.rows.length||plan.rows.length!==record.filesVerified)throw Error('Invalid permanent recovery record.');
+ const {approvalToken,...body}=plan;if(sha(JSON.stringify(body))!==approvalToken)throw Error('Permanent plan approval mismatch.');
+ const e={record,recordPath,recordSHA256,filesVerified:record.filesVerified,bytesVerified:record.bytesVerified};const management=await committed(e,options);
+ const {doc:manifest,sha256:manifestSHA256}=await file(management.manifestPath);
+ const expected=plan.rows.map(r=>({fileKey:r.fileKey,sourceId:r.sourceId,sourceSHA256:r.sourceSHA256,originalPath:r.originalPath,modelId:r.modelId,model:r.model,group:r.group,role:r.role,material:r.material,scale:r.scale,variant:r.variant,path:r.proposedPath,bytes:r.bytes,sha256:r.sha256}));
+ if(manifest.format!=='desktop-publication-manifest'||manifest.status!=='partially-completed'||manifest.planHash!==record.planHash||!eq(manifest.libraryRoot,root)||!eq(manifest.bundlePath,record.bundlePath)||manifest.bytesVerified!==record.bytesVerified||!same(manifest.files,expected)||!same(manifest.outstanding,plan.outstanding))throw Error('Permanent manifest provenance mismatch.');
+ await verifyPermanentRecord({plan,result:record.publication},options);
+ const c=manifest.outstanding.coverage;if(!Array.isArray(c?.rows)||!Array.isArray(c.untestedAlternatives))throw Error('Invalid permanent coverage evidence.');
+ const pending=new Map();const add=(id,filename,contexts,reason)=>{if(!/^[a-f0-9]{24}$/.test(id)||typeof filename!=='string'||!filename||!Array.isArray(contexts)||!contexts.length)throw Error('Invalid recorded recovery candidate.');const p=pending.get(id)??{id,filename,contexts:[],reasons:[]};if(p.filename!==filename)throw Error('Conflicting recovery candidate filenames.');for(const x of contexts)if(!p.contexts.some(y=>same(x,y)))p.contexts.push(x);if(!p.reasons.includes(reason))p.reasons.push(reason);pending.set(id,p);};
+ for(const r of c.rows){if(!['direct-evidence','bulk-variant-present','fallback-needed','missing-or-unclassified','downloaded-needs-review'].includes(r.status))throw Error('Unknown recorded coverage status.');if(r.status!=='direct-evidence')add(r.id,r.filename,[r.context],r.status);}
+ for(const r of c.untestedAlternatives)add(r.id,r.filename,r.contexts,'untested-alternative');
+ const again=await readLegacyReconciliationInputs(root);if(management.managementHashes.some(r=>again[r.name].sha256!==r.sha256))throw Error('Management documents changed during recovery baseline.');await noActive(root);
+ return {schemaVersion:1,bundle:record.bundle,libraryRoot:root,bundlePath:record.bundlePath,recordPath,recordSHA256,transactionId:management.transactionId,manifestPath:management.manifestPath,manifestSHA256,filesVerified:e.filesVerified,bytesVerified:e.bytesVerified,files:manifest.files,candidates:[...pending.values()],outstanding:manifest.outstanding,managementHashes:management.managementHashes,originalStagingRequired:false,coverageVerified:false,bundleCompleted:false,recoveryBaselineVerified:true,previewOnly:true,cleanupPerformed:false};
 }

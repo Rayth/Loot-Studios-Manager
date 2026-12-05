@@ -22,7 +22,12 @@ function aliases(c,plan){const out=[norm(c.model),norm(c.model.replace(/\bfreebi
 function identity(file,source,plan){const direct=source.contexts.filter(c=>['individual','reference'].includes(c.kind));const candidates=[...new Map((direct.length?direct:source.modelCandidates??[]).filter(c=>c.modelId&&c.model).map(c=>[c.modelId,c])).values()];
  if(plan.bundle==='https://app.lootstudios.com/bundle/galjin-the-long-lived/'&&source.filename==='All_75mm_Galjin.zip'&&approvedGaljin.get(file.originalPath)===file.sha256&&candidates.some(c=>c.modelId==='8472'))return {model:candidates.find(c=>c.modelId==='8472'),evidence:'User verified Galjin RunicDruid alias, exact path and SHA-256 (2026-12-05)'};
  if(direct.length&&candidates.length===1)return {model:candidates[0],evidence:'Individual supplier download context'};
- const basename=stem(file.originalPath);const matches=candidates.filter(c=>aliases(c,plan).some(a=>basename.includes(a)));
+ // The legacy bulk files use the shorter supplier model name even when the
+ // individual candidates use the full title. Restrict this alias to the known
+ // bundle, official model ID, matching bulk archive, scale and member basename.
+ const shortGaljin=plan.bundle==='https://app.lootstudios.com/bundle/galjin-the-long-lived/'&&/^All_(32|75)mm_Galjin\.zip$/i.test(source.filename)&&new RegExp(`^${source.filename.match(/^All_(32|75)mm/i)?.[1]}mm_Galjin(?:_Base)?(?:_(?:Supported(?:_Lychee)?|Hollow_Supported|Supported_Hollow))?\\.(?:stl|lys)$`,'i').test(nameOnly(file.originalPath));
+ const basename=stem(file.originalPath);const matches=candidates.filter(c=>(shortGaljin&&c.modelId==='8472')||aliases(c,plan).some(a=>basename.includes(a)));
+ if(matches.length===1&&shortGaljin&&matches[0].modelId==='8472')return {model:matches[0],evidence:'Bundle-scoped legacy Galjin short name and official model candidate'};
  if(matches.length===1)return {model:matches[0],evidence:'Archive filename and official download candidate'};
  return {model:null,evidence:matches.length>1?'Multiple possible model identities':'Model identity not confirmed by filename or individual context'};
 }

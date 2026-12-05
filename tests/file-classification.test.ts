@@ -16,3 +16,21 @@ test('Headsplitter shortened supplier filename resolves official name and group'
 test('multiple matching model identities not guessed',()=>{assert.equal(run('75mm_Galjin_Supported.stl',{source:{...archive,modelCandidates:[candidate,{...candidate,modelId:'other'}]},plan:{...plan,rows:[...plan.rows,{filename:'75mm_Galjin_Supported.zip',contexts:[{kind:'individual',modelId:'other'}]}]}}).status,'review');});
 test('nested archives and supplementary content remain for review',()=>{assert.equal(run('Galjin.zip').status,'review');assert.equal(run('guide.pdf',{source:{id:'b',contexts:[{kind:'supplement'}]}}).status,'review');});
 test('contradictory unsupported and supported paths are held',()=>{assert.equal(run('75mm_Galjin_NoSupports/75mm_Galjin_Supported.stl').status,'review');});
+
+test('live Galjin legacy short filenames resolve without short individual archive alias',()=>{
+ const fullPlan={bundle,rows:[{filename:'GaljinTheLongLived_75mm_LYCHEE.zip',contexts:[{kind:'individual',...candidate}]}]};
+ for(const scale of [32,75]){
+  const source={...archive,filename:`All_${scale}mm_Galjin.zip`,contexts:[{...archive.contexts[0],scale:`${scale} mm`}]};
+  const names=[['Supported_Solid','Base_Supported.stl','Presupported Solid'],['Supported_Solid','Supported.stl','Presupported Solid'],['NoSupports','Base.stl','Unsupported'],['NoSupports','.stl','Unsupported'],['Supported_LYCHEE','Supported.lys','Lychee']];
+  if(scale===75)names.push(['Supported_Hollow','Base_Hollow_Supported.stl','Presupported Hollow'],['Supported_Hollow','Hollow_Supported.stl','Presupported Hollow']);
+  for(const [folder,suffix,expected] of names){const path=`${scale}mm_Galjin_${folder}/${scale}mm_Galjin${suffix.startsWith('.')?'':'_'}${suffix}`;const result=run(path,{source,plan:fullPlan});assert.equal(result.status,'classified',path);assert.equal(result.variant,expected);assert.equal(result.modelId,'8472');assert.match(result.evidence[0],/Bundle-scoped/);}
+ }
+});
+test('short Galjin alias is restricted to bundle, source, candidate and exact stem',()=>{
+ const fullPlan={bundle,rows:[]};const path='75mm_Galjin_NoSupports/75mm_Galjin.stl';
+ assert.equal(run(path,{plan:{...fullPlan,bundle:'https://app.lootstudios.com/bundle/other/'}}).status,'review');
+ assert.equal(run(path,{plan:fullPlan,source:{...archive,filename:'Other.zip'}}).status,'review');
+ assert.equal(run(path,{plan:fullPlan,source:{...archive,modelCandidates:[{...candidate,modelId:'other'}]}}).status,'review');
+ assert.equal(run('75mm_Galjin_NoSupports/75mm_GaljinOther.stl',{plan:fullPlan}).status,'review');
+ assert.equal(run('75mm_Galjin_Supported_Solid/75mm_RunicDruid_Supported.stl',{plan:fullPlan}).status,'review');
+});

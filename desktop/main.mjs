@@ -1,6 +1,6 @@
 import {missingVariantPlan} from '../src/variant-recovery.mjs';
 import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prepareSync,savedPlanContext,snapshotFingerprint,savedBundleRows,assertLegacyPresence} from '../src/library-sync.mjs';
-import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial,planRecoveryDestinations,auditRecoveryDestinations,integrateRecoveryTrials} from '../src/download-recovery.mjs';
+import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial,planRecoveryDestinations,auditRecoveryDestinations,integrateRecoveryTrials,finalReviewTrial} from '../src/download-recovery.mjs';
 import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/download-engine.mjs';
 import {planScript, buildDownloadPlan, assertSavedPlanEligibility} from '../src/download-plan.mjs';
 import { app, BrowserWindow, session, ipcMain, dialog, Menu } from 'electron';
@@ -246,8 +246,8 @@ async function recoverMissingVariants(raw){
  if(!target)return {noMissingVariants:true,baseAudit:audit,coverageVerified:false,publicationPerformed:false};
  return downloadTrial(raw,{audit,target});
 }
-async function integrateMissingVariants(raw){
- const audit=await inspectTrial(raw,false,true,true,true);if(audit.cancelled)return audit;
+async function integrateMissingVariants(raw,suppliedAudit=null,finalReview=false){
+ const audit=suppliedAudit??await inspectTrial(raw,false,true,true,true);if(audit.cancelled)return audit;
  const review=reviewedPlan,{settings,record,fingerprint}=savedContext(raw);
  if(busy||!review||review.plan.bundle!==bundleUrl(raw)||review.fingerprint!==fingerprint||JSON.stringify(review.settings)!==JSON.stringify(settings))throw Error('Base plan changed during audit.');
  const target=missingVariantPlan(review.plan,audit);if(!target)throw Error('No missing-variant recovery scope for this base extraction.');
@@ -263,9 +263,22 @@ async function integrateMissingVariants(raw){
  if(dirs.length>8)throw Error('Too many recovery extractions; review staging manually.');
  if(dirs.length===1)extractionDirectory=dirs[0].directory;
  else if(dirs.length){const c=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...dirs.map((_,i)=>`Reuse extraction ${i+1}`)],defaultId:0,cancelId:0,message:'Select existing recovered extraction',detail:dirs.map((m,i)=>`${i+1}. ${m.directory}`).join('\n')});if(c.response===0)return {cancelled:true};extractionDirectory=dirs[c.response-1]?.directory;if(!extractionDirectory)throw Error('Invalid extraction choice.');}
- else {const extracted=await extractRecoveryTrial(target,selected.directory,options);extractionDirectory=extracted.extractionDirectory;}
+ else {if(finalReview)throw Error('Integrate recovered variants before final review. No extraction started.');const extracted=await extractRecoveryTrial(target,selected.directory,options);extractionDirectory=extracted.extractionDirectory;}
  const result=await integrateRecoveryTrials(review.plan,audit,audit.stagingDirectory,audit.extractionDirectory,target,selected.directory,extractionDirectory,record,{...options,legacyInventory});
+ if(finalReview){const final=await finalReviewTrial(result.destinations,result.audit,{...options,progress:r=>{notice=`Comparing existing library: ${r.entries} entries, ${r.hashed} hashes`;sendState();}});notice=`Final review: ${final.libraryComparison.matches.length} library matches; ${final.dependencyCounts.unverified} unresolved slicer checks; no publication.`;return final;}
  notice=`Integrated preview: ${result.baseFiles} original + ${result.recoveredFiles} recovered; ${result.reviewCount} reviews; no publication.`;return result;
+ }finally{busy=false;sendState();}
+}
+async function reviewFinalContent(raw){
+ const audit=await inspectTrial(raw,false,true,true,true);if(audit.cancelled)return audit;
+ const review=reviewedPlan,{settings,record,fingerprint}=savedContext(raw);
+ if(busy||!review||review.plan.bundle!==bundleUrl(raw)||review.fingerprint!==fingerprint||JSON.stringify(review.settings)!==JSON.stringify(settings))throw Error('Base plan changed during audit.');
+ if(missingVariantPlan(review.plan,audit))return integrateMissingVariants(raw,audit,true);
+ const sevenZip=win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe');
+ busy=true;sendState();try{
+ const report=await planRecoveryDestinations(review.plan,audit.stagingDirectory,audit.extractionDirectory,record,{...settings,sevenZip,progress:r=>{notice='Revalidating '+r.filename;sendState();}});
+ const result=await finalReviewTrial(report,audit,{...settings,progress:r=>{notice=`Comparing existing library: ${r.entries} entries, ${r.hashed} hashes`;sendState();}});
+ notice=`Final review: ${result.libraryComparison.matches.length} library matches; ${result.dependencyCounts.unverified} unresolved slicer checks; no publication.`;return result;
  }finally{busy=false;sendState();}
 }
 async function downloadTrial(raw,missing=null){
@@ -316,6 +329,7 @@ async function start(){
  handle('catalogue:download-trial',raw=>downloadTrial(raw));
  handle('catalogue:recover-variants',raw=>recoverMissingVariants(raw));
  handle('catalogue:integrate-variants',raw=>integrateMissingVariants(raw));
+ handle('catalogue:final-review',raw=>reviewFinalContent(raw));
  handle('catalogue:inspect-trial',raw=>inspectTrial(raw));
  handle('catalogue:extract-trial',raw=>inspectTrial(raw,true));
  handle('catalogue:classify-trial',raw=>inspectTrial(raw,false,true));

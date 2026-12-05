@@ -120,3 +120,10 @@ export async function integrateRecoveryTrials(plan,baseAudit,baseDir,baseExtract
  await saveJSON(baseExtraction,'integrated-recovery-plan.json',result);
  return result;
 }
+
+export async function finalReviewTrial(report,audit,options={}){
+ const roots=await safeTrialRoots(options.downloadRoot,options.libraryRoot);await safeDir(report.stagingDirectory,roots);
+ const dir=report.extractionDirectory;if(!pathEqual(dirname(dir),report.stagingDirectory)||!/^extracted-[A-Za-z0-9]+$/.test(basename(dir))||!pathEqual(await realpath(dir),dir))throw Error('Unsafe final review directory.');
+ const {finalContentReview}=await import('./final-content-review.mjs');const result=await finalContentReview(report,audit,options);
+ await safeDir(report.stagingDirectory,roots);if(!pathEqual(await realpath(dir),dir))throw Error('Final review directory changed.');await saveJSON(dir,'final-content-review.json',result);return result;
+}

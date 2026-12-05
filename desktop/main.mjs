@@ -1,3 +1,4 @@
+import {missingVariantPlan} from '../src/variant-recovery.mjs';
 import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prepareSync,savedPlanContext,snapshotFingerprint,savedBundleRows,assertLegacyPresence} from '../src/library-sync.mjs';
 import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial,planRecoveryDestinations,auditRecoveryDestinations} from '../src/download-recovery.mjs';
 import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/download-engine.mjs';
@@ -236,7 +237,16 @@ async function inspectTrial(raw,extract=false,classify=false,planDestination=fal
  const result=await (extract?extractRecoveryTrial:inspectRecoveryTrial)(review.plan,chosen.directory,{...settings,sevenZip,progress:r=>{notice=(r.member?'Extracting '+r.member:'Inspecting staged file: '+r.filename);sendState();}});notice=extract?'Extraction verified; coverage remains unverified.':'Archive inspection complete; coverage remains unverified.';return result;
  }finally{busy=false;sendState();}
 }
-async function downloadTrial(raw){
+async function recoverMissingVariants(raw){
+ const audit=await inspectTrial(raw,false,true,true,true);
+ if(audit.cancelled)return audit;
+ const base=reviewedPlan;
+ if(!base||base.plan.bundle!==bundleUrl(raw))throw Error('Base plan changed during audit.');
+ const target=missingVariantPlan(base.plan,audit);
+ if(!target)return {noMissingVariants:true,baseAudit:audit,coverageVerified:false,publicationPerformed:false};
+ return downloadTrial(raw,{audit,target});
+}
+async function downloadTrial(raw,missing=null){
  const url=bundleUrl(raw),review=reviewedPlan,settings=loadSettings();
  if(!review||review.plan.bundle!==url||!settings||JSON.stringify(settings)!==JSON.stringify(review.settings))throw new Error('Generate a fresh download plan for this bundle first.');
  const {record,fingerprint}=savedContext(url),legacy=localInventory().records.get(url);
@@ -249,14 +259,19 @@ async function downloadTrial(raw){
  for(let i=0;i<12;i++){data=await evalPage(b,planScript(url));if(!data?.error||data.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}
  if(!data||data.error)throw new Error(data?.error||'Bundle evidence unavailable.');const fresh=privatePlan(data,url);
  if(JSON.stringify(fresh.plan)!==JSON.stringify(review.plan))throw new Error('Supplier download plan changed. Generate and review a new plan.');
+ if(missing){const target=missingVariantPlan(fresh.plan,missing.audit);if(!target||JSON.stringify(target)!==JSON.stringify(missing.target))throw Error('Recovery selection changed.');if(target.rows.some(r=>r.selection==='selected'&&!fresh.urls.has(r.id)))throw Error('Missing approved delivery URL for recovery candidate.');fresh.plan=target;}
  const matches=await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,fresh.plan);
  if(matches.length>8)throw new Error('Too many matching staging trials. Review temporary folders before recovery.');
  let recovery=null;
- if(matches.length){const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...matches.map((m,i)=>`Reuse trial ${i+1} (${m.verified}/${m.selected})`)],defaultId:0,cancelId:0,message:'Reuse existing staged downloads?',detail:matches.map((m,i)=>`${i+1}. ${m.directory} — ${m.verified}/${m.selected} previously verified${m.legacy?' (older report; confirm this belongs to the selected library)':''}`).join('\n')+'\nAll recorded files will be checked again. Incomplete files with verified resume metadata can resume; others are retained and restarted. No permanent library changes.'});if(choice.response===0)return {cancelled:true};recovery=matches[choice.response-1];if(!recovery)throw new Error('Invalid recovery selection.');}
- else {const confirmation=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel','Download to staging'],defaultId:0,cancelId:0,message:`Download ${fresh.plan.counts.selected} selected files for ${record.title}?`,detail:`Temporary folder: ${settings.downloadRoot}\nA new trial directory will be created. No model files will be organised or removed. Only the initial selected candidates will be transferred; bulk coverage remains unverified.`});if(confirmation.response!==1)return {cancelled:true};}
+ if(matches.length){const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...matches.map((m,i)=>`Reuse trial ${i+1} (${m.verified}/${m.selected})`)],defaultId:0,cancelId:0,message:missing?'Reuse missing-variant recovery trial?':'Reuse existing staged downloads?',detail:matches.map((m,i)=>`${i+1}. ${m.directory} — ${m.verified}/${m.selected} previously verified${m.legacy?' (older report; confirm this belongs to the selected library)':''}`).join('\n')+'\nAll recorded files will be checked again. Incomplete files with verified resume metadata can resume; others are retained and restarted. No permanent library changes.'});if(choice.response===0)return {cancelled:true};recovery=matches[choice.response-1];if(!recovery)throw new Error('Invalid recovery selection.');}
+ else {const confirmation=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel','Download to staging'],defaultId:0,cancelId:0,message:`Download ${fresh.plan.counts.selected} ${missing?'missing variant':'selected'} files for ${record.title}?`,detail:`Temporary folder: ${settings.downloadRoot}\nA new trial directory will be created. No model files will be organised or removed. ${missing?'Only these audited fallback candidates will be transferred:\n'+fresh.plan.rows.filter(r=>r.selection==='selected').map(r=>r.filename).join('\n'):'Only the initial selected candidates will be transferred; bulk coverage remains unverified.'}`});if(confirmation.response!==1)return {cancelled:true};}
  if(quitting||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||JSON.stringify(loadSettings())!==JSON.stringify(settings))throw new Error('Session or settings changed.');
  const currentLegacy=localInventory().records.get(url);assertLegacyPresence(record,currentLegacy);assertTrialStatus(record,currentLegacy);assertLegacyReady(settings,url,currentLegacy);const dir=recovery?.directory??await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);
- trialController=new AbortController();try{const report=await runRecoveryTrial(fresh,dir,{downloadRoot:settings.downloadRoot,libraryRoot:settings.libraryRoot,adopt:!!recovery,sevenZip,signal:trialController.signal,refreshDelivery:async row=>{notice='Refreshing expired delivery metadata: '+row.filename;sendState();await navigate(b,url);let latest;for(let i=0;i<12;i++){latest=await evalPage(b,planScript(url));if(!latest?.error||latest.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!latest||latest.error)throw new Error('Refresh unavailable.');const updated=privatePlan(latest,url);if(JSON.stringify(updated.plan)!==JSON.stringify(fresh.plan))throw new Error('Plan changed.');return updated.urls.get(row.id);},browserFetcher:(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),onFallback:row=>{notice='Trying authenticated browser-session transfer: '+row.filename;sendState();},progress:p=>{notice=`Downloading ${p.index}/${p.count}: ${p.filename} | ${(p.bytes/1048576).toFixed(1)} MiB${p.total?' / '+(p.total/1048576).toFixed(1)+' MiB':''} | ${(p.bytesPerSecond/1048576).toFixed(2)} MiB/s`;sendState();}});notice='Staging trial finished. No library publication.';return report;}catch{throw new Error('Trial interrupted or report write failed. Inspect the staging directory: '+dir);}finally{trialController=null;reviewedPlan=null;}
+ trialController=new AbortController();try{const report=await runRecoveryTrial(fresh,dir,{downloadRoot:settings.downloadRoot,libraryRoot:settings.libraryRoot,adopt:!!recovery,sevenZip,signal:trialController.signal,refreshDelivery:async row=>{notice='Refreshing expired delivery metadata: '+row.filename;sendState();await navigate(b,url);let latest;for(let i=0;i<12;i++){latest=await evalPage(b,planScript(url));if(!latest?.error||latest.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!latest||latest.error)throw new Error('Refresh unavailable.');const updated=privatePlan(latest,url);if(JSON.stringify(updated.plan)!==JSON.stringify(review.plan))throw new Error('Plan changed.');return updated.urls.get(row.id);},browserFetcher:(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),onFallback:row=>{notice='Trying authenticated browser-session transfer: '+row.filename;sendState();},progress:p=>{notice=`Downloading ${p.index}/${p.count}: ${p.filename} | ${(p.bytes/1048576).toFixed(1)} MiB${p.total?' / '+(p.total/1048576).toFixed(1)+' MiB':''} | ${(p.bytesPerSecond/1048576).toFixed(2)} MiB/s`;sendState();}});notice='Staging trial finished. No library publication.';
+ if(missing){const result={schemaVersion:1,bundle:url,baseStagingDirectory:missing.audit.stagingDirectory,baseExtractionDirectory:missing.audit.extractionDirectory,basePlanHash:missing.audit.planHash,recoveryScope:fresh.plan.recoveryScope,transfers:report,inspection:null,coverageVerified:false,publicationPerformed:false};
+ if(report.verified===report.selected&&!trialController.signal.aborted){notice='Inspecting recovered variant archives.';sendState();try{result.inspection=await inspectRecoveryTrial(fresh.plan,dir,{...settings,sevenZip,progress:r=>{notice='Inspecting recovered file: '+r.filename;sendState();}});}catch(e){result.inspectionError=e.message;}}
+ notice='Missing variant recovery finished. Original staging preserved; no publication.';return result;}
+ return report;}catch{throw new Error('Trial interrupted or report write failed. Inspect the staging directory: '+dir);}finally{trialController=null;reviewedPlan=null;}
  });
 }
 function classificationRows(){const settings=loadSettings();if(!settings)return [];const data=loadSnapshot(settingsDirectory(),settings.libraryRoot);const local=localInventory();let evidence=null;try{if(local.available)evidence=legacyQueueEvidence(settings);}catch{}return savedBundleRows(data,local.records,(url,old)=>{if(!evidence)throw new Error('Legacy queue unavailable.');assertLegacyReady(settings,url,old,evidence);});}
@@ -276,7 +291,8 @@ async function start(){
  handle('catalogue:sync',syncCatalogue);
  handle('catalogue:preview',previewBundle);
  handle('catalogue:plan',previewDownloadPlan);
- handle('catalogue:download-trial',downloadTrial);
+ handle('catalogue:download-trial',raw=>downloadTrial(raw));
+ handle('catalogue:recover-variants',raw=>recoverMissingVariants(raw));
  handle('catalogue:inspect-trial',raw=>inspectTrial(raw));
  handle('catalogue:extract-trial',raw=>inspectTrial(raw,true));
  handle('catalogue:classify-trial',raw=>inspectTrial(raw,false,true));

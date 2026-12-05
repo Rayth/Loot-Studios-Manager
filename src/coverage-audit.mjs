@@ -4,6 +4,8 @@ import {fingerprint} from './archive-extraction.mjs';
 const equal=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
 const uniq=a=>[...new Set(a)];
 const matchesVariant=(expected,actual)=>expected===actual||expected==='Presupported'&&['Presupported Solid','Presupported Hollow','Presupported'].includes(actual)||expected==='Slicer (review)'&&['Lychee','Chitubox'].includes(actual);
+// Generic supplier SLICER links are projects, never supported STL meshes.
+const matchesContextVariant=(ctx,actual)=>ctx.field==='slicer'?(ctx.variant==='Lychee'||ctx.variant==='Chitubox'?actual===ctx.variant:['Lychee','Chitubox'].includes(actual)):matchesVariant(ctx.variant,actual);
 // Presence of a class is not proof of archive equivalence or completeness.
 export function auditCandidates(plan,report){
  if(plan.bundle!==report.bundle||!Array.isArray(plan.rows)||!Array.isArray(report.results))throw Error('Coverage evidence belongs to another bundle.');
@@ -11,7 +13,7 @@ export function auditCandidates(plan,report){
  const rows=plan.rows.flatMap(c=>c.contexts.filter(x=>['individual','reference','supplement'].includes(x.kind)).map(ctx=>{
   const direct=report.results.filter(r=>r.sourceId===c.id);
   const aggregateIds=plan.rows.filter(r=>r.selection==='selected'&&r.proposedCoverage.includes(c.id)).map(r=>r.id);
-  const matching=classified.filter(r=>ctx.kind==='individual'?r.role==='print'&&r.modelId===ctx.modelId&&r.material===ctx.material&&r.scale===ctx.scale&&matchesVariant(ctx.variant,r.variant)&&(r.sourceId===c.id||aggregateIds.includes(r.sourceId)):ctx.kind==='reference'?r.role==='reference'&&r.modelId===ctx.modelId&&r.sourceId===c.id:r.sourceId===c.id&&r.role==='supplement');
+  const matching=classified.filter(r=>ctx.kind==='individual'?r.role==='print'&&r.modelId===ctx.modelId&&r.material===ctx.material&&r.scale===ctx.scale&&matchesContextVariant(ctx,r.variant)&&(r.sourceId===c.id||aggregateIds.includes(r.sourceId)):ctx.kind==='reference'?r.role==='reference'&&r.modelId===ctx.modelId&&r.sourceId===c.id:r.sourceId===c.id&&r.role==='supplement');
   const status=matching.some(r=>r.sourceId===c.id)?'direct-evidence':direct.length?'downloaded-needs-review':matching.length?'bulk-variant-present':ctx.kind==='individual'?'fallback-needed':'missing-or-unclassified';
   return {id:c.id,filename:c.filename,selection:c.selection,context:ctx,status,matchingFiles:matching.map(r=>r.extractedName),note:status==='bulk-variant-present'?'Variant present; individual archive equivalence and component coverage not verified.':status==='direct-evidence'?'Classified source content present; dependencies and complete component scope not established.':status==='fallback-needed'?'No matching classified variant from proposed bulk source; inspect individual archive.':'Review source content or missing delivery.'};
  }));

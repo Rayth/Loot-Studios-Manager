@@ -105,3 +105,8 @@ export async function planRecoveryDestinations(plan,dir,extractionDirectory,reco
  const {planFileDestinations}=await import('./file-destinations.mjs');
  const result=planFileDestinations(report,record);await saveJSON(extractionDirectory,'destination-plan.json',result);return result;
 }
+export async function auditRecoveryDestinations(plan,dir,extractionDirectory,record,options={}){
+ const report=await planRecoveryDestinations(plan,dir,extractionDirectory,record,options);
+ const {auditFileDestinations}=await import('./coverage-audit.mjs');
+ const result=await auditFileDestinations(plan,report,record,options);await saveJSON(extractionDirectory,'coverage-audit.json',result);return result;
+}

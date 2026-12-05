@@ -1,0 +1,54 @@
+import {win32 as path} from 'node:path';
+import {safeName,destination} from './catalogue.ts';
+const compact=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const component=s=>{if(typeof s!=='string'||!s.trim()||/[\\/\x00-\x1f]/.test(s)||/^\.{1,2}$/.test(s.trim()))throw Error('Invalid path component');return safeName(s);};
+const materials=new Set(['Resin','FDM']);
+const variants=new Set(['Unsupported','Presupported','Presupported Solid','Presupported Hollow','Ready to Slice','Lychee','Chitubox','3MF']);
+const galjin='https://app.lootstudios.com/bundle/galjin-the-long-lived/';
+const head='https://app.lootstudios.com/bundle/headsplitter/';
+function printName(r,bundle,model){
+ const leaf=path.basename(r.originalPath),ext=path.extname(leaf);if(!/^\.(stl|obj|3mf|lys|chitubox|chitu)$/i.test(ext))throw Error('Unsupported print extension');
+ let raw=leaf.slice(0,-ext.length).replace(/_/g,' ').replace(/\b(?:\d+\s*mm|Epic[ -]*Scale|FDM|Resin|No\s*Supports?|Un\s*Supported|Pre\s*Supported|Supported|Ready\s*To\s*Slice|Chitubox|Lychee|3MF)\b/gi,' ').trim();
+ const aliases=[r.model,model];
+ if(bundle===head&&r.modelId==='8363')aliases.push('Headsplitter');
+ if(bundle===galjin&&r.modelId==='8472'){aliases.push('Galjin');if(r.evidence?.some(e=>e.startsWith('User verified Galjin RunicDruid alias, exact path and SHA-256')))aliases.push('RunicDruid');}
+ // Compare only a leading complete alias, allowing spaces, punctuation and compressed words.
+ const tokens=raw.split(/[\s-]+/).filter(Boolean);let used=0;
+ for(let i=1;i<=tokens.length;i++)if(aliases.some(a=>compact(a)===compact(tokens.slice(0,i).join(' '))))used=i;
+ if(!used)throw Error('Filename model alias not confirmed for readable name');
+ let rest=tokens.slice(used).join(' ').replace(/\b(LArm|RArm|LHand|RHand|LWing|RWing|Holow)\b/g,x=>({LArm:'Left Arm',RArm:'Right Arm',LHand:'Left Hand',RHand:'Right Hand',LWing:'Left Wing',RWing:'Right Wing',Holow:'Hollow'})[x]).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\bBase([ABC])\b/g,'Base $1').trim();
+ // Preserve hollow/solid distinctions even when supplied in the filename.
+ rest=rest.replace(/\s+(Hollow|Solid)\b/gi,' - $1');
+ return component(model+(rest?' - '+rest:'')+ext);
+}
+export function planFileDestinations(report,record){
+ if(report.bundle!==record.url||record.metadataReviewRequired||!report.libraryRoot||!Array.isArray(report.results))throw Error('Verified catalogue and classification must agree');
+ const bundlePath=destination(report.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey});
+ const results=report.results.map(r=>{
+  const row={...r,finalName:null,proposedPath:null,destinationStatus:r.status==='excluded'?'excluded':'review',destinationReasons:[],publicationChecks:[]};
+  if(r.status==='excluded')return row;
+  if(r.status!=='classified'){row.destinationReasons.push('File classification requires review');return row;}
+  try{
+   if(!r.modelId||!r.model)throw Error('Official model identity required');
+   const model=component(r.model),group=r.group&&compact(r.group)!==compact(r.model)?component(r.group):null;
+   const modelPath=path.join(bundlePath,...(group?[group]:[]),model);
+   let target=modelPath,filename;
+   if(r.role==='reference'){
+    const ext=path.extname(r.originalPath);if(!/^\.(png|jpg|jpeg|webp|tif|tiff)$/i.test(ext))throw Error('Invalid reference extension');filename=component(model+ext);
+   }else if(r.role==='print'){
+    if(!materials.has(r.material)||!/^([1-9]\d* mm|Epic Scale)$/.test(r.scale??'')||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
+    target=path.join(modelPath,r.material,r.scale,r.variant);filename=printName(r,report.bundle,model);
+    if(['Lychee','Chitubox','3MF'].includes(r.variant))row.publicationChecks.push('Verify slicer dependencies and safe renaming before publication');
+   }else throw Error('Supplementary scope requires review');
+   const proposed=path.join(target,filename);if(proposed.length>247)throw Error('Proposed path exceeds 247-character limit');
+   if(!proposed.toLowerCase().startsWith(bundlePath.toLowerCase()+'\\'))throw Error('Destination escapes bundle root');
+   row.modelPath=modelPath;row.finalName=filename;row.proposedPath=proposed;row.destinationStatus='planned';
+  }catch(e){row.destinationReasons.push(e.message);}
+  return row;
+ });
+ const files=new Map(),models=new Map();for(const r of results.filter(r=>r.destinationStatus==='planned')){const key=r.proposedPath.toLowerCase();const list=files.get(key)??[];list.push(r);files.set(key,list);const mk=r.modelPath.toLowerCase();const group=models.get(mk)??[];group.push(r);models.set(mk,group);}
+ function flag(r,reason){r.destinationStatus='review';r.destinationReasons.push(reason);}
+ for(const list of files.values())if(list.length>1)for(const r of list)flag(r,'Case-insensitive destination collision; compare hashes and dependencies before resolving');
+ for(const list of models.values())if(new Set(list.map(r=>r.modelId)).size>1)for(const r of list)flag(r,'Different official models share destination folder');
+ return {schemaVersion:1,bundle:report.bundle,libraryRoot:report.libraryRoot,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,planHash:report.planHash,bundlePath,plannedAt:new Date().toISOString(),filesVerified:report.filesVerified,planned:results.filter(r=>r.destinationStatus==='planned').length,reviewCount:results.filter(r=>r.destinationStatus==='review').length,excluded:results.filter(r=>r.destinationStatus==='excluded').length,dependencyChecks:results.filter(r=>r.publicationChecks.length).length,results,issues:report.issues,coverageVerified:false,existingDestinationChecked:false,publicationPerformed:false,previewOnly:true};
+}

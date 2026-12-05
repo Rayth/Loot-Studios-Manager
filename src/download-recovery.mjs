@@ -100,3 +100,8 @@ export async function classifyRecoveryTrial(plan,dir,extractionDirectory,options
  if(expected.size||bytes!==doc.bytesVerified)throw Error('Extraction report totals differ from source.');
  const result=classifyExtracted(inspection,doc,plan);await saveJSON(extractionDirectory,'classification-report.json',result);return result;
 }
+export async function planRecoveryDestinations(plan,dir,extractionDirectory,record,options={}){
+ const report=await classifyRecoveryTrial(plan,dir,extractionDirectory,options);
+ const {planFileDestinations}=await import('./file-destinations.mjs');
+ const result=planFileDestinations(report,record);await saveJSON(extractionDirectory,'destination-plan.json',result);return result;
+}

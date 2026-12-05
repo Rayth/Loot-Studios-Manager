@@ -8,7 +8,7 @@ const equal=(a,b)=>process.platform==='win32'&&typeof a==='string'&&typeof b==='
 const names=['inventory.json','processing-queue.json','missing-content-register.json'];
 const unique=(rows,label)=>{if(!Array.isArray(rows))throw Error('Invalid '+label+' array.');const seen=new Set();for(const r of rows){const u=bundleUrl(r.url);if(seen.has(u))throw Error('Duplicate URL in '+label+'.');seen.add(u);}return seen;};
 // Generate a deterministic, read-only proposal. Do not fabricate a legacy PS manifest.
-export function reconciliationProposal(evidence,inputs,catalogue){
+export function reconciliationProposal(evidence,inputs,catalogue,output){
  const {record,recordPath,recordSHA256,filesVerified,bytesVerified}=evidence;
  const inv=inputs[names[0]].document,q=inputs[names[1]].document,missing=inputs[names[2]].document;
  unique(inv.bundles,'inventory');unique(q.entries,'queue');unique(missing.recovery_queue,'recovery queue');
@@ -32,6 +32,7 @@ export function reconciliationProposal(evidence,inputs,catalogue){
  const recoveryEntry={id:slug,bundle:old.bundle,url,release_date:old.release_date,bundle_path:old.bundle_path,status:'partially-completed',desktop_manifest:manifestPath,desktop_publication_record:recordPath,desktop_recovery_required:true,coverage_verified:false,reason:'Complete supplier coverage remains unverified.',coverage:unresolved.coverage,issues:unresolved.issues};
  const after={...inv,bundles:inv.bundles.map(r=>r===old?nextInventory:r)},afterQ={...q,entries:q.entries.map(r=>r===queued?nextQueue:r)},afterMissing={...missing,recovery_queue:[...missing.recovery_queue,recoveryEntry]};
  const documents=[after,afterQ,afterMissing];
+ if(output){output.documents=Object.fromEntries(names.map((n,i)=>[n,documents[i]]));output.manifest=desktopManifest;}
  return {schemaVersion:1,bundle:url,libraryRoot:record.libraryRoot,bundlePath:record.bundlePath,recordPath,recordSHA256,filesVerified,bytesVerified,legacyInputs:names.map((name,i)=>({name,sha256:inputs[name].sha256,proposedDocumentSHA256:sha(documents[i])})),inventory:{before:old,after:nextInventory,totalBefore:inv.bundles.length,totalAfter:after.bundles.length},queue:{before:queued,after:nextQueue,totalBefore:q.entries.length,totalAfter:afterQ.entries.length},recovery:{entry:recoveryEntry,before:missing.recovery_queue.length,after:afterMissing.recovery_queue.length,missingItemsBefore:missing.items.length,missingItemsAfter:afterMissing.items.length},manifest:{path:manifestPath,format:desktopManifest.format,sha256:sha(desktopManifest),files:desktopManifest.files.length},legacyManifestPath:join(management,old.manifest),coverageVerified:false,bundleCompleted:false,inventoryUpdated:false,queueUpdated:false,manifestWritten:false,cleanupPerformed:false,previewOnly:true,legacyRecoveryCompatible:false};
 }
 export async function previewManagementReconciliation(recordPath,options,catalogue){

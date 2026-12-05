@@ -1,3 +1,5 @@
+import {previewStagingCleanup} from '../src/staging-cleanup.mjs';
+import {applyManagementReconciliation,resumeManagementReconciliation,readActiveTransaction,activeTransactionPath} from '../src/management-transaction.mjs';
 import {previewManagementReconciliation} from '../src/management-reconciliation.mjs';
 import {readPublicationJournal,recordPublication} from '../src/publication-records.mjs';
 import {destination} from '../src/catalogue.ts';
@@ -94,7 +96,7 @@ async function withSupplier(fn){
 }
 async function navigate(b,url){await timed(b.loadURL(url),30000);if(b.isDestroyed())throw new Error('Supplier browser closed.');}
 async function evalPage(b,script){if(b.isDestroyed()||!allowedSupplierNavigation(b.webContents.getURL()))throw new Error('Supplier navigation not verified.');return timed(b.webContents.executeJavaScript(script),5000);}
-function localInventory(){const settings=loadSettings();const empty={urls:[],names:{},records:new Map(),available:false};if(!settings)return empty;const p=win32.join(settings.libraryRoot,'Loot Studios','_Management','inventory.json');if(!existsSync(p))return empty;const doc=JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));const records=legacyRecords(doc);return {urls:[...records.keys()],names:Object.fromEntries([...records].map(([u,r])=>[u,r.title])),records,available:true};}
+function localInventory(){const settings=loadSettings();const empty={urls:[],names:{},records:new Map(),available:false};if(!settings)return empty;if(existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Active management transaction: resume it in Review before other catalogue operations.');const p=win32.join(settings.libraryRoot,'Loot Studios','_Management','inventory.json');if(!existsSync(p))return empty;const doc=JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));const records=legacyRecords(doc);return {urls:[...records.keys()],names:Object.fromEntries([...records].map(([u,r])=>[u,r.title])),records,available:true};}
 function currentSnapshot(){const settings=loadSettings();return settings?snapshotSummary(loadSnapshot(settingsDirectory(),settings.libraryRoot)):null;}
 async function prepareCatalogue(b,visible=false){
  if(visible){b.show();b.focus();}else b.hide();await navigate(b,SUPPLIER_HOME);await delay(1500);
@@ -306,13 +308,32 @@ async function savePublicationRecord(){
  const result=await recordPublication(receipt,{...settings,expectedBundlePath,expectedJournalSHA256:evidence.journalSHA256,progress:r=>{notice='Rechecking permanent file: '+r.proposedPath;sendState();}});notice=`Management record verified: ${result.filesVerified} files. Coverage and legacy inventory unchanged.`;return result;
  }finally{busy=false;sendState();}
 }
-async function previewReconciliation(){
+async function previewReconciliation(apply=false){
  const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');busy=true;sendState();try{
  const selected=await dialog.showOpenDialog(dashboard,{title:'Select permanent publication record',defaultPath:join(settings.libraryRoot,'Loot Studios','_Management','Desktop Manager','Publication Records'),properties:['openFile'],filters:[{name:'Publication record',extensions:['json']}]});if(selected.canceled)return {cancelled:true};
  const path=selected.filePaths[0],match=/^([a-z0-9-]+)-publication-[a-f0-9-]{36}\.json$/.exec(basename(path));if(!match)throw Error('Select a permanent publication record.');
  const {record,fingerprint}=savedContext('https://app.lootstudios.com/bundle/'+match[1]+'/');const expectedBundlePath=destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey});
  const report=await previewManagementReconciliation(path,{...settings,expectedBundlePath,progress:r=>{notice='Reconciliation: verifying '+r.proposedPath;sendState();}},record);
- if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');notice='Reconciliation preview prepared; no management files modified.';return report;
+ if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');if(!apply){notice='Reconciliation preview prepared; no management files modified.';return report;}
+ const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel','Apply management updates'],defaultId:0,cancelId:0,message:'Apply partial-completion management updates?',detail:`${record.title}\n${report.filesVerified} verified files. Inventory and queue: pending → partially-completed. Add recovery entry and desktop manifest. Backups retained. Do not run legacy PowerShell scripts or another manager during this transaction. No cleanup or completion.\nApproval: ${report.previewSHA256}`});if(choice.response!==1)return {cancelled:true};
+ if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');const result=await applyManagementReconciliation(path,{...settings,expectedBundlePath},record,report.previewSHA256);reviewedPlan=null;notice='Management transaction verified; coverage and staging remain outstanding.';return result;
+ }finally{busy=false;sendState();}
+}
+async function previewCleanup(){
+ const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');busy=true;sendState();try{
+ const selected=await dialog.showOpenDialog(dashboard,{title:'Select reconciled publication record',defaultPath:join(settings.libraryRoot,'Loot Studios','_Management','Desktop Manager','Publication Records'),properties:['openFile'],filters:[{name:'Publication record',extensions:['json']}]});if(selected.canceled)return {cancelled:true};
+ const path=selected.filePaths[0],match=/^([a-z0-9-]+)-publication-[a-f0-9-]{36}\.json$/.exec(basename(path));if(!match)throw Error('Select a permanent publication record.');
+ const {record,fingerprint}=savedContext('https://app.lootstudios.com/bundle/'+match[1]+'/');const expectedBundlePath=destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey});
+ const sevenZip=win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe');if(!existsSync(sevenZip)||!statSync(sevenZip).isFile())throw Error('7-Zip is required for cleanup archive verification.');
+ const result=await previewStagingCleanup(path,{...settings,expectedBundlePath,sevenZip,progress:r=>{notice='Cleanup audit: '+(r.member??r.path??r.proposedPath);sendState();}});
+ if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');notice='Cleanup preview verified; no files deleted.';return result;
+ }finally{busy=false;sendState();}
+}
+async function resumeReconciliation(){
+ const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');busy=true;sendState();try{
+ const d=await readActiveTransaction(settings.libraryRoot),{record,fingerprint}=savedContext(d.bundle),expectedBundlePath=destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey});
+ const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel','Resume transaction'],defaultId:0,cancelId:0,message:'Resume interrupted management transaction?',detail:`${record.title}\nOnly exact before or after hashes are accepted. Backups are retained. Close legacy scripts first. No staging cleanup.`});if(choice.response!==1)return {cancelled:true};
+ if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');const result=await resumeManagementReconciliation({...settings,expectedBundlePath},record);reviewedPlan=null;notice='Management transaction recovered and verified.';return result;
  }finally{busy=false;sendState();}
 }
 async function downloadTrial(raw,missing=null){
@@ -365,7 +386,10 @@ async function start(){
  handle('catalogue:integrate-variants',raw=>integrateMissingVariants(raw));
  handle('catalogue:final-review',raw=>reviewFinalContent(raw));
  handle('catalogue:record-publication',savePublicationRecord);
- handle('catalogue:preview-reconciliation',previewReconciliation);
+ handle('catalogue:preview-reconciliation',()=>previewReconciliation(false));
+ handle('catalogue:apply-reconciliation',()=>previewReconciliation(true));
+ handle('catalogue:resume-reconciliation',resumeReconciliation);
+ handle('catalogue:preview-cleanup',previewCleanup);
  handle('catalogue:publish-verified',raw=>reviewFinalContent(raw,true));
  handle('catalogue:inspect-trial',raw=>inspectTrial(raw));
  handle('catalogue:extract-trial',raw=>inspectTrial(raw,true));

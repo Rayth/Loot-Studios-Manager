@@ -22,7 +22,8 @@ export function capturePlanPage(expected){
  return {url:location.origin+expected,groups,supplementary_candidates};
 }
 export function planScript(url){return `(${capturePlanPage.toString()})(${JSON.stringify(new URL(bundleUrl(url)).pathname)})`;}
-export function assertPlanEligibility(scan,record,legacyRecord,expected){const url=bundleUrl(expected);if(!scan?.verified||!scan.rows?.some(r=>r.url===url))throw new Error('Run a complete verified Owned scan first.');if(record?.legacyStatus==='excluded'||legacyRecord?.legacyStatus==='excluded')throw new Error('This bundle is excluded.');if(!record||record.url!==url||record.metadataReviewRequired||!record.category||!record.releaseDate)throw new Error('Import and classify the bundle before planning.');return url;}
+export function assertSavedPlanEligibility(record,legacyRecord,expected){const url=bundleUrl(expected);if(record?.legacyStatus==='excluded'||legacyRecord?.legacyStatus==='excluded')throw new Error('This bundle is excluded.');if(!record||record.url!==url||record.metadataReviewRequired||!record.category||!record.releaseDate)throw new Error('Import and classify the bundle before planning.');return url;}
+export function assertPlanEligibility(scan,record,legacyRecord,expected){const url=bundleUrl(expected);if(!scan?.verified||!scan.rows?.some(r=>r.url===url))throw new Error('Run a complete verified Owned scan first.');return assertSavedPlanEligibility(record,legacyRecord,url);}
 export function buildDownloadPlan(raw,expected){
  const url=bundleUrl(expected);if(raw?.error||raw?.url!==url||!array(raw.groups).length)throw new Error('Bundle evidence is incomplete or belongs to another bundle.');
  const entries=new Map(),issues=new Set(),models=new Map(),categoryMembers=new Map(),bulk=[];

@@ -1,0 +1,50 @@
+import {createHash,randomUUID} from 'node:crypto';
+import {lstat,realpath,readdir,readFile,writeFile,rename} from 'node:fs/promises';
+import {createReadStream} from 'node:fs';
+import {basename,dirname,join,extname} from 'node:path';
+import {safeTrialRoots,stagedName,transfer,validateFile} from './download-engine.mjs';
+const checkpoint='recovery-checkpoint.json', reportName='trial-report.json';
+const selectedRows=plan=>plan.rows.filter(r=>r.selection==='selected');
+const planHash=plan=>createHash('sha256').update(JSON.stringify(plan)).digest('hex');
+const pathEqual=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+async function info(path){try{return await lstat(path);}catch(e){if(e.code==='ENOENT')return null;throw e;}}
+async function regular(path){const st=await info(path);if(!st)return null;if(!st.isFile()||st.isSymbolicLink()||!pathEqual(await realpath(path),path))throw Error('Unsafe staging file or link.');return st;}
+async function readJSON(path){const st=await regular(path);if(!st)return null;if(st.size>16*1024*1024)throw Error('Staging record too large.');return JSON.parse(await readFile(path,'utf8'));}
+async function saveJSON(dir,name,data){const path=join(dir,name);await regular(path);const tmp=join(dir,`${name}-${randomUUID()}.tmp`);await writeFile(tmp,JSON.stringify(data,null,2)+'\n',{flag:'wx'});await rename(tmp,path);}
+async function safeDir(dir,roots){const st=await lstat(dir);if(!st.isDirectory()||st.isSymbolicLink()||!/^stl-trial-[A-Za-z0-9]+$/.test(basename(dir))||!pathEqual(dirname(dir),roots.downloadRoot)||!pathEqual(await realpath(dir),dir))throw Error('Unsafe recovery directory.');}
+function compatible(doc,plan,roots,dir){if(!doc||doc.schemaVersion!==1||doc.bundle!==plan.bundle||typeof doc.stagingDirectory!=='string'||!pathEqual(doc.stagingDirectory,dir)||doc.publicationPerformed!==false||doc.coverageVerified!==false||!Array.isArray(doc.results))return false;
+ if(doc.libraryRoot!=null&&(!pathEqual(doc.libraryRoot,roots.libraryRoot)||doc.planHash!==planHash(plan)))return false;
+ const rows=selectedRows(plan),byId=new Map(rows.map(r=>[r.id,r]));if(doc.selected!==rows.length||new Set(doc.results.map(r=>r.id)).size!==doc.results.length)return false;
+ return doc.results.every(r=>{const row=byId.get(r.id);return row&&row.filename===r.filename&&['verified-transfer','failed'].includes(r.status)&&(r.status!=='verified-transfer'||(r.stagedName===stagedName(row)&&Number.isSafeInteger(r.bytes)&&r.bytes>0&&/^[a-f0-9]{64}$/.test(r.sha256)));});}
+async function prior(dir,roots,plan){await safeDir(dir,roots);const cp=await readJSON(join(dir,checkpoint));const doc=cp??await readJSON(join(dir,reportName));if(!compatible(doc,plan,roots,dir))throw Error('Existing staging report is incompatible with this plan or library.');return doc;}
+export async function findRecoveryTrials(downloadRoot,libraryRoot,plan){const roots=await safeTrialRoots(downloadRoot,libraryRoot);const matches=[];for(const entry of await readdir(roots.downloadRoot,{withFileTypes:true})){if(!entry.isDirectory()||!/^stl-trial-[A-Za-z0-9]+$/.test(entry.name))continue;const dir=join(roots.downloadRoot,entry.name);try{const doc=await prior(dir,roots,plan);matches.push({directory:dir,verified:doc.results.filter(r=>r.status==='verified-transfer').length,selected:doc.selected,legacy:doc.libraryRoot==null,startedAt:typeof doc.startedAt==='string'?doc.startedAt.slice(0,40):null});}catch{/* Never adopt an unrecognised, malformed or linked directory. */}}return matches.sort((a,b)=>a.directory.localeCompare(b.directory));}
+async function hashFile(path){const h=createHash('sha256');for await(const b of createReadStream(path))h.update(b);return h.digest('hex');}
+export async function reuseVerified(row,previous,dir,{sevenZip,verify=validateFile}={}){if(previous?.status!=='verified-transfer')return null;const name=stagedName(row),path=join(dir,name);const st=await regular(path);if(!st||st.size!==previous.bytes||await hashFile(path)!==previous.sha256)throw Error('Previously verified file missing or changed; retained for review.');const verification=await verify(path,extname(name),sevenZip);if(await hashFile(path)!==previous.sha256)throw Error('Previously verified file changed during validation.');return {id:row.id,filename:row.filename,stagedName:name,status:'verified-transfer',bytes:previous.bytes,sha256:previous.sha256,verification,reused:true};}
+// Do not truncate or remove old partials. A transfer without a trusted HTTP
+// validator must restart from byte zero. Preserve orphaned final files too.
+async function retain(path){if(!await regular(path))return false;const dest=path+'.retained-'+randomUUID();await rename(path,dest);return true;}
+export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot,adopt=false,...options}={}){
+ const {plan,urls}=privateData,roots=await safeTrialRoots(downloadRoot,libraryRoot);await safeDir(dir,roots);const rows=selectedRows(plan);if(!rows.length||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Invalid selected delivery set.');
+ const old=adopt?await prior(dir,roots,plan):null;
+ if(!adopt&&(await readdir(dir)).length)throw Error('New trial directory is not empty.');
+ const previous=new Map((old?.results??[]).map(r=>[r.id,r]));const records=new Map(previous),results=[];
+ const base={schemaVersion:1,bundle:plan.bundle,startedAt:old?.startedAt??new Date().toISOString(),stagingDirectory:dir,libraryRoot:roots.libraryRoot,planHash:planHash(plan),selected:rows.length,coverageVerified:false,publicationPerformed:false,issues:plan.issues.filter(x=>!x.includes('No transfer or publication is authorised')).concat('Archive coverage is unverified; no permanent publication authorised.')};
+ // Preserve prior evidence in the checkpoint until each file has been evaluated.
+ const save=()=>saveJSON(dir,checkpoint,{...base,results:[...records.values()]});await save();
+ let retainedPartials=0,reused=0,downloaded=0;
+ for(const [i,row] of rows.entries()){
+  if(options.signal?.aborted)break;
+  let result;const before=previous.get(row.id);
+  try{
+   result=await reuseVerified(row,before,dir,options);
+   if(result){reused++;}
+   else {const name=stagedName(row);if(await regular(join(dir,name)))throw Error('Unrecorded final staged file; retained for review.');if(await retain(join(dir,name+'.part')))retainedPartials++;result=await transfer(row,urls.get(row.id),dir,{...options,progress:p=>options.progress?.({...p,index:i+1,count:rows.length})});if(result.status==='verified-transfer')downloaded++;}
+  }catch{result={id:row.id,filename:row.filename,status:'failed',bytes:0,reason:'Existing staging file could not be safely revalidated; retained for review.'};}
+  results.push(result);
+  // Keep historical successful evidence for a failed recheck, allowing repair
+  // and subsequent retry without silently demoting or overwriting that file.
+  if(!(before?.status==='verified-transfer'&&result.status==='failed'))records.set(row.id,result);
+  await save();
+ }
+ const report={...base,finishedAt:new Date().toISOString(),results,verified:results.filter(r=>r.status==='verified-transfer').length,failed:results.filter(r=>r.status==='failed').length,notAttempted:rows.length-results.length,reused,downloaded,retainedPartials};await saveJSON(dir,reportName,report);return report;
+}

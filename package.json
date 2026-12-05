@@ -1,0 +1,21 @@
+{
+  "name": "stl-library-manager",
+  "version": "0.3.5",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "desktop": "electron ."
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.3",
+    "electron": "^45.6.1"
+  },
+  "main": "desktop/main.mjs"
+}

@@ -1,0 +1,166 @@
+import { app, BrowserWindow, session, ipcMain, dialog, Menu } from 'electron';
+import { existsSync, statSync, mkdirSync, readFileSync } from 'node:fs';
+import { join, dirname, win32 } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { settingsDirectory, loadSettings, saveSettings, normalizeRoot } from '../src/settings.mjs';
+import { SUPPLIER_HOME, SUPPLIER_PARTITION, allowedSupplierNavigation, publicPage } from '../src/browser-policy.mjs';
+import { AUTH_PROBE, classifyAuth } from '../src/auth-status.mjs';
+import { catalogueScript, bundleScript, bundleUrl } from '../src/supplier-catalogue.mjs';
+import { scanAttempt, canRetryCatalogue, wheelParameters, inputFailure } from '../src/catalogue-runner.mjs';
+const here=dirname(fileURLToPath(import.meta.url));
+const uiFile=join(here,'index.html');
+let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, lastScan=null;
+app.setName('STL Library Manager');
+if(!app.requestSingleInstanceLock()) { app.quit(); } else {
+ mkdirSync(settingsDirectory(),{recursive:true});
+ app.setPath('userData',settingsDirectory());
+ app.on('second-instance',()=>{if(dashboard){dashboard.show();dashboard.focus();}});
+ app.on('before-quit',()=>{quitting=true;clearInterval(authTimer);});
+ app.on('window-all-closed',()=>app.quit());
+ app.whenReady().then(start).catch(e=>{dialog.showErrorBox('Startup failed',e.message);app.quit();});
+}
+function assertDashboard(event){if(!dashboard||event.sender!==dashboard.webContents||event.senderFrame?.url!==pathToFileURL(uiFile).href||event.senderFrame!==dashboard.webContents.mainFrame)throw new Error('Untrusted IPC sender.');}
+function handle(channel,fn){ipcMain.handle(channel,async(event,...args)=>{assertDashboard(event);return fn(...args);});}
+function browserState(){return {created:!!browser&&!browser.isDestroyed(),visible:!!browser&&!browser.isDestroyed()&&browser.isVisible(),loading:!!browser&&!browser.isDestroyed()&&browser.webContents.isLoading(),page:browser&&!browser.isDestroyed()?publicPage(browser.webContents.getURL()):'Not opened',notice,busy,auth};}
+function sendState(){if(dashboard&&!dashboard.isDestroyed()&&!dashboard.webContents.isDestroyed())dashboard.webContents.send('browser:state',browserState());}
+function resetAuth(){generation++;auth='checking';authSince=Date.now();sendState();}
+function setAuth(next){if(auth!==next){auth=next;sendState();}}
+async function checkAuth(){
+ if(quitting||checking||busy||!browser||browser.isDestroyed())return;
+ const wc=browser.webContents,epoch=generation,url=wc.getURL();
+ if(wc.isLoadingMainFrame())return;
+ if(!allowedSupplierNavigation(url)){if(!busy&&Date.now()-authSince>=10000)setAuth('unverified');return;}
+ checking=true;
+ let timeout;
+ try {
+   const evidence=await Promise.race([wc.executeJavaScript(AUTH_PROBE),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('Probe timed out')),4000);})]);
+   if(quitting||epoch!==generation||!browser||browser.isDestroyed()||browser.webContents!==wc||wc.getURL()!==url)return;
+   let next=classifyAuth(url,evidence);
+   if(next==='checking'&&Date.now()-authSince>=10000)next='unverified';
+   // A temporarily hidden menu or SPA loading state must not be reported as a confirmed logout.
+   setAuth(next);
+ }catch{if(!quitting&&epoch===generation&&Date.now()-authSince>=10000)setAuth('unverified');}
+ finally{clearTimeout(timeout);checking=false;}
+}
+function ensureBrowser(){if(browser&&!browser.isDestroyed())return browser;
+ browser=new BrowserWindow({title:'Loot Studios - STL Library Manager',width:1200,height:850,show:false,autoHideMenuBar:true,webPreferences:{session:supplierSession,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false,devTools:false}});
+ browser.removeMenu();browser.setMenuBarVisibility(false);
+ const wc=browser.webContents;
+ wc.setWindowOpenHandler(()=>{notice='A popup was blocked. If login requires another provider, report this before continuing.';setAuth('unverified');sendState();return {action:'deny'};});
+ const restrict=(event,url)=>{if(!allowedSupplierNavigation(event.url??url)){event.preventDefault();notice='Navigation outside the supported supplier domains was blocked.';setAuth('unverified');sendState();}};
+ wc.on('will-navigate',restrict);wc.on('will-redirect',restrict);
+ wc.on('did-start-navigation',(event,detailsOrUrl,isInPlace,isMainFrame)=>{const details=typeof detailsOrUrl==='object'&&detailsOrUrl!==null?detailsOrUrl:event;const main=details.isMainFrame??isMainFrame;const same=details.isSameDocument??details.isInPlace??isInPlace;if(main&&!same){notice='';resetAuth();}});
+ wc.on('did-start-loading',sendState);
+ wc.on('did-stop-loading',()=>{sendState();void checkAuth();});
+ wc.on('did-navigate',()=>{sendState();void checkAuth();});
+ wc.on('did-navigate-in-page',(event,detailsOrUrl,isMainFrame)=>{const details=typeof detailsOrUrl==='object'&&detailsOrUrl!==null?detailsOrUrl:event;if(details.isMainFrame??isMainFrame){resetAuth();void checkAuth();}});
+ wc.on('did-fail-load',(_e,code,_desc,_url,isMainFrame)=>{if(isMainFrame&&code!==-3){notice='Supplier page failed to load (code '+code+').';setAuth('error');sendState();}});
+ browser.on('show',sendState);browser.on('hide',sendState);
+ browser.on('close',e=>{if(!quitting){e.preventDefault();browser.hide();void checkAuth();}});
+ browser.on('closed',()=>{browser=null;generation++;sendState();});
+ return browser;
+}
+async function loadSupplier(visible){
+ if(busy)throw new Error('A browser operation is already running.');busy=true;notice='';resetAuth();const b=ensureBrowser();if(visible)b.show();else b.hide();sendState();
+ let timeout;
+ try{await Promise.race([b.loadURL(SUPPLIER_HOME),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('Load timed out')),30000);})]);}
+ catch{if(!quitting){if(!notice)notice='Supplier page could not be loaded. Open the browser or retry the check.';if(!b.isDestroyed()&&b.webContents.isLoading())b.webContents.stop();setAuth('error');}}
+ finally{clearTimeout(timeout);busy=false;sendState();}
+ if(auth!=='error')void checkAuth();return browserState();
+}
+
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function timed(promise,ms){let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Supplier operation timed out.')),ms);})]);}finally{clearTimeout(timer);}}
+async function withSupplier(fn){
+ if(busy)throw new Error('A browser operation is already running.');
+ if(auth!=='connected')throw new Error('Connect Loot Studios before scanning.');
+ busy=true;notice='Read-only supplier operation in progress.';sendState();
+ const b=ensureBrowser();
+ try{return await fn(b);}finally{busy=false;sendState();void checkAuth();}
+}
+async function navigate(b,url){await timed(b.loadURL(url),30000);if(b.isDestroyed())throw new Error('Supplier browser closed.');}
+async function evalPage(b,script){if(b.isDestroyed()||!allowedSupplierNavigation(b.webContents.getURL()))throw new Error('Supplier navigation not verified.');return timed(b.webContents.executeJavaScript(script),5000);}
+function localInventory(){const settings=loadSettings();if(!settings)return {urls:[],available:false};const p=win32.join(settings.libraryRoot,'Loot Studios','_Management','inventory.json');if(!existsSync(p))return {urls:[],available:false};const doc=JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));if(!Array.isArray(doc.bundles))throw new Error('Existing inventory format is unsupported.');return {urls:doc.bundles.map(x=>bundleUrl(x.url)),names:Object.fromEntries(doc.bundles.map(x=>[bundleUrl(x.url),x.bundle])),available:true};}
+async function prepareCatalogue(b,visible=false){
+ if(visible){b.show();b.focus();}else b.hide();await navigate(b,SUPPLIER_HOME);await delay(1500);
+ for(const action of ['bundles','owned']){const result=await evalPage(b,catalogueScript(action));if(result.error)throw new Error(result.error);if(result.performed)await delay(1500);}
+}
+function isCatalogueUrl(raw){try{const u=new URL(raw);return u.origin==='https://app.lootstudios.com'&&/^\/my-loots\/?$/.test(u.pathname);}catch{return false;}}
+async function wheelScroll(b,sample,up){
+ const params=wheelParameters(sample.diagnostics?.viewport,up),before=sample.diagnostics?.scroll;
+ if(!params||b.isDestroyed()||!isCatalogueUrl(b.webContents.getURL())||!sample.ownedSelected||!sample.bundlesSelected||sample.challenge||sample.extraFilterCount)return {performed:false,method:'wheel',reason:'Page or viewport not confirmed'};
+ let dbg,attached=false,stage='inspect';
+ try{
+  const live=await evalPage(b,catalogueScript());
+  if(live.error||live.challenge||!live.ownedSelected||!live.bundlesSelected||live.extraFilterCount||!isCatalogueUrl(b.webContents.getURL()))return {performed:false,method:'wheel',reason:'Page state changed'};
+  stage='attach';dbg=b.webContents.debugger;
+  if(dbg.isAttached())return {performed:false,method:'wheel',stage,code:'already-attached',reason:'Debugger already in use'};
+  dbg.attach();attached=true;
+  stage='dispatch';await timed(dbg.sendCommand('Input.dispatchMouseEvent',params),3000);
+  await delay(450);
+  stage='inspect-after';const current=await evalPage(b,catalogueScript());
+  return {performed:true,method:'wheel',up,before,after:current.diagnostics?.scroll};
+ }catch(e){return inputFailure(stage,e);}
+ finally{if(attached)try{if(dbg.isAttached())dbg.detach();}catch{}}
+}
+// Request a rendered frame without making the native supplier window visible.
+// Images stay in memory only; only success/timeout status is returned.
+async function hiddenPaint(b,sample){
+ if(b.isDestroyed()||!isCatalogueUrl(b.webContents.getURL())||sample.challenge||!sample.ownedSelected||!sample.bundlesSelected||sample.extraFilterCount)return {performed:false,method:'paint',code:'page-unverified'};
+ try{const frame=await timed(b.webContents.capturePage({x:0,y:0,width:1,height:1},{stayHidden:true}),2500);return {performed:!frame.isEmpty(),method:'paint',code:frame.isEmpty()?'empty-frame':'frame-captured'};}
+ catch(e){return {...inputFailure('capture',e),method:'paint'};}
+}
+async function visibleWheel(b,sample,up){
+ const params=wheelParameters(sample.diagnostics?.viewport,up);
+ if(!params||b.isDestroyed()||!b.isVisible()||!b.isFocused()||!isCatalogueUrl(b.webContents.getURL())||sample.challenge||!sample.ownedSelected||!sample.bundlesSelected||sample.extraFilterCount)return {performed:false,method:'native-wheel',code:'window-or-page-unverified'};
+ try{const live=await evalPage(b,catalogueScript());if(live.error||live.challenge||!live.ownedSelected||!live.bundlesSelected||live.extraFilterCount||!b.isVisible()||!b.isFocused()||!isCatalogueUrl(b.webContents.getURL()))return {performed:false,method:'native-wheel',code:'page-changed'};
+  b.webContents.sendInputEvent({type:'mouseWheel',x:params.x,y:params.y,deltaX:0,deltaY:-params.deltaY,canScroll:true});await delay(450);
+  const current=await evalPage(b,catalogueScript());return {performed:true,method:'native-wheel',before:sample.diagnostics?.scroll,after:current.diagnostics?.scroll};
+ }catch(e){return {...inputFailure('native-dispatch',e),method:'native-wheel'};}
+}
+async function scanCatalogue(currentOnly,visible=false){lastScan=null;return withSupplier(async b=>{
+ const local=localInventory();
+ try{
+ if(!currentOnly)await prepareCatalogue(b,visible);
+ let paintUnavailable=false;
+ const options={inspect:()=>evalPage(b,catalogueScript()),scroll:()=>evalPage(b,catalogueScript('scroll')),wheel:(sample,up)=>visible?visibleWheel(b,sample,up):wheelScroll(b,sample,up),wait:delay,local};
+ const first=await scanAttempt({...options,mode:'dom'});let final=first;
+ if(!currentOnly&&canRetryCatalogue(first.result,first.last)){
+  notice='Catalogue loading stalled. Retrying with browser-input scrolling; login is retained.';sendState();
+  await prepareCatalogue(b,visible);
+  final=await scanAttempt({...options,mode:'wheel',paint:visible?undefined:async sample=>{if(paintUnavailable)return {performed:false,method:'paint',code:'previous-failure'};const r=await hiddenPaint(b,sample);if(!r.performed)paintUnavailable=true;return r;}});
+ }
+ lastScan={...final.result,localAvailable:local.available};
+ if(lastScan.diagnostics)lastScan.diagnostics.scanProgress={...final.progress,visibleDiagnostic:visible,retried:final!==first,initialAttempt:final!==first?first.progress:undefined};
+ if(!lastScan.verified&&canRetryCatalogue(final.result,final.last))lastScan.warning+=' Try Test visible scan (no manual scrolling), or open the supplier browser, scroll through all owned bundles, hide it and use Scan current page. Do not disconnect unless sign-in is actually required.';
+ notice='Catalogue preview finished. No library changes.';return lastScan;
+ }finally{if(visible&&!b.isDestroyed())b.hide();}
+ });}
+async function previewBundle(raw){const url=bundleUrl(raw);if(!lastScan?.rows.some(r=>r.url===url))throw new Error('Select a bundle from the current owned-filter scan.');if(url.endsWith('/welcome-pack-fantasy/'))throw new Error('This legacy bundle is excluded from the existing project.');return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,bundleScript(url));if(!data.error)break;await delay(800);}if(data.error)throw new Error(data.error);await navigate(b,SUPPLIER_HOME);notice='Bundle metadata preview finished. No downloads.';return data;});}
+
+async function start(){
+ Menu.setApplicationMenu(null);
+ supplierSession=session.fromPartition(SUPPLIER_PARTITION);
+ supplierSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));supplierSession.setPermissionCheckHandler(()=>false);
+ supplierSession.on('will-download',e=>{e.preventDefault();notice='Downloads are disabled in Stage 49.';sendState();});
+ dashboard=new BrowserWindow({title:'STL Library Manager',width:1050,height:740,minWidth:760,minHeight:550,autoHideMenuBar:true,webPreferences:{preload:join(here,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
+ dashboard.removeMenu();dashboard.setMenuBarVisibility(false);
+ dashboard.webContents.setWindowOpenHandler(()=>({action:'deny'}));dashboard.webContents.on('will-navigate',e=>e.preventDefault());dashboard.webContents.on('will-redirect',e=>e.preventDefault());
+ dashboard.on('close',()=>{quitting=true;});dashboard.on('closed',()=>{dashboard=null;app.quit();});
+ handle('settings:get',()=>loadSettings());
+ handle('settings:choose',async()=>{const r=await dialog.showOpenDialog(dashboard,{properties:['openDirectory','createDirectory']});return r.canceled?null:r.filePaths[0];});
+ handle('settings:save',(value)=>{if(busy)throw new Error('Wait for the current browser operation to finish.');lastScan=null;const root=normalizeRoot(value?.libraryRoot);if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Select an existing library directory.');const data=saveSettings(value);return {...data,existingInventory:existsSync(win32.join(data.libraryRoot,'Loot Studios','_Management','inventory.json'))};});
+ handle('catalogue:scan',()=>scanCatalogue(false));
+ handle('catalogue:current',()=>scanCatalogue(true));
+ handle('catalogue:visible',()=>scanCatalogue(false,true));
+ handle('catalogue:preview',previewBundle);
+ handle('browser:state',browserState);
+ handle('browser:open',async()=>{if(busy)throw new Error('Wait for the current browser operation to finish.');const b=ensureBrowser();b.show();b.focus();if(!allowedSupplierNavigation(b.webContents.getURL())&&!busy)return loadSupplier(true);void checkAuth();return browserState();});
+ handle('browser:hide',()=>{browser?.hide();void checkAuth();return browserState();});
+ handle('browser:probe',()=>loadSupplier(false));
+ handle('browser:disconnect',async()=>{if(busy)throw new Error('Wait for the browser operation to finish.');const r=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel','Disconnect'],defaultId:0,cancelId:0,message:'Clear the saved Loot Studios browser session?'});if(r.response!==1)return browserState();if(browser){browser.destroy();browser=null;}generation++;lastScan=null;await supplierSession.clearStorageData();await supplierSession.clearCache();supplierSession.flushStorageData();notice='Supplier session cleared.';setAuth('sign-in-required');sendState();return browserState();});
+ await dashboard.loadFile(uiFile);
+ authTimer=setInterval(()=>{if(auth!=='error')void checkAuth();},2000);
+ // No user action needed, even on first launch. Never reveal the supplier window automatically.
+ void loadSupplier(false).catch(()=>{setAuth('error');});
+}

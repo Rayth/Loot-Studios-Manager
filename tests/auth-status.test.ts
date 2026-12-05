@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {classifyAuth,AUTH_PROBE} from '../src/auth-status.mjs';
+const home='https://app.lootstudios.com/my-loots/';
+const catalogue={myLootsHeading:true,ownedControl:true,bundleControl:true,bundleLink:true};
+test('URL alone or generic catalogue content is not authentication evidence',()=>{assert.equal(classifyAuth(home),'checking');assert.equal(classifyAuth(home,{bundleLink:true}),'checking');assert.equal(classifyAuth(home,{...catalogue,loginControl:true}),'checking');});
+test('owned catalogue with controls and content is positive UI evidence',()=>{assert.equal(classifyAuth(home,catalogue),'connected');assert.equal(classifyAuth(home,{...catalogue,bundleLink:false,emptyCatalogue:true}),'connected');});
+test('logout control indicates connected on supplier app',()=>{assert.equal(classifyAuth(home,{accountLogout:true}),'connected');assert.equal(classifyAuth('https://app.lootstudios.com/bundle/example/',{accountLogout:true}),'connected');});
+test('login paths or visible password form take priority over stale catalogue markers',()=>{for(const path of ['login/','sign-in/','wp-login.php'])assert.equal(classifyAuth('https://app.lootstudios.com/'+path,catalogue),'sign-in-required');assert.equal(classifyAuth(home,{...catalogue,password:true}),'sign-in-required');assert.equal(classifyAuth(home,{loginHeading:true,loginControl:true}),'sign-in-required');});
+test('challenge is not a sign-out or a successful connection',()=>{assert.equal(classifyAuth(home,{...catalogue,challenge:true}),'unverified');assert.equal(classifyAuth(home,{challenge:true,password:true}),'unverified');});
+test('foreign or insecure origins never establish a connection',()=>{for(const url of ['https://app.lootstudios.com.evil.test/my-loots/','http://app.lootstudios.com/my-loots/','https://assets.loot-studios.com/my-loots/','about:blank'])assert.equal(classifyAuth(url,{...catalogue,accountLogout:true}),'checking');});
+test('probe is standalone executable source',()=>{assert.equal(typeof new Function('return '+AUTH_PROBE),'function');});

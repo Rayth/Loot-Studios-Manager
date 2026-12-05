@@ -1,3 +1,4 @@
+import {preparePublication,publishVerified} from '../src/publication.mjs';
 import {missingVariantPlan} from '../src/variant-recovery.mjs';
 import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prepareSync,savedPlanContext,snapshotFingerprint,savedBundleRows,assertLegacyPresence} from '../src/library-sync.mjs';
 import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial,planRecoveryDestinations,auditRecoveryDestinations,integrateRecoveryTrials,finalReviewTrial} from '../src/download-recovery.mjs';
@@ -246,7 +247,7 @@ async function recoverMissingVariants(raw){
  if(!target)return {noMissingVariants:true,baseAudit:audit,coverageVerified:false,publicationPerformed:false};
  return downloadTrial(raw,{audit,target});
 }
-async function integrateMissingVariants(raw,suppliedAudit=null,finalReview=false){
+async function integrateMissingVariants(raw,suppliedAudit=null,finalReview=false,publish=false){
  const audit=suppliedAudit??await inspectTrial(raw,false,true,true,true);if(audit.cancelled)return audit;
  const review=reviewedPlan,{settings,record,fingerprint}=savedContext(raw);
  if(busy||!review||review.plan.bundle!==bundleUrl(raw)||review.fingerprint!==fingerprint||JSON.stringify(review.settings)!==JSON.stringify(settings))throw Error('Base plan changed during audit.');
@@ -265,21 +266,30 @@ async function integrateMissingVariants(raw,suppliedAudit=null,finalReview=false
  else if(dirs.length){const c=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...dirs.map((_,i)=>`Reuse extraction ${i+1}`)],defaultId:0,cancelId:0,message:'Select existing recovered extraction',detail:dirs.map((m,i)=>`${i+1}. ${m.directory}`).join('\n')});if(c.response===0)return {cancelled:true};extractionDirectory=dirs[c.response-1]?.directory;if(!extractionDirectory)throw Error('Invalid extraction choice.');}
  else {if(finalReview)throw Error('Integrate recovered variants before final review. No extraction started.');const extracted=await extractRecoveryTrial(target,selected.directory,options);extractionDirectory=extracted.extractionDirectory;}
  const result=await integrateRecoveryTrials(review.plan,audit,audit.stagingDirectory,audit.extractionDirectory,target,selected.directory,extractionDirectory,record,{...options,legacyInventory});
- if(finalReview){const final=await finalReviewTrial(result.destinations,result.audit,{...options,progress:r=>{notice=`Comparing existing library: ${r.entries} entries, ${r.hashed} hashes`;sendState();}});notice=`Final review: ${final.libraryComparison.matches.length} library matches; ${final.dependencyCounts.unverified} unresolved slicer checks; no publication.`;return final;}
+ if(finalReview){const final=await finalReviewTrial(result.destinations,result.audit,{...options,progress:r=>{notice=`Comparing existing library: ${r.entries} entries, ${r.hashed} hashes`;sendState();}});notice=`Final review: ${final.libraryComparison.matches.length} library matches; ${final.dependencyCounts.unverified} unresolved slicer checks; no publication.`;return publish?await confirmPublication(result.destinations,final,review,settings):final;}
  notice=`Integrated preview: ${result.baseFiles} original + ${result.recoveredFiles} recovered; ${result.reviewCount} reviews; no publication.`;return result;
  }finally{busy=false;sendState();}
 }
-async function reviewFinalContent(raw){
+async function reviewFinalContent(raw,publish=false){
  const audit=await inspectTrial(raw,false,true,true,true);if(audit.cancelled)return audit;
  const review=reviewedPlan,{settings,record,fingerprint}=savedContext(raw);
  if(busy||!review||review.plan.bundle!==bundleUrl(raw)||review.fingerprint!==fingerprint||JSON.stringify(review.settings)!==JSON.stringify(settings))throw Error('Base plan changed during audit.');
- if(missingVariantPlan(review.plan,audit))return integrateMissingVariants(raw,audit,true);
+ if(missingVariantPlan(review.plan,audit))return integrateMissingVariants(raw,audit,true,publish);
  const sevenZip=win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe');
  busy=true;sendState();try{
  const report=await planRecoveryDestinations(review.plan,audit.stagingDirectory,audit.extractionDirectory,record,{...settings,sevenZip,progress:r=>{notice='Revalidating '+r.filename;sendState();}});
  const result=await finalReviewTrial(report,audit,{...settings,progress:r=>{notice=`Comparing existing library: ${r.entries} entries, ${r.hashed} hashes`;sendState();}});
- notice=`Final review: ${result.libraryComparison.matches.length} library matches; ${result.dependencyCounts.unverified} unresolved slicer checks; no publication.`;return result;
+ notice=`Final review: ${result.libraryComparison.matches.length} library matches; ${result.dependencyCounts.unverified} unresolved slicer checks; no publication.`;return publish?await confirmPublication(report,result,review,settings):result;
  }finally{busy=false;sendState();}
+}
+async function confirmPublication(report,final,review,settings){
+ const plan=await preparePublication(report,final,settings);
+ const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel','Copy verified files'],defaultId:0,cancelId:0,message:'Publish verified files to permanent library?',detail:`${plan.bundlePath}\n${plan.rows.length} files; ${plan.bytesToCopy} bytes to copy.\nCoverage is NOT verified. This does not mark the bundle completed or update inventory. All staging remains intact. Existing differing files will not be overwritten.\n\n${plan.rows.map(r=>r.action+' — '+r.proposedPath).join('\n')}`});
+ if(choice.response!==1)return {cancelled:true};
+ const {record,settings:current,fingerprint}=savedContext(report.bundle),legacy=localInventory().records.get(report.bundle);
+ if(reviewedPlan!==review||fingerprint!==review.fingerprint||JSON.stringify(current)!==JSON.stringify(settings))throw Error('Reviewed catalogue or settings changed.');
+ assertSavedPlanEligibility(record,legacy,report.bundle);assertLegacyPresence(record,legacy);assertTrialStatus(record,legacy);assertLegacyReady(settings,report.bundle,legacy);
+ const result=await publishVerified(plan,plan.approvalToken,{progress:r=>{notice='Publishing verified file: '+r.proposedPath;sendState();}});notice=`Publication verified: ${result.filesVerified} files; coverage still outstanding. Inventory unchanged.`;return result;
 }
 async function downloadTrial(raw,missing=null){
  const url=bundleUrl(raw),review=reviewedPlan,settings=loadSettings();
@@ -330,6 +340,7 @@ async function start(){
  handle('catalogue:recover-variants',raw=>recoverMissingVariants(raw));
  handle('catalogue:integrate-variants',raw=>integrateMissingVariants(raw));
  handle('catalogue:final-review',raw=>reviewFinalContent(raw));
+ handle('catalogue:publish-verified',raw=>reviewFinalContent(raw,true));
  handle('catalogue:inspect-trial',raw=>inspectTrial(raw));
  handle('catalogue:extract-trial',raw=>inspectTrial(raw,true));
  handle('catalogue:classify-trial',raw=>inspectTrial(raw,false,true));

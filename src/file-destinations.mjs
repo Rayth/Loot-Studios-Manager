@@ -6,12 +6,16 @@ const materials=new Set(['Resin','FDM']);
 const variants=new Set(['Unsupported','Presupported','Presupported Solid','Presupported Hollow','Ready to Slice','Lychee','Chitubox','3MF']);
 const galjin='https://app.lootstudios.com/bundle/galjin-the-long-lived/';
 const head='https://app.lootstudios.com/bundle/headsplitter/';
+const fafnir='https://app.lootstudios.com/bundle/fafnir-corruption-incarnate/';
 function printName(r,bundle,model){
  const leaf=path.basename(r.originalPath),ext=path.extname(leaf);if(!/^\.(stl|obj|3mf|lys|chitubox|chitu)$/i.test(ext))throw Error('Unsupported print extension');
  let raw=leaf.slice(0,-ext.length).replace(/_/g,' ').replace(/\b(?:\d+\s*mm|Epic[ -]*Scale|FDM|Resin|No\s*Supports?|Un\s*Supported|Pre\s*Supported|Supported|Ready\s*To\s*Slice|Chitubox|Lychee|3MF)\b/gi,' ').trim();
  const aliases=[r.model,model];
  if(bundle===head&&r.modelId==='8363')aliases.push('Headsplitter');
  if(bundle===galjin&&r.modelId==='8472'){aliases.push('Galjin');if(r.evidence?.some(e=>e.startsWith('User verified Galjin RunicDruid alias, exact path and SHA-256')))aliases.push('RunicDruid');}
+ // Official Fafnir individual delivery filenames establish this short alias.
+ if(bundle===fafnir&&r.modelId==='8456'&&compact(r.model)==='fafnircorruptionincarnate'&&/^(?:All_(32|75)mm_FafnirCorruptionIncarnate|Fafnir_(32|75)mm_(?:NoSupports|Supported_(?:Solid|Hollow|LYCHEE)))\.zip$/i.test(r.sourceFilename??'')&&/^Fafnir_(32|75)mm_/i.test(leaf)&&! /one[ _-]*piece/i.test(leaf))aliases.push('Fafnir');
+ if(bundle===fafnir&&r.modelId==='8456'&&r.supplierModelId==='8536'&&r.modelVariation==='One Piece'&&compact(r.model)==='fafnircorruptionincarnate'&&r.sourceFilename==='Fafnir_32mm_OnePiece.zip'&&r.evidence?.includes('Individual supplier download context')&&/^Fafnir(?:[ _-]|\.)/i.test(leaf))aliases.push('Fafnir OnePiece','Fafnir One Piece','Fafnir Corruption Incarnate One Piece','Fafnir');
  // Compare only a leading complete alias, allowing spaces, punctuation and compressed words.
  const tokens=raw.split(/[\s-]+/).filter(Boolean);let used=0;
  for(let i=1;i<=tokens.length;i++)if(aliases.some(a=>compact(a)===compact(tokens.slice(0,i).join(' '))))used=i;
@@ -19,6 +23,7 @@ function printName(r,bundle,model){
  let rest=tokens.slice(used).join(' ').replace(/\b(LArm|RArm|LHand|RHand|LWing|RWing|Holow)\b/g,x=>({LArm:'Left Arm',RArm:'Right Arm',LHand:'Left Hand',RHand:'Right Hand',LWing:'Left Wing',RWing:'Right Wing',Holow:'Hollow'})[x]).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\bBase([ABC])\b/g,'Base $1').trim();
  // Preserve hollow/solid distinctions even when supplied in the filename.
  rest=rest.replace(/\s+(Hollow|Solid)\b/gi,' - $1');
+ if(bundle===fafnir&&r.modelId==='8456'&&r.supplierModelId==='8536'&&r.modelVariation==='One Piece'){rest=rest.replace(/\bone[ -]*piece\b/gi,'').trim();rest='One Piece'+(rest?' - '+rest:'');}
  return component(model+(rest?' - '+rest:'')+ext);
 }
 export function planFileDestinations(report,record){

@@ -2,14 +2,22 @@ import {createHash} from 'node:crypto';
 const hash=plan=>createHash('sha256').update(JSON.stringify(plan)).digest('hex');
 // One reviewed queue item only. All filesystem operations are the existing
 // staging primitives, with fresh queue guards at every phase boundary.
-export async function runRoutineReview(plan,transfer,{signal,guard,findExtractions,extract,prepare,review,progress=()=>{}}){
+export function canRecoverRoutine(destinations){return Array.isArray(destinations.results)&&destinations.results.length===destinations.filesVerified&&destinations.results.every(r=>r.destinationStatus==='planned'&&r.status==='classified');}
+export async function runRoutineReview(plan,transfer,{signal,guard,findExtractions,extract,prepare,review,recover,progress=()=>{}}){
  const report={schemaVersion:1,bundle:plan.bundle,planHash:hash(plan),stagingDirectory:transfer.stagingDirectory,plan,transfers:transfer,extraction:null,destinations:null,audit:null,finalReview:null,stage:'transfer',status:'held',coverageVerified:false,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false};
  const boundary=async stage=>{report.stage=stage;if(signal?.aborted)throw Error('Stop requested; verified staging retained.');await guard();if(signal?.aborted)throw Error('Stop requested; verified staging retained.');progress(stage);};
  try{
   if(transfer.bundle!==plan.bundle||transfer.planHash!==report.planHash||transfer.publicationPerformed!==false||transfer.coverageVerified!==false||transfer.selected!==plan.rows.filter(r=>r.selection==='selected').length||!transfer.selected||transfer.verified!==transfer.selected||transfer.failed!==0||transfer.notAttempted!==0)throw Error('Initial transfers incomplete or incompatible; staging retained.');
   await boundary('extraction-selection');const dirs=await findExtractions(transfer.stagingDirectory);if(dirs.length>1)throw Error('Multiple existing extractions; select manually using the individual review workflow.');
   await boundary('extraction');report.extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extract(transfer.stagingDirectory);
-  await boundary('destination-and-coverage');const prepared=await prepare(transfer.stagingDirectory,report.extraction.extractionDirectory);report.destinations=prepared.destinations;report.audit=prepared.audit;
+  await boundary('destination-and-coverage');let prepared=await prepare(transfer.stagingDirectory,report.extraction.extractionDirectory);report.destinations=prepared.destinations;report.audit=prepared.audit;
+  // Only fully planned content may drive automatic fallback selection.
+  // Unknown archive contents stop recovery.
+  if(recover&&prepared.audit.coverage?.fallbackCandidates?.length&&canRecoverRoutine(prepared.destinations)){
+   await boundary('missing-variant-recovery');const recovered=await recover(prepared,boundary);
+   report.recovery=recovered.evidence;
+   if(recovered.integrated){prepared=recovered.integrated;report.destinations=prepared.destinations;report.audit=prepared.audit;}
+  }
   await boundary('final-review');report.finalReview=await review(prepared.destinations,prepared.audit);
   await boundary('review-complete');
   const final=report.finalReview;const reasons=[];if(final.reviewCount||prepared.destinations.excluded)reasons.push('Classification review or excluded content requires examination.');if(final.coverage.fallbackCandidates.length)reasons.push('Missing variant recovery required.');if(final.dependencyCounts.unverified)reasons.push('Unresolved slicer dependencies.');if(!final.libraryComparison.complete||final.libraryComparison.matches.length)reasons.push('Existing library comparison requires review.');if(Object.entries(final.existingDestinationCounts).some(([k,v])=>!['absent','identical'].includes(k)&&v>0))reasons.push('Destination conflicts require review.');

@@ -14,6 +14,9 @@ const variantOf=(p,kind)=>{
  if(/supported|presupported/.test(text)){if(/hollow/.test(text)&&/solid/.test(text))return null;if(/hollow/.test(text))return 'Presupported Hollow';if(/solid/.test(text))return 'Presupported Solid';return 'Presupported';}
  return null;
 };
+const fafnirBundle='https://app.lootstudios.com/bundle/fafnir-corruption-incarnate/';
+const fafnirModel='Fafnir, Corruption Incarnate';
+const fafnirOnePiece=fafnirModel+' One piece';
 const approvedGaljin=new Map([
  ['75mm_Galjin_Supported_Solid/75mm_RunicDruid_Base_Supported.stl','b9b68ad9604e3c2469465ba5574408f0bc0267f17036de25775dae4f0f39e1d9'],
  ['75mm_Galjin_Supported_Solid/75mm_RunicDruid_Supported.stl','dec5ad35f410e5ae9adf476a998e3bfe5676f55b82ac927ed026ada5f525f81d']
@@ -37,6 +40,11 @@ export function classifyExtracted(inspection,extraction,plan){
   if(kind==='Lychee Lite (excluded)')return {...row,status:'excluded',role:'policy-excluded',evidence:['Lychee Lite excluded by permanent print scope']};
   if(source.contexts.every(c=>c.kind==='supplement'))return {...row,status:'review',role:'supplement',reasons:['Supplementary packaging and scope require separate verification']};
   if(!['printable','Lychee','Chitubox','image','documentation'].includes(kind))return {...row,reasons:['Unsupported or nested archive content requires review']};
+  // Owner confirmed the two exact Fafnir supplier entries describe one physical
+  // model, not two separate library models. Preserve supplier IDs for coverage.
+  const refs=source.contexts.filter(c=>c.kind==='reference');
+  if(plan.bundle===fafnirBundle&&kind==='image'&&source.filename==='JN2210DC01-render-resin.png'&&source.id==='8145d926c09b7de48af3fb5b'&&file.originalPath===source.filename&&source.contexts.length===2&&refs.length===2&&refs.some(c=>c.modelId==='8456'&&c.model===fafnirModel&&c.group===fafnirModel)&&refs.some(c=>c.modelId==='8536'&&c.model===fafnirOnePiece&&c.group===fafnirModel))return {...row,modelId:'8456',model:fafnirModel,group:fafnirModel,status:'classified',role:'reference',referenceModelIds:['8456','8536'],evidence:['Owner-confirmed single Fafnir model with shared official reference (2026-12-05)']};
+  if(kind==='image'&&new Set(source.contexts.filter(c=>c.kind==='reference').map(c=>c.modelId)).size>1)return {...row,role:'reference',reasons:['Shared official reference requires verified placement for each listed model'],referenceModels:source.contexts.filter(c=>c.kind==='reference')};
   const id=identity(file,source,plan);if(!id.model)return {...row,reasons:[id.evidence]};const m=id.model;row.modelId=m.modelId;row.model=m.model;row.group=m.group;row.evidence.push(id.evidence);
   if(kind==='image'&&source.contexts.some(c=>c.kind==='reference'))return {...row,status:'classified',role:'reference'};
   if(kind==='image'||kind==='documentation')return {...row,reasons:['Embedded reference or documentation purpose requires review']};
@@ -49,6 +57,11 @@ export function classifyExtracted(inspection,extraction,plan){
   if(v&&cvs.length&& !cvs.includes(v)&&!(cvs.includes('Presupported')&&v.startsWith('Presupported'))&&!(cvs.includes('Presupported')&&['Lychee','Chitubox'].includes(v)))row.reasons.push('Print variant conflicts with delivery context');
   if(row.material==='Resin'&&row.variant==='3MF')row.reasons.push('3MF in Resin archive requires material review');
   if(row.material==='FDM'&&['Lychee','Chitubox'].includes(row.variant))row.reasons.push('Resin slicer format in FDM archive requires review');
+  // Keep one-piece members distinct in coverage and filenames, but in the
+  // same canonical model directory. Only the exact individual source qualifies.
+  if(plan.bundle===fafnirBundle&&m.modelId==='8536'&&m.model===fafnirOnePiece&&m.group===fafnirModel&&source.id==='ee552a10e5e02ef03de8e97b'&&source.filename==='Fafnir_32mm_OnePiece.zip'&&source.contexts.some(c=>c.kind==='individual'&&c.modelId==='8536'&&c.model===fafnirOnePiece&&c.material==='Resin'&&c.scale==='32 mm'&&c.variant==='Unsupported')&&row.material==='Resin'&&row.scale==='32 mm'&&row.variant==='Unsupported'){
+   row.supplierModelId='8536';row.modelId='8456';row.model=fafnirModel;row.modelVariation='One Piece';row.evidence.push('Owner-confirmed Fafnir one-piece variation of the same model (2026-12-05)');
+  }
   row.status=row.reasons.length?'review':'classified';return row;
  });
  return {schemaVersion:1,bundle:inspection.bundle,libraryRoot:inspection.libraryRoot,stagingDirectory:inspection.stagingDirectory,extractionDirectory:extraction.extractionDirectory,planHash:inspection.planHash,classifiedAt:new Date().toISOString(),filesVerified:results.length,classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length,results,issues:inspection.issues,coverageVerified:false,publicationPerformed:false};

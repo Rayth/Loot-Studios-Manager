@@ -1,3 +1,4 @@
+import {planScript, buildDownloadPlan, assertPlanEligibility} from '../src/download-plan.mjs';
 import { app, BrowserWindow, session, ipcMain, dialog, Menu } from 'electron';
 import { existsSync, statSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, dirname, win32 } from 'node:path';
@@ -224,6 +225,13 @@ async function applyCatalogueClassification(){
  saveSnapshot(settingsDirectory(),root,enriched);return {cancelled:false,...summary};
  }finally{busy=false;sendState();void checkAuth();}
 }
+async function previewDownloadPlan(raw){
+ const url=bundleUrl(raw);if(!lastScan?.verified||!lastScan.rows.some(r=>r.url===url))throw new Error('Run a complete verified Owned scan first.');
+ const settings=loadSettings();if(!settings)throw new Error('Save library storage settings first.');
+ const record=loadSnapshot(settingsDirectory(),settings.libraryRoot)?.rows.find(r=>r.url===url);
+ assertPlanEligibility(lastScan,record,localInventory().records.get(url),url);
+ return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,planScript(url));if(!data?.error||data.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!data||data.error)throw new Error(data?.error||'Bundle evidence unavailable.');const plan=buildDownloadPlan(data,url);await navigate(b,SUPPLIER_HOME);notice='Read-only download plan prepared. No transfers or file changes.';return plan;});
+}
 function classificationRows(){const settings=loadSettings();if(!settings)return [];const data=loadSnapshot(settingsDirectory(),settings.libraryRoot);return data?.rows.map(r=>({url:r.url,title:r.title,category:r.category,releaseDate:r.releaseDate,journey:r.journey??null,legacyStatus:r.legacyStatus,metadataReviewRequired:r.metadataReviewRequired,classification:r.classification??null}))??[];}
 async function classifyBundles(raw=null){
  if(busy||auth!=='connected')throw new Error('Connect Loot Studios and wait for the browser to become idle.');
@@ -253,7 +261,7 @@ async function start(){
  Menu.setApplicationMenu(null);
  supplierSession=session.fromPartition(SUPPLIER_PARTITION);
  supplierSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));supplierSession.setPermissionCheckHandler(()=>false);
- supplierSession.on('will-download',e=>{e.preventDefault();notice='Downloads are disabled in Stage 49.';sendState();});
+ supplierSession.on('will-download',e=>{e.preventDefault();notice='Downloads are disabled in Stage 50A.';sendState();});
  dashboard=new BrowserWindow({title:'STL Library Manager',width:1050,height:740,minWidth:760,minHeight:550,autoHideMenuBar:true,webPreferences:{preload:join(here,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
  dashboard.removeMenu();dashboard.setMenuBarVisibility(false);
  dashboard.webContents.setWindowOpenHandler(()=>({action:'deny'}));dashboard.webContents.on('will-navigate',e=>e.preventDefault());dashboard.webContents.on('will-redirect',e=>e.preventDefault());
@@ -265,6 +273,7 @@ async function start(){
  handle('catalogue:current',()=>scanCatalogue(true));
  handle('catalogue:visible',()=>scanCatalogue(false,true));
  handle('catalogue:preview',previewBundle);
+ handle('catalogue:plan',previewDownloadPlan);
  handle('catalogue:saved',currentSnapshot);
  handle('catalogue:import',importCatalogue);
  handle('catalogue:classification-rows',classificationRows);

@@ -9,6 +9,7 @@ import { catalogueScript, bundleScript, bundleUrl } from '../src/supplier-catalo
 import { scanAttempt, canRetryCatalogue, wheelParameters, inputFailure } from '../src/catalogue-runner.mjs';
 import { legacyRecords, buildSnapshot, loadSnapshot, saveSnapshot, snapshotSummary } from '../src/catalogue-store.mjs';
 import { classificationScript, classifyRow } from '../src/classification.mjs';
+import { catalogueMetadataScript, catalogueMetadataReport } from '../src/catalogue-metadata.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const uiFile=join(here,'index.html');
 let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, lastScan=null;
@@ -146,6 +147,7 @@ async function scanCatalogue(currentOnly,visible=false){lastScan=null;return wit
   final=await scanAttempt({...options,mode:'wheel',paint:visible?undefined:async sample=>{if(paintUnavailable)return {performed:false,method:'paint',code:'previous-failure'};const r=await hiddenPaint(b,sample);if(!r.performed)paintUnavailable=true;return r;}});
  }
  lastScan={...final.result,rows:final.result.rows.map(r=>({...r,legacyStatus:local.records.get(r.url)?.legacyStatus??null})),localAvailable:local.available};
+ if(lastScan.verified){try{const evidence=await evalPage(b,catalogueMetadataScript());lastScan.catalogueMetadata=catalogueMetadataReport(evidence,lastScan.rows.map(r=>r.url),local.records);}catch{lastScan.catalogueMetadata={error:'Catalogue metadata diagnostic could not be read.'};}}
  if(lastScan.diagnostics)lastScan.diagnostics.scanProgress={...final.progress,visibleDiagnostic:visible,retried:final!==first,initialAttempt:final!==first?first.progress:undefined};
  if(!lastScan.verified&&canRetryCatalogue(final.result,final.last))lastScan.warning+=' Try Test visible scan (no manual scrolling), or open the supplier browser, scroll through all owned bundles, hide it and use Scan current page. Do not disconnect unless sign-in is actually required.';
  notice='Catalogue preview finished. No library changes.';return lastScan;

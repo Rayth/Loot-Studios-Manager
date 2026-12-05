@@ -48,3 +48,33 @@ export async function resumeManagementReconciliation(options,catalogue){
  const result={schemaVersion:1,bundle:d.bundle,transactionId:d.id,filesVerified:evidence.filesVerified,bytesVerified:evidence.bytesVerified,status:'partially-completed',inventoryUpdated:true,queueUpdated:true,manifestWritten:true,recoveryRegisterUpdated:true,coverageVerified:false,bundleCompleted:false,cleanupPerformed:false,legacyRecoveryCompatible:false,transactionVerified:true,previewSHA256:d.previewSHA256,recordSHA256:d.recordSHA256,documents:rows.map(({name,p,before,after})=>({name,path:p,beforeSHA256:before,afterSHA256:after})),backupDirectory:join(dirname(active),'Committed-'+d.id)};
  const receipt=join(active,'committed.json');const existing=await bytes(receipt,true);if(existing===null)await durable(receipt,json(result));else if(!existing.equals(Buffer.from(json(result))))throw Error('Transaction receipt mismatch.');await rename(active,result.backupDirectory);return result;
 }
+
+// Metadata-only destination transactions share the existing persistent reservation.
+// The missing-content register is a read-only guard, not a write target.
+import {previewDestinationReconciliation,destinationDocuments} from './destination-reconciliation.mjs';
+const destinationNames=names.slice(0,2);
+async function destinationInputs(root){const mg=join(root,'Loot Studios','_Management');const raw={};for(const name of names)raw[name]=await bytes(join(mg,name));return raw;}
+function decodeDestinationInputs(raw){const parse=name=>JSON.parse(raw[name].toString('utf8').replace(/^\uFEFF/,''));return {inv:parse(names[0]),q:parse(names[1]),missing:parse(names[2])};}
+async function destinationProposal(snapshot,settings,raw,options){const evidence=decodeDestinationInputs(raw);const {previewSHA256:ignored,...proposal}=await previewDestinationReconciliation(snapshot,settings,evidence,options);const bound={...proposal,inputHashes:names.map(name=>({name,sha256:hash(raw[name])}))};const preview={...bound,previewSHA256:hash(JSON.stringify(bound))};const next=destinationDocuments(evidence,preview.changes);return {preview,next};}
+export async function prepareDestinationTransaction(snapshot,settings,options={}){const raw=await destinationInputs(options.storageRoot??settings.libraryRoot);return (await destinationProposal(snapshot,settings,raw,options)).preview;}
+export async function applyDestinationTransaction(snapshot,settings,approvedPreviewSHA256,options={}){
+ const root=options.storageRoot??settings.libraryRoot,raw=await destinationInputs(root),{preview,next}=await destinationProposal(snapshot,settings,raw,options);
+ if(preview.previewSHA256!==approvedPreviewSHA256||!preview.changes.length)throw Error('Destination preview changed or has no eligible changes.');
+ await roots(root,true);const active=activeTransactionPath(root);try{await mkdir(active);}catch(e){if(e.code==='EEXIST')throw Error('An active management transaction exists. Resume it first.');throw e;}
+ const current=await destinationInputs(root);if(names.some(n=>!current[n].equals(raw[n])))throw Error('Management inputs changed; reservation retained for inspection.');
+ const files=[];for(const [i,name] of names.entries()){await durable(join(active,name+'.before'),raw[name]);const after=i<2?Buffer.from(json(i===0?next.inv:next.q)):raw[name];if(i<2)await durable(join(active,name+'.after'),after);files.push({name,before:hash(raw[name]),after:hash(after)});}
+ const descriptor={schemaVersion:1,type:'destination-reconciliation',id:randomUUID(),libraryRoot:settings.libraryRoot,previewSHA256:approvedPreviewSHA256,files};await durable(join(active,'destination-ready.json'),json(descriptor));
+ return resumeDestinationTransaction(snapshot,settings,options);
+}
+export async function resumeDestinationTransaction(snapshot,settings,options={}){
+ const root=options.storageRoot??settings.libraryRoot;await roots(root);const active=activeTransactionPath(root);await directory(active);const d=JSON.parse((await bytes(join(active,'destination-ready.json'))).toString('utf8'));
+ if(d.schemaVersion!==1||d.type!=='destination-reconciliation'||d.libraryRoot!==settings.libraryRoot||! /^[a-f0-9-]{36}$/.test(d.id)||!validHash(d.previewSHA256)||!Array.isArray(d.files)||d.files.length!==3||d.files.some((f,i)=>f.name!==names[i]||!validHash(f.before)||!validHash(f.after))||d.files[2].before!==d.files[2].after)throw Error('Invalid destination transaction; manual review required.');
+ const raw={};for(const f of d.files){raw[f.name]=await bytes(join(active,f.name+'.before'));if(hash(raw[f.name])!==f.before)throw Error('Destination transaction backup mismatch.');}
+ const {preview,next}=await destinationProposal(snapshot,settings,raw,options);if(preview.previewSHA256!==d.previewSHA256||!preview.changes.length)throw Error('Destination proposal changed; transaction retained.');
+ const mg=join(root,'Loot Studios','_Management'),rows=[];for(const [i,f] of d.files.entries()){const p=join(mg,f.name),b=i<2?await bytes(join(active,f.name+'.after')):raw[f.name];if(hash(b)!==f.after||i<2&&!b.equals(Buffer.from(json(i===0?next.inv:next.q))))throw Error('Destination proposed document mismatch.');rows.push({...f,p,b});}
+ for(const r of rows)await targetState(r.p,r.before,r.after);
+ for(const r of rows.slice(0,2).reverse()){await targetState(rows[2].p,rows[2].before,rows[2].after);await atomicWrite(r.p,r.b,r.before,r.after);await options.afterWrite?.(r.name);}
+ for(const r of rows)if(await targetState(r.p,r.before,r.after)!=='after')throw Error('Destination transaction final verification failed.');
+ const result={schemaVersion:1,type:d.type,transactionId:d.id,libraryRoot:d.libraryRoot,previewSHA256:d.previewSHA256,changes:preview.changes,countsBefore:preview.countsBefore,countsAfter:preview.countsAfter,held:preview.held,nextAfter:preview.nextAfter,managementUpdated:true,inventoryUpdated:true,queueUpdated:true,missingContentRegisterUpdated:false,directoriesRenamed:false,transactionVerified:true,documents:rows.map(({name,before,after})=>({name,beforeSHA256:before,afterSHA256:after})),backupDirectory:join(dirname(active),'Destination-Committed-'+d.id)};
+ const receipt=join(active,'committed.json'),existing=await bytes(receipt,true);if(existing===null)await durable(receipt,json(result));else if(!existing.equals(Buffer.from(json(result))))throw Error('Destination receipt mismatch.');await rename(active,result.backupDirectory);return result;
+}

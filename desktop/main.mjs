@@ -1,8 +1,7 @@
-import {previewDestinationReconciliation} from '../src/destination-reconciliation.mjs';
 import {queueReadiness,assertQueueSelection,dashboardQueueRows,assertRoutineReady} from '../src/queue-readiness.mjs';
 import {prepareCleanupExecution,applyCleanupExecution,existingCleanupExecution} from '../src/cleanup-execution.mjs';
 import {previewStagingCleanup,permanentRecoveryBaseline} from '../src/staging-cleanup.mjs';
-import {applyManagementReconciliation,resumeManagementReconciliation,readActiveTransaction,activeTransactionPath} from '../src/management-transaction.mjs';
+import {applyManagementReconciliation,resumeManagementReconciliation,readActiveTransaction,activeTransactionPath,prepareDestinationTransaction,applyDestinationTransaction,resumeDestinationTransaction} from '../src/management-transaction.mjs';
 import {previewManagementReconciliation} from '../src/management-reconciliation.mjs';
 import {readPublicationJournal,recordPublication} from '../src/publication-records.mjs';
 import {destination} from '../src/catalogue.ts';
@@ -351,6 +350,14 @@ async function previewCleanup(mode='preview'){
  if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');notice='Cleanup preview verified; no files deleted.';return result;
  }finally{busy=false;sendState();}
 }
+async function destinationReconciliation(apply=false,resume=false){
+ const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');busy=true;sendState();try{
+ const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot);if(!snapshot)throw Error('Saved catalogue required.');const active=existsSync(activeTransactionPath(settings.libraryRoot));if(!resume&&active)throw Error('Resume the active management transaction first.');if(resume&&!existsSync(join(activeTransactionPath(settings.libraryRoot),'destination-ready.json')))throw Error('No prepared destination transaction; use the appropriate management recovery action.');
+ const report=resume?null:await prepareDestinationTransaction(snapshot,settings);if(!apply)return report;if(report&&!report.changes.length)throw Error('No eligible destination changes.');
+ const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel',resume?'Resume destination transaction':'Apply metadata updates'],defaultId:0,cancelId:0,message:resume?'Resume interrupted destination reconciliation?':'Apply pending destination metadata updates?',detail:resume?'Only exact before/after document hashes accepted. No directory moves or downloads. Close legacy scripts first.':`${report.changes.length} pending entries. No existing directories or manifests will be moved. Backups retained. Close legacy scripts first.\n${report.changes.map(c=>c.title+': '+c.after+(c.categoryAfter?' (category: '+c.categoryAfter+')':'')).join('\n')}\nApproval: ${report.previewSHA256}`});if(choice.response!==1)return {cancelled:true};
+ if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||JSON.stringify(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==JSON.stringify(snapshot))throw Error('Settings or catalogue changed.');const result=resume?await resumeDestinationTransaction(snapshot,settings):await applyDestinationTransaction(snapshot,settings,report.previewSHA256);reviewedPlan=null;notice='Destination management transaction verified; no directories moved.';return result;
+ }finally{busy=false;sendState();}
+}
 async function resumeReconciliation(){
  const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');busy=true;sendState();try{
  const d=await readActiveTransaction(settings.libraryRoot),{record,fingerprint}=savedContext(d.bundle),expectedBundlePath=destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey});
@@ -404,7 +411,9 @@ async function start(){
  handle('catalogue:preview',previewBundle);
  handle('catalogue:plan',previewDownloadPlan);
  handle('catalogue:queue-preview',previewRoutineQueue);
- handle('catalogue:destination-reconciliation',async()=>{if(busy)throw Error('Wait for the current operation to finish.');const settings=loadSettings();if(!settings)throw Error('Save storage settings first.');busy=true;sendState();try{if(existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Resume the active management transaction first.');const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot),evidence=legacyQueueEvidence(settings);const report=await previewDestinationReconciliation(snapshot,settings,evidence);if(queueReadiness(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)).previewSHA256!==report.queuePreviewSHA256)throw Error('Queue changed during preview. Retry.');return report;}finally{busy=false;sendState();}});
+ handle('catalogue:destination-reconciliation',()=>destinationReconciliation(false));
+ handle('catalogue:apply-destination-reconciliation',()=>destinationReconciliation(true));
+ handle('catalogue:resume-destination-reconciliation',()=>destinationReconciliation(true,true));
  handle('catalogue:queue-next-plan',prepareNextRoutinePlan);
  handle('catalogue:download-trial',raw=>downloadTrial(raw));
  handle('catalogue:recover-variants',raw=>recoverMissingVariants(raw));

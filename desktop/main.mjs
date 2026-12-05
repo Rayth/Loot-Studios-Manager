@@ -1,6 +1,6 @@
 import {missingVariantPlan} from '../src/variant-recovery.mjs';
 import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prepareSync,savedPlanContext,snapshotFingerprint,savedBundleRows,assertLegacyPresence} from '../src/library-sync.mjs';
-import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial,planRecoveryDestinations,auditRecoveryDestinations} from '../src/download-recovery.mjs';
+import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial,planRecoveryDestinations,auditRecoveryDestinations,integrateRecoveryTrials} from '../src/download-recovery.mjs';
 import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/download-engine.mjs';
 import {planScript, buildDownloadPlan, assertSavedPlanEligibility} from '../src/download-plan.mjs';
 import { app, BrowserWindow, session, ipcMain, dialog, Menu } from 'electron';
@@ -246,6 +246,28 @@ async function recoverMissingVariants(raw){
  if(!target)return {noMissingVariants:true,baseAudit:audit,coverageVerified:false,publicationPerformed:false};
  return downloadTrial(raw,{audit,target});
 }
+async function integrateMissingVariants(raw){
+ const audit=await inspectTrial(raw,false,true,true,true);if(audit.cancelled)return audit;
+ const review=reviewedPlan,{settings,record,fingerprint}=savedContext(raw);
+ if(busy||!review||review.plan.bundle!==bundleUrl(raw)||review.fingerprint!==fingerprint||JSON.stringify(review.settings)!==JSON.stringify(settings))throw Error('Base plan changed during audit.');
+ const target=missingVariantPlan(review.plan,audit);if(!target)throw Error('No missing-variant recovery scope for this base extraction.');
+ const sevenZip=win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe');
+ busy=true;sendState();try{
+ const matches=(await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,target)).filter(m=>!m.legacy&&m.verified===m.selected);
+ if(!matches.length||matches.length>8)throw Error('No compatible fully verified recovery trial, or too many matches. No downloads started.');
+ const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...matches.map((_,i)=>`Integrate recovery ${i+1}`)],defaultId:0,cancelId:0,message:'Select recovered variant staging',detail:matches.map((m,i)=>`${i+1}. ${m.directory}`).join('\n')+'\nOnly recovered archives will be extracted if necessary. No permanent library changes.'});
+ if(choice.response===0)return {cancelled:true};const selected=matches[choice.response-1];if(!selected)throw Error('Invalid recovery choice.');
+ const options={...settings,sevenZip,progress:r=>{notice=r.member?'Extracting recovered member: '+r.member:'Verifying integrated content: '+r.filename;sendState();}};
+ let legacyInventory;try{legacyInventory=legacyQueueEvidence(settings).inv;}catch{}
+ const dirs=await findExtractionReports(target,selected.directory,settings);let extractionDirectory;
+ if(dirs.length>8)throw Error('Too many recovery extractions; review staging manually.');
+ if(dirs.length===1)extractionDirectory=dirs[0].directory;
+ else if(dirs.length){const c=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...dirs.map((_,i)=>`Reuse extraction ${i+1}`)],defaultId:0,cancelId:0,message:'Select existing recovered extraction',detail:dirs.map((m,i)=>`${i+1}. ${m.directory}`).join('\n')});if(c.response===0)return {cancelled:true};extractionDirectory=dirs[c.response-1]?.directory;if(!extractionDirectory)throw Error('Invalid extraction choice.');}
+ else {const extracted=await extractRecoveryTrial(target,selected.directory,options);extractionDirectory=extracted.extractionDirectory;}
+ const result=await integrateRecoveryTrials(review.plan,audit,audit.stagingDirectory,audit.extractionDirectory,target,selected.directory,extractionDirectory,record,{...options,legacyInventory});
+ notice=`Integrated preview: ${result.baseFiles} original + ${result.recoveredFiles} recovered; ${result.reviewCount} reviews; no publication.`;return result;
+ }finally{busy=false;sendState();}
+}
 async function downloadTrial(raw,missing=null){
  const url=bundleUrl(raw),review=reviewedPlan,settings=loadSettings();
  if(!review||review.plan.bundle!==url||!settings||JSON.stringify(settings)!==JSON.stringify(review.settings))throw new Error('Generate a fresh download plan for this bundle first.');
@@ -293,6 +315,7 @@ async function start(){
  handle('catalogue:plan',previewDownloadPlan);
  handle('catalogue:download-trial',raw=>downloadTrial(raw));
  handle('catalogue:recover-variants',raw=>recoverMissingVariants(raw));
+ handle('catalogue:integrate-variants',raw=>integrateMissingVariants(raw));
  handle('catalogue:inspect-trial',raw=>inspectTrial(raw));
  handle('catalogue:extract-trial',raw=>inspectTrial(raw,true));
  handle('catalogue:classify-trial',raw=>inspectTrial(raw,false,true));

@@ -110,3 +110,13 @@ export async function auditRecoveryDestinations(plan,dir,extractionDirectory,rec
  const {auditFileDestinations}=await import('./coverage-audit.mjs');
  const result=await auditFileDestinations(plan,report,record,options);await saveJSON(extractionDirectory,'coverage-audit.json',result);return result;
 }
+
+// Revalidate both separately bound trials before combining their classifications.
+export async function integrateRecoveryTrials(plan,baseAudit,baseDir,baseExtraction,recoveryPlan,recoveryDir,recoveryExtraction,record,options={}){
+ const base=await classifyRecoveryTrial(plan,baseDir,baseExtraction,options);
+ const recovered=await classifyRecoveryTrial(recoveryPlan,recoveryDir,recoveryExtraction,options);
+ const {integrateClassifications}=await import('./recovered-integration.mjs');
+ const result=await integrateClassifications(plan,baseAudit,base,recoveryPlan,recovered,record,options);
+ await saveJSON(baseExtraction,'integrated-recovery-plan.json',result);
+ return result;
+}

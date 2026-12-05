@@ -18,10 +18,11 @@ import { cardDateEvidence } from '../src/catalogue-classification.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const uiFile=join(here,'index.html');
 let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, reviewedPlan=null,trialController=null;
-app.setName('STL Library Manager');
+// Keep the original per-user data directory and instance lock after the display-name change.
+app.setName('Loot Studios Library Manager');
+mkdirSync(settingsDirectory(),{recursive:true});
+app.setPath('userData',settingsDirectory());
 if(!app.requestSingleInstanceLock()) { app.quit(); } else {
- mkdirSync(settingsDirectory(),{recursive:true});
- app.setPath('userData',settingsDirectory());
  app.on('second-instance',()=>{if(dashboard){dashboard.show();dashboard.focus();}});
  app.on('before-quit',()=>{quitting=true;trialController?.abort();clearInterval(authTimer);});
  app.on('window-all-closed',()=>app.quit());
@@ -51,7 +52,7 @@ async function checkAuth(){
  finally{clearTimeout(timeout);checking=false;}
 }
 function ensureBrowser(){if(browser&&!browser.isDestroyed())return browser;
- browser=new BrowserWindow({title:'Loot Studios - STL Library Manager',width:1200,height:850,show:false,autoHideMenuBar:true,webPreferences:{session:supplierSession,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false,devTools:false}});
+ browser=new BrowserWindow({title:'Loot Studios Library Manager — Supplier browser',width:1200,height:850,show:false,autoHideMenuBar:true,webPreferences:{session:supplierSession,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false,devTools:false}});
  browser.removeMenu();browser.setMenuBarVisibility(false);
  const wc=browser.webContents;
  wc.setWindowOpenHandler(()=>{notice='A popup was blocked. If login requires another provider, report this before continuing.';setAuth('unverified');sendState();return {action:'deny'};});
@@ -235,11 +236,11 @@ async function downloadTrial(raw){
  const matches=await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,fresh.plan);
  if(matches.length>8)throw new Error('Too many matching staging trials. Review temporary folders before recovery.');
  let recovery=null;
- if(matches.length){const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...matches.map((m,i)=>`Reuse trial ${i+1} (${m.verified}/${m.selected})`)],defaultId:0,cancelId:0,message:'Reuse existing staged downloads?',detail:matches.map((m,i)=>`${i+1}. ${m.directory} — ${m.verified}/${m.selected} previously verified${m.legacy?' (older report; confirm this belongs to the selected library)':''}`).join('\n')+'\nAll recorded files will be checked again. Incomplete files without reliable resume metadata are retained and restarted. No permanent library changes.'});if(choice.response===0)return {cancelled:true};recovery=matches[choice.response-1];if(!recovery)throw new Error('Invalid recovery selection.');}
+ if(matches.length){const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...matches.map((m,i)=>`Reuse trial ${i+1} (${m.verified}/${m.selected})`)],defaultId:0,cancelId:0,message:'Reuse existing staged downloads?',detail:matches.map((m,i)=>`${i+1}. ${m.directory} — ${m.verified}/${m.selected} previously verified${m.legacy?' (older report; confirm this belongs to the selected library)':''}`).join('\n')+'\nAll recorded files will be checked again. Incomplete files with verified resume metadata can resume; others are retained and restarted. No permanent library changes.'});if(choice.response===0)return {cancelled:true};recovery=matches[choice.response-1];if(!recovery)throw new Error('Invalid recovery selection.');}
  else {const confirmation=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel','Download to staging'],defaultId:0,cancelId:0,message:`Download ${fresh.plan.counts.selected} selected files for ${record.title}?`,detail:`Temporary folder: ${settings.downloadRoot}\nA new trial directory will be created. No model files will be organised or removed. Only the initial selected candidates will be transferred; bulk coverage remains unverified.`});if(confirmation.response!==1)return {cancelled:true};}
  if(quitting||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||JSON.stringify(loadSettings())!==JSON.stringify(settings))throw new Error('Session or settings changed.');
  const currentLegacy=localInventory().records.get(url);assertLegacyPresence(record,currentLegacy);assertTrialStatus(record,currentLegacy);assertLegacyReady(settings,url,currentLegacy);const dir=recovery?.directory??await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);
- trialController=new AbortController();try{const report=await runRecoveryTrial(fresh,dir,{downloadRoot:settings.downloadRoot,libraryRoot:settings.libraryRoot,adopt:!!recovery,sevenZip,signal:trialController.signal,progress:p=>{notice=`Downloading ${p.index}/${p.count}: ${p.filename} | ${(p.bytes/1048576).toFixed(1)} MiB${p.total?' / '+(p.total/1048576).toFixed(1)+' MiB':''} | ${(p.bytesPerSecond/1048576).toFixed(2)} MiB/s`;sendState();}});notice='Staging trial finished. No library publication.';return report;}catch{throw new Error('Trial interrupted or report write failed. Inspect the staging directory: '+dir);}finally{trialController=null;reviewedPlan=null;}
+ trialController=new AbortController();try{const report=await runRecoveryTrial(fresh,dir,{downloadRoot:settings.downloadRoot,libraryRoot:settings.libraryRoot,adopt:!!recovery,sevenZip,signal:trialController.signal,refreshDelivery:async row=>{notice='Refreshing expired delivery metadata: '+row.filename;sendState();await navigate(b,url);let latest;for(let i=0;i<12;i++){latest=await evalPage(b,planScript(url));if(!latest?.error||latest.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!latest||latest.error)throw new Error('Refresh unavailable.');const updated=privatePlan(latest,url);if(JSON.stringify(updated.plan)!==JSON.stringify(fresh.plan))throw new Error('Plan changed.');return updated.urls.get(row.id);},browserFetcher:(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),onFallback:row=>{notice='Trying authenticated browser-session transfer: '+row.filename;sendState();},progress:p=>{notice=`Downloading ${p.index}/${p.count}: ${p.filename} | ${(p.bytes/1048576).toFixed(1)} MiB${p.total?' / '+(p.total/1048576).toFixed(1)+' MiB':''} | ${(p.bytesPerSecond/1048576).toFixed(2)} MiB/s`;sendState();}});notice='Staging trial finished. No library publication.';return report;}catch{throw new Error('Trial interrupted or report write failed. Inspect the staging directory: '+dir);}finally{trialController=null;reviewedPlan=null;}
  });
 }
 function classificationRows(){const settings=loadSettings();if(!settings)return [];const data=loadSnapshot(settingsDirectory(),settings.libraryRoot);const local=localInventory();let evidence=null;try{if(local.available)evidence=legacyQueueEvidence(settings);}catch{}return savedBundleRows(data,local.records,(url,old)=>{if(!evidence)throw new Error('Legacy queue unavailable.');assertLegacyReady(settings,url,old,evidence);});}
@@ -249,7 +250,7 @@ async function start(){
  supplierSession=session.fromPartition(SUPPLIER_PARTITION);
  supplierSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));supplierSession.setPermissionCheckHandler(()=>false);
  supplierSession.on('will-download',e=>{e.preventDefault();notice='Unrequested browser downloads are blocked; use the controlled staging trial.';sendState();});
- dashboard=new BrowserWindow({title:'STL Library Manager',width:1050,height:740,minWidth:760,minHeight:550,autoHideMenuBar:true,webPreferences:{preload:join(here,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
+ dashboard=new BrowserWindow({title:'Loot Studios Library Manager',width:1050,height:740,minWidth:760,minHeight:550,autoHideMenuBar:true,webPreferences:{preload:join(here,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
  dashboard.removeMenu();dashboard.setMenuBarVisibility(false);
  dashboard.webContents.setWindowOpenHandler(()=>({action:'deny'}));dashboard.webContents.on('will-navigate',e=>e.preventDefault());dashboard.webContents.on('will-redirect',e=>e.preventDefault());
  dashboard.on('close',()=>{quitting=true;trialController?.abort();});dashboard.on('closed',()=>{dashboard=null;app.quit();});

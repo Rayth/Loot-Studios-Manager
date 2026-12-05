@@ -1,3 +1,22 @@
+# Loot Studios Library Manager v0.5.5
+
+## Stage 50C2 — v0.5.5 controlled resume and browser-session fallback
+
+Install over v0.5.4 and run `npm test` and `npm run desktop`; no dependency changes. Use the saved catalogue, no rescan required. The existing Headsplitter staging trial should still be reused without downloads. For a new live test, select a pending bundle (e.g. Galjin the Long-Lived if still pending), review its plan and start a staging transfer. Stop while bytes are actively arriving, wait for the report, then plan the same bundle and adopt the same trial. Do not close the application during the stop/checkpoint operation. If the server provides a strong ETag and known total, the report records the partial size, SHA-256 and hashed resource identity. Resumption uses Range and If-Range with exact matching resource, ETag, Content-Range and length. A 200 response safely restarts, retaining the original partial. Weak/missing validators, changed partials or abrupt crashes without a matching checkpoint cause a safe restart; mismatched 206 responses fail rather than append. All completed files are rehashed and validated before final staging. `resumed`, `resumedBytes`, `retainedPartials`, `browserDownloads` and per-file `resumedBytes` indicate the actual recovery outcome. Old verified checkpoints remain compatible.
+
+An HTTP 410 triggers at most one fresh authenticated bundle metadata export and retry for that file if the reviewed plan and candidate identity remain unchanged. On direct 401/403 or an unexpected HTML/JSON/plain-text response, one alternate transfer uses Electron's documented `session.fetch` with the existing supplier session. It uses the same allowlist, redirect checks, staging and validation. It is a Chromium network-stack fallback, not native DownloadItem automation; ordinary unrequested browser downloads remain blocked. A challenge or denial that persists is reported, not bypassed. The actual supplier response and Electron integration require live Windows validation. No permanent library changes, archive extraction, queue updates or cleanup. Tests simulate network replies and verify recovery behaviour; no live supplier request is performed by the test suite.
+
+---
+
+## v0.5.4 — Application shell and branding
+
+- Display title changed to Loot Studios Library Manager in the main window, supplier window and CLI. The original internal package name, `%APPDATA%\STL Library Manager` data directory and supplier session partition are intentionally retained. The user-data path is set before requesting the single-instance lock.
+- Fixed application header and sidebar; central content scrolls independently. Menu entries have inline SVG icons; Library is a separate top-level placeholder above Settings. Library Management subnavigation remains visible only within its section.
+- Header connection indicator: green when connected, red when sign-in is required, unverified or failed, grey during the initial check. Open browser is available when not connected, subject to the existing operation lock. Existing browser IPC and sign-in behaviour are unchanged.
+- No catalogue, transfer or processing logic changes; no new dependencies. Install over v0.5.3 and run npm test and npm run desktop. Confirm saved data, navigation, connection states and scrolling on Windows.
+
+---
+
 # STL Library Manager 0.3.5 — Stage 49A
 
 ## Windows development installation

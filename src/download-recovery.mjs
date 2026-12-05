@@ -2,13 +2,13 @@ import {createHash,randomUUID} from 'node:crypto';
 import {lstat,realpath,readdir,readFile,writeFile,rename} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {basename,dirname,join,extname} from 'node:path';
-import {safeTrialRoots,stagedName,transfer,validateFile} from './download-engine.mjs';
+import {safeTrialRoots,stagedName,transfer,validateFile,usablePartial,approvedUrl} from './download-engine.mjs';
 const checkpoint='recovery-checkpoint.json', reportName='trial-report.json';
 const selectedRows=plan=>plan.rows.filter(r=>r.selection==='selected');
 const planHash=plan=>createHash('sha256').update(JSON.stringify(plan)).digest('hex');
 const pathEqual=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
 async function info(path){try{return await lstat(path);}catch(e){if(e.code==='ENOENT')return null;throw e;}}
-async function regular(path){const st=await info(path);if(!st)return null;if(!st.isFile()||st.isSymbolicLink()||!pathEqual(await realpath(path),path))throw Error('Unsafe staging file or link.');return st;}
+async function regular(path){const st=await info(path);if(!st)return null;if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||!pathEqual(await realpath(path),path))throw Error('Unsafe staging file or link.');return st;}
 async function readJSON(path){const st=await regular(path);if(!st)return null;if(st.size>16*1024*1024)throw Error('Staging record too large.');return JSON.parse(await readFile(path,'utf8'));}
 async function saveJSON(dir,name,data){const path=join(dir,name);await regular(path);const tmp=join(dir,`${name}-${randomUUID()}.tmp`);await writeFile(tmp,JSON.stringify(data,null,2)+'\n',{flag:'wx'});await rename(tmp,path);}
 async function safeDir(dir,roots){const st=await lstat(dir);if(!st.isDirectory()||st.isSymbolicLink()||!/^stl-trial-[A-Za-z0-9]+$/.test(basename(dir))||!pathEqual(dirname(dir),roots.downloadRoot)||!pathEqual(await realpath(dir),dir))throw Error('Unsafe recovery directory.');}
@@ -31,14 +31,27 @@ export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot
  const base={schemaVersion:1,bundle:plan.bundle,startedAt:old?.startedAt??new Date().toISOString(),stagingDirectory:dir,libraryRoot:roots.libraryRoot,planHash:planHash(plan),selected:rows.length,coverageVerified:false,publicationPerformed:false,issues:plan.issues.filter(x=>!x.includes('No transfer or publication is authorised')).concat('Archive coverage is unverified; no permanent publication authorised.')};
  // Preserve prior evidence in the checkpoint until each file has been evaluated.
  const save=()=>saveJSON(dir,checkpoint,{...base,results:[...records.values()]});await save();
- let retainedPartials=0,reused=0,downloaded=0;
+ let retainedPartials=0,reused=0,downloaded=0,resumed=0,resumedBytes=0,browserDownloads=0;
  for(const [i,row] of rows.entries()){
   if(options.signal?.aborted)break;
   let result;const before=previous.get(row.id);
   try{
    result=await reuseVerified(row,before,dir,options);
    if(result){reused++;}
-   else {const name=stagedName(row);if(await regular(join(dir,name)))throw Error('Unrecorded final staged file; retained for review.');if(await retain(join(dir,name+'.part')))retainedPartials++;result=await transfer(row,urls.get(row.id),dir,{...options,progress:p=>options.progress?.({...p,index:i+1,count:rows.length})});if(result.status==='verified-transfer')downloaded++;}
+   else {const name=stagedName(row);if(await regular(join(dir,name)))throw Error('Unrecorded final staged file; retained for review.');const resume=await usablePartial(row,dir,before);if(!resume&&await retain(join(dir,name+'.part')))retainedPartials++;const transferOptions={...options,enableResume:true,progress:p=>options.progress?.({...p,index:i+1,count:rows.length})};result=await transfer(row,urls.get(row.id),dir,{...transferOptions,resume});if(result.restartedPartial)retainedPartials++;
+   if(result.status==='failed'&&!options.signal?.aborted&&result.httpStatus===410&&options.refreshDelivery){
+    let refreshed=null;try{refreshed=await options.refreshDelivery(row);}catch{/* Changed plans require a new review; never silently adopt. */}
+    if(refreshed){try{const u=approvedUrl(refreshed);if(createHash('sha256').update(u.origin+u.pathname).digest('hex').slice(0,24)!==row.id)refreshed=null;}catch{refreshed=null;}}
+    if(refreshed&&!options.signal?.aborted){const partialResume=await usablePartial(row,dir,result);if(!partialResume&&await retain(join(dir,name+'.part')))retainedPartials++;result=await transfer(row,refreshed,dir,{...transferOptions,resume:partialResume});if(result.restartedPartial)retainedPartials++;result.refreshed=true;urls.set(row.id,refreshed);}
+   }
+   if(result.status==='failed'&&!options.signal?.aborted&&options.browserFetcher&&([401,403].includes(result.httpStatus)||result.browserEligible)){
+    // The authenticated Chromium session may legitimately deliver the same approved URL.
+    // Do not bypass a challenge or retry a rejected response indefinitely.
+    const direct=result;const partialResume=await usablePartial(row,dir,direct);if(!partialResume&&await retain(join(dir,name+'.part')))retainedPartials++;
+    options.onFallback?.(row);result=await transfer(row,urls.get(row.id),dir,{...transferOptions,fetcher:options.browserFetcher,resume:partialResume});if(result.restartedPartial)retainedPartials++;result.transport='browser-session';if(result.status==='verified-transfer')browserDownloads++;
+   }
+   if(result.status==='verified-transfer'){downloaded++;if(result.resumedBytes){resumed++;resumedBytes+=result.resumedBytes;}}}
+
   }catch{result={id:row.id,filename:row.filename,status:'failed',bytes:0,reason:'Existing staging file could not be safely revalidated; retained for review.'};}
   results.push(result);
   // Keep historical successful evidence for a failed recheck, allowing repair
@@ -46,5 +59,5 @@ export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot
   if(!(before?.status==='verified-transfer'&&result.status==='failed'))records.set(row.id,result);
   await save();
  }
- const report={...base,finishedAt:new Date().toISOString(),results,verified:results.filter(r=>r.status==='verified-transfer').length,failed:results.filter(r=>r.status==='failed').length,notAttempted:rows.length-results.length,reused,downloaded,retainedPartials};await saveJSON(dir,reportName,report);return report;
+ const report={...base,finishedAt:new Date().toISOString(),results,verified:results.filter(r=>r.status==='verified-transfer').length,failed:results.filter(r=>r.status==='failed').length,notAttempted:rows.length-results.length,reused,downloaded,retainedPartials,resumed,resumedBytes,browserDownloads};await saveJSON(dir,reportName,report);return report;
 }

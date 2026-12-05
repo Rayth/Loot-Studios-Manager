@@ -1,9 +1,20 @@
 // Controlled handoff from fresh, in-process routine review to the existing
 // publication, management and cleanup primitives. Never marks a bundle complete.
-export async function finishRoutineReview(report,{signal,guardPending,guardRecorded,prepare,approve,publish,record,previewManagement,applyManagement,prepareCleanup,applyCleanup,progress=()=>{}}){
+export async function finishRoutineReview(report,{signal,guardPending,guardRecorded,prepare,approve,authorization,publish,record,previewManagement,applyManagement,prepareCleanup,applyCleanup,progress=()=>{}}){
  const result={...report,publication:null,managementRecord:null,managementTransaction:null,cleanup:null,bundleCompleted:false};
  const boundary=async(stage,guard)=>{result.stage=stage;if(signal?.aborted)throw Error('Stop requested; use retained receipts to resume any unfinished stage.');await guard();if(signal?.aborted)throw Error('Stop requested; use retained receipts to resume any unfinished stage.');progress(stage);};
- const confirm=async(kind,plan,guard)=>{if(!await approve(kind,plan)){result.status='approval-declined';return false;}await boundary(kind,guard);return true;};
+ const confirm=async(kind,plan,guard)=>{
+  if(authorization){
+   // In-memory authorization originates from the initial main-process dialog,
+   // never from a renderer-provided plan or a saved blanket permission.
+   const token=kind==='management'?plan?.previewSHA256:plan?.approvalToken;
+   if(!plan||plan.bundle!==authorization.bundle||plan.libraryRoot!==authorization.libraryRoot||! /^[a-f0-9]{64}$/.test(token??'')||
+      (kind==='publication'&&(plan.planHash!==authorization.planHash||plan.bundlePath!==authorization.bundlePath||plan.downloadRoot!==authorization.downloadRoot))||
+      (kind==='management'&&(plan.bundlePath!==authorization.bundlePath||plan.recordSHA256!==result.managementRecord?.recordSHA256))||
+      (kind==='cleanup'&&(plan.downloadRoot!==authorization.downloadRoot||plan.recordSHA256!==result.managementRecord?.recordSHA256||plan.transactionId!==result.managementTransaction?.transactionId)))throw Error('Automatic routine authorization scope mismatch: '+kind);
+  }else if(typeof approve!=='function'||!await approve(kind,plan)){result.status='approval-declined';return false;}
+  await boundary(kind,guard);return true;
+ };
  const fail=(msg)=>{throw Error(msg);};
  const bound=(r,flag)=>{if(!r||r.bundle!==report.bundle||r[flag]!==true||r.filesVerified!==report.destinations.filesVerified||r.bytesVerified!==total||r.coverageVerified!==false||r.bundleCompleted!==false)fail('Incompatible '+flag+' receipt; inspect durable records before continuing.');};
  let total;
@@ -12,6 +23,10 @@ export async function finishRoutineReview(report,{signal,guardPending,guardRecor
   if(report.stage!=='review-complete'||!['review-required','staged-review-ready'].includes(report.status)||report.coverageVerified!==false||report.publicationPerformed!==false||report.managementUpdated!==false||report.cleanupPerformed!==false)return result;
   const d=report.destinations,f=report.finalReview;
   if(!d||!f||d.bundle!==report.bundle||f.bundle!==report.bundle||d.planHash!==report.planHash||f.planHash!==report.planHash||!Array.isArray(d.results)||!d.results.length||d.results.length!==d.filesVerified||d.planned!==d.filesVerified||d.reviewCount!==0||d.excluded!==0||f.filesVerified!==d.filesVerified||f.planned!==d.planned||f.reviewCount!==0||f.coverage?.fallbackCandidates?.length||f.dependencyCounts?.unverified!==0||!f.libraryComparison?.complete||f.libraryComparison.matches?.length||f.crossBundle?.candidates?.length||f.coverage?.counts?.['missing-or-unclassified']||f.coverage?.counts?.['downloaded-needs-review']||Object.entries(f.existingDestinationCounts??{}).some(([k,v])=>!['absent','identical'].includes(k)&&v>0))return result;
+  if(authorization){
+   if(authorization.mode!=='confirmed-single-bundle'||authorization.bundle!==report.bundle||authorization.planHash!==report.planHash||authorization.libraryRoot!==d.libraryRoot||authorization.bundlePath!==d.bundlePath||!authorization.downloadRoot)fail('Automatic routine authorization does not match reviewed bundle.');
+   result.completionAuthorization={mode:authorization.mode,bundle:authorization.bundle,planHash:authorization.planHash,libraryRoot:authorization.libraryRoot,bundlePath:authorization.bundlePath,downloadRoot:authorization.downloadRoot};
+  }
   total=d.results.reduce((n,r)=>n+r.bytes,0);if(!Number.isSafeInteger(total)||total<1)fail('Invalid reviewed byte count.');
   await boundary('publication-preview',guardPending);const p=await prepare(d,f);
   if(!await confirm('publication',p,guardPending))return result;

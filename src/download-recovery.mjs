@@ -61,3 +61,16 @@ export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot
  }
  const report={...base,finishedAt:new Date().toISOString(),results,verified:results.filter(r=>r.status==='verified-transfer').length,failed:results.filter(r=>r.status==='failed').length,notAttempted:rows.length-results.length,reused,downloaded,retainedPartials,resumed,resumedBytes,browserDownloads};await saveJSON(dir,reportName,report);return report;
 }
+
+// Read-only archive inspection, bound to the reviewed plan and existing verified checkpoint.
+export async function inspectRecoveryTrial(plan,dir,{downloadRoot,libraryRoot,sevenZip,verify=validateFile,list,progress=()=>{}}={}){
+ const roots=await safeTrialRoots(downloadRoot,libraryRoot);const old=await prior(dir,roots,plan);
+ if(old.libraryRoot==null)throw Error('Revalidate this older trial through download recovery first.');
+ const rows=selectedRows(plan),records=new Map(old.results.map(r=>[r.id,r]));
+ if(rows.some(r=>records.get(r.id)?.status!=='verified-transfer'))throw Error('All selected transfers must be verified before inspection.');
+ const {listArchive,describeMembers}=await import('./archive-inspection.mjs');const results=[];
+ for(const row of rows){progress(row);await safeDir(dir,roots);const record=await reuseVerified(row,records.get(row.id),dir,{sevenZip,verify});const path=join(dir,record.stagedName),ext=extname(path);const archive=['.zip','.rar','.7z'].includes(ext);const detail=archive?describeMembers(await (list??listArchive)(path,ext,sevenZip),row,plan):{};
+ if(await hashFile(path)!==record.sha256)throw Error('Staged file changed during inspection.');results.push({...record,contexts:row.contexts,...detail});}
+ const report={schemaVersion:1,bundle:plan.bundle,libraryRoot:roots.libraryRoot,stagingDirectory:dir,planHash:planHash(plan),inspectedAt:new Date().toISOString(),filesInspected:results.length,archivesInspected:results.filter(r=>r.members).length,archiveMembers:results.reduce((n,r)=>n+(r.memberCount??0),0),results,issues:plan.issues.filter(x=>!x.includes('No transfer or publication is authorised')),coverageVerified:false,extractionPerformed:false,publicationPerformed:false};
+ return report;
+}

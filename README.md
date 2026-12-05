@@ -1,4 +1,10 @@
-# Loot Studios Library Manager v0.5.5
+# Loot Studios Library Manager v0.6.0
+
+## Stage 51A — v0.6.0 read-only archive inspection
+
+Generate a plan for a pending bundle, select **Inspect staged archives**, and choose a fully verified compatible trial. The action uses the existing checkpoint and checks the staged byte sizes, SHA-256 digests and archive integrity again. It reads the 7-Zip technical listing, reports member paths, sizes, CRCs and extension-based file types, including policy-excluded `.lyt` files. Candidate model identities come from the reviewed plan; this is not member-level ownership or coverage verification. Nested archives, documentation and unknown file types require subsequent classification. No network transfer, extraction, publication, cleanup or legacy management writes are performed by the inspection action. The evidence is copyable in the dashboard; the original recovery records remain unchanged. A fresh bundle plan still uses the authenticated supplier page but does not require a catalogue scan.
+
+The listing checks reject unsafe paths, links, duplicate case-insensitive paths, malformed entries and unexpected archive types. They are not sufficient authorization for extraction; the extraction stage must also independently validate ZIP central-directory entries and extracted content. Offline tests use synthetic technical listings and transfer fixtures; actual Windows 7-Zip listing validation is pending. No new dependencies.
 
 ## Stage 50C2 — v0.5.5 controlled resume and browser-session fallback
 

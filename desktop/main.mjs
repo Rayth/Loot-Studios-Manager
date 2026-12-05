@@ -1,5 +1,5 @@
 import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prepareSync,savedPlanContext,snapshotFingerprint,savedBundleRows,assertLegacyPresence} from '../src/library-sync.mjs';
-import {findRecoveryTrials,runRecoveryTrial} from '../src/download-recovery.mjs';
+import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial} from '../src/download-recovery.mjs';
 import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/download-engine.mjs';
 import {planScript, buildDownloadPlan, assertSavedPlanEligibility} from '../src/download-plan.mjs';
 import { app, BrowserWindow, session, ipcMain, dialog, Menu } from 'electron';
@@ -220,6 +220,21 @@ function assertLegacyReady(settings,url,legacy,evidence){
  const i=inv.bundles.filter(r=>bundleUrl(r.url)===url),entries=q.entries.filter(r=>bundleUrl(r.url)===url);
  if(i.length!==1||entries.length!==1||i[0].status!=='pending'||entries[0].status!=='pending'||entries[0].queue_state!=='ready'||(i[0].queue_state&&i[0].queue_state!=='ready')||missing.recovery_queue.some(r=>bundleUrl(r.url)===url)||['bundle','category','release_date','bundle_path'].some(k=>i[0][k]!==entries[0][k]))throw new Error('Legacy inventory and queue do not confirm this bundle is ready.');
 }
+async function inspectTrial(raw){
+ const url=bundleUrl(raw),review=reviewedPlan,{settings,record,fingerprint}=savedContext(url),legacy=localInventory().records.get(url);
+ if(busy||!review||review.plan.bundle!==url||fingerprint!==review.fingerprint||JSON.stringify(settings)!==JSON.stringify(review.settings))throw Error('Generate a fresh download plan before inspecting staging.');
+ assertSavedPlanEligibility(record,legacy,url);assertLegacyPresence(record,legacy);assertTrialStatus(record,legacy);assertLegacyReady(settings,url,legacy);
+ const sevenZip=win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe');
+ if(!existsSync(sevenZip)||!statSync(sevenZip).isFile())throw Error('7-Zip is required for archive inspection.');
+ busy=true;sendState();try{
+ const matches=(await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,review.plan)).filter(m=>!m.legacy&&m.verified===m.selected);
+ if(!matches.length)throw Error('No fully verified compatible staging trial found. No downloads started.');
+ if(matches.length>8)throw Error('Too many matching trials; review staging manually.');
+ const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',...matches.map((m,i)=>`Inspect trial ${i+1}`)],defaultId:0,cancelId:0,message:'Inspect verified staged content?',detail:matches.map((m,i)=>`${i+1}. ${m.directory}`).join('\n')+'\nRead-only inspection; no download, extraction or publication.'});
+ if(choice.response===0)return {cancelled:true};const chosen=matches[choice.response-1];if(!chosen)throw Error('Invalid staging choice.');
+ const result=await inspectRecoveryTrial(review.plan,chosen.directory,{...settings,sevenZip,progress:r=>{notice='Inspecting staged file: '+r.filename;sendState();}});notice='Archive inspection complete; coverage remains unverified.';return result;
+ }finally{busy=false;sendState();}
+}
 async function downloadTrial(raw){
  const url=bundleUrl(raw),review=reviewedPlan,settings=loadSettings();
  if(!review||review.plan.bundle!==url||!settings||JSON.stringify(settings)!==JSON.stringify(review.settings))throw new Error('Generate a fresh download plan for this bundle first.');
@@ -261,6 +276,7 @@ async function start(){
  handle('catalogue:preview',previewBundle);
  handle('catalogue:plan',previewDownloadPlan);
  handle('catalogue:download-trial',downloadTrial);
+ handle('catalogue:inspect-trial',inspectTrial);
  handle('catalogue:cancel-trial',()=>{trialController?.abort();return {requested:!!trialController};});
  handle('catalogue:saved',currentSnapshot);
  handle('catalogue:classification-rows',classificationRows);

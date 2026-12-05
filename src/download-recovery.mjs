@@ -1,3 +1,4 @@
+import {isReferenceCandidate,reference404Evidence} from './reference-defer.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {lstat,realpath,readdir,readFile,writeFile,rename} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
@@ -38,7 +39,20 @@ export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot
   try{
    result=await reuseVerified(row,before,dir,options);
    if(result){reused++;}
-   else {const name=stagedName(row);if(await regular(join(dir,name)))throw Error('Unrecorded final staged file; retained for review.');const resume=await usablePartial(row,dir,before);if(!resume&&await retain(join(dir,name+'.part')))retainedPartials++;const transferOptions={...options,enableResume:true,progress:p=>options.progress?.({...p,index:i+1,count:rows.length})};result=await transfer(row,urls.get(row.id),dir,{...transferOptions,resume});if(result.restartedPartial)retainedPartials++;
+   else {const name=stagedName(row);if(await regular(join(dir,name)))throw Error('Unrecorded final staged file; retained for review.');if(options.deferReference404&&reference404Evidence(row,before)){result={...before};}else {const resume=await usablePartial(row,dir,before);if(!resume&&await retain(join(dir,name+'.part')))retainedPartials++;const transferOptions={...options,enableResume:true,progress:p=>options.progress?.({...p,index:i+1,count:rows.length})};result=await transfer(row,urls.get(row.id),dir,{...transferOptions,resume});if(result.restartedPartial)retainedPartials++;
+   // An ordinary 404 is retried only for an exact official reference PNG,
+   // using refreshed supplier metadata and the authenticated session. No
+   // printable archive, missing URL, or transient failure is excused.
+   if(result.status==='failed'&&!options.signal?.aborted&&result.httpStatus===404&&options.deferReference404&&isReferenceCandidate(row)&&options.refreshDelivery&&options.browserFetcher){
+    let refreshed=null;try{const u=approvedUrl(await options.refreshDelivery(row));if(createHash('sha256').update(u.origin+u.pathname).digest('hex').slice(0,24)===row.id)refreshed=u;}catch{}
+    if(refreshed&&!options.signal?.aborted){
+     result=await transfer(row,refreshed.href,dir,transferOptions);
+     if(result.status==='failed'&&result.httpStatus===404&&!options.signal?.aborted){
+      options.onFallback?.(row);result=await transfer(row,refreshed.href,dir,{...transferOptions,fetcher:options.browserFetcher});result.transport='browser-session';if(result.status==='verified-transfer')browserDownloads++;
+      if(result.status==='failed'&&result.httpStatus===404&&result.bytes===0&&!options.signal?.aborted)result.referenceNotFound={status:'deferred-reference-not-found',bundleSourceId:row.id,url:refreshed.origin+refreshed.pathname,checkedAt:new Date().toISOString(),attempts:[{transport:'direct',httpStatus:404},{transport:'refreshed-direct',httpStatus:404},{transport:'authenticated-session',httpStatus:404}]};
+     }
+    }
+   }
    if(result.status==='failed'&&!options.signal?.aborted&&result.httpStatus===410&&options.refreshDelivery){
     let refreshed=null;try{refreshed=await options.refreshDelivery(row);}catch{/* Changed plans require a new review; never silently adopt. */}
     if(refreshed){try{const u=approvedUrl(refreshed);if(createHash('sha256').update(u.origin+u.pathname).digest('hex').slice(0,24)!==row.id)refreshed=null;}catch{refreshed=null;}}
@@ -50,7 +64,7 @@ export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot
     const direct=result;const partialResume=await usablePartial(row,dir,direct);if(!partialResume&&await retain(join(dir,name+'.part')))retainedPartials++;
     options.onFallback?.(row);result=await transfer(row,urls.get(row.id),dir,{...transferOptions,fetcher:options.browserFetcher,resume:partialResume});if(result.restartedPartial)retainedPartials++;result.transport='browser-session';if(result.status==='verified-transfer')browserDownloads++;
    }
-   if(result.status==='verified-transfer'){downloaded++;if(result.resumedBytes){resumed++;resumedBytes+=result.resumedBytes;}}}
+   if(result.status==='verified-transfer'){downloaded++;if(result.resumedBytes){resumed++;resumedBytes+=result.resumedBytes;}}}}
 
   }catch{result={id:row.id,filename:row.filename,status:'failed',bytes:0,reason:'Existing staging file could not be safely revalidated; retained for review.'};}
   results.push(result);
@@ -63,15 +77,15 @@ export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot
 }
 
 // Read-only archive inspection, bound to the reviewed plan and existing verified checkpoint.
-export async function inspectRecoveryTrial(plan,dir,{downloadRoot,libraryRoot,sevenZip,verify=validateFile,list,progress=()=>{}}={}){
+export async function inspectRecoveryTrial(plan,dir,{downloadRoot,libraryRoot,sevenZip,verify=validateFile,list,deferReference404=false,progress=()=>{}}={}){
  const roots=await safeTrialRoots(downloadRoot,libraryRoot);const old=await prior(dir,roots,plan);
  if(old.libraryRoot==null)throw Error('Revalidate this older trial through download recovery first.');
  const rows=selectedRows(plan),records=new Map(old.results.map(r=>[r.id,r]));
- if(rows.some(r=>records.get(r.id)?.status!=='verified-transfer'))throw Error('All selected transfers must be verified before inspection.');
+ const deferredReferences=[];for(const row of rows){const r=records.get(row.id);if(r?.status==='verified-transfer')continue;const e=deferReference404&&reference404Evidence(row,r);if(!e||await regular(join(dir,stagedName(row))))throw Error('All required transfers must be verified before inspection.');deferredReferences.push({id:row.id,filename:row.filename,contexts:row.contexts,evidence:e});}
  const {listArchive,describeMembers}=await import('./archive-inspection.mjs');const results=[];
- for(const row of rows){progress(row);await safeDir(dir,roots);const record=await reuseVerified(row,records.get(row.id),dir,{sevenZip,verify});const path=join(dir,record.stagedName),ext=extname(path);const archive=['.zip','.rar','.7z'].includes(ext);const detail=archive?describeMembers(await (list??listArchive)(path,ext,sevenZip),row,plan):{};
+ for(const row of rows){if(deferredReferences.some(r=>r.id===row.id))continue;progress(row);await safeDir(dir,roots);const record=await reuseVerified(row,records.get(row.id),dir,{sevenZip,verify});const path=join(dir,record.stagedName),ext=extname(path);const archive=['.zip','.rar','.7z'].includes(ext);const detail=archive?describeMembers(await (list??listArchive)(path,ext,sevenZip),row,plan):{};
  if(await hashFile(path)!==record.sha256)throw Error('Staged file changed during inspection.');results.push({...record,contexts:row.contexts,...detail});}
- const report={schemaVersion:1,bundle:plan.bundle,libraryRoot:roots.libraryRoot,stagingDirectory:dir,planHash:planHash(plan),inspectedAt:new Date().toISOString(),filesInspected:results.length,archivesInspected:results.filter(r=>r.members).length,archiveMembers:results.reduce((n,r)=>n+(r.memberCount??0),0),results,issues:plan.issues.filter(x=>!x.includes('No transfer or publication is authorised')),coverageVerified:false,extractionPerformed:false,publicationPerformed:false};
+ const report={schemaVersion:1,bundle:plan.bundle,libraryRoot:roots.libraryRoot,stagingDirectory:dir,planHash:planHash(plan),inspectedAt:new Date().toISOString(),filesInspected:results.length,archivesInspected:results.filter(r=>r.members).length,archiveMembers:results.reduce((n,r)=>n+(r.memberCount??0),0),results,...(deferredReferences.length?{deferredReferences}:{}),issues:plan.issues.filter(x=>!x.includes('No transfer or publication is authorised')),coverageVerified:false,extractionPerformed:false,publicationPerformed:false};
  return report;
 }
 

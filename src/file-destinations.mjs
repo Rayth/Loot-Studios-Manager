@@ -41,7 +41,7 @@ export function planFileDestinations(report,record){
    if(r.role==='reference'){
     const ext=path.extname(r.originalPath);if(!/^\.(png|jpg|jpeg|webp|tif|tiff)$/i.test(ext))throw Error('Invalid reference extension');filename=component(model+ext);
    }else if(r.role==='print'){
-    if(!materials.has(r.material)||!/^([1-9]\d* mm|Epic Scale)$/.test(r.scale??'')||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
+    if(!materials.has(r.material)||!/^([1-9]\d* mm|Epic Scale|Bust)$/.test(r.scale??'')||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
     target=path.join(modelPath,r.material,r.scale,r.variant);filename=printName(r,report.bundle,model);
     if(['Lychee','Chitubox','3MF'].includes(r.variant))row.publicationChecks.push('Verify slicer dependencies and safe renaming before publication');
    }else throw Error('Supplementary scope requires review');
@@ -55,5 +55,5 @@ export function planFileDestinations(report,record){
  function flag(r,reason){r.destinationStatus='review';r.destinationReasons.push(reason);}
  for(const list of files.values())if(list.length>1)for(const r of list)flag(r,'Case-insensitive destination collision; compare hashes and dependencies before resolving');
  for(const list of models.values())if(new Set(list.map(r=>r.modelId)).size>1)for(const r of list)flag(r,'Different official models share destination folder');
- return {schemaVersion:1,bundle:report.bundle,libraryRoot:report.libraryRoot,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,planHash:report.planHash,bundlePath,plannedAt:new Date().toISOString(),filesVerified:report.filesVerified,planned:results.filter(r=>r.destinationStatus==='planned').length,reviewCount:results.filter(r=>r.destinationStatus==='review').length,excluded:results.filter(r=>r.destinationStatus==='excluded').length,dependencyChecks:results.filter(r=>r.publicationChecks.length).length,results,issues:report.issues,coverageVerified:false,existingDestinationChecked:false,publicationPerformed:false,previewOnly:true};
+ return {schemaVersion:1,bundle:report.bundle,libraryRoot:report.libraryRoot,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,planHash:report.planHash,bundlePath,plannedAt:new Date().toISOString(),filesVerified:report.filesVerified,planned:results.filter(r=>r.destinationStatus==='planned').length,reviewCount:results.filter(r=>r.destinationStatus==='review').length,excluded:results.filter(r=>r.destinationStatus==='excluded').length,dependencyChecks:results.filter(r=>r.publicationChecks.length).length,results,...(report.deferredReferences?.length?{deferredReferences:report.deferredReferences}:{}),issues:report.issues,coverageVerified:false,existingDestinationChecked:false,publicationPerformed:false,previewOnly:true};
 }

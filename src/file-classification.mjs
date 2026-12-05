@@ -64,5 +64,5 @@ export function classifyExtracted(inspection,extraction,plan){
   }
   row.status=row.reasons.length?'review':'classified';return row;
  });
- return {schemaVersion:1,bundle:inspection.bundle,libraryRoot:inspection.libraryRoot,stagingDirectory:inspection.stagingDirectory,extractionDirectory:extraction.extractionDirectory,planHash:inspection.planHash,classifiedAt:new Date().toISOString(),filesVerified:results.length,classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length,results,issues:inspection.issues,coverageVerified:false,publicationPerformed:false};
+ return {schemaVersion:1,bundle:inspection.bundle,libraryRoot:inspection.libraryRoot,stagingDirectory:inspection.stagingDirectory,extractionDirectory:extraction.extractionDirectory,planHash:inspection.planHash,classifiedAt:new Date().toISOString(),filesVerified:results.length,classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length,results,...(inspection.deferredReferences?.length?{deferredReferences:inspection.deferredReferences}:{}),issues:inspection.issues,coverageVerified:false,publicationPerformed:false};
 }

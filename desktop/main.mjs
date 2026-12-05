@@ -7,6 +7,7 @@ import { SUPPLIER_HOME, SUPPLIER_PARTITION, allowedSupplierNavigation, publicPag
 import { AUTH_PROBE, classifyAuth } from '../src/auth-status.mjs';
 import { catalogueScript, bundleScript, bundleUrl } from '../src/supplier-catalogue.mjs';
 import { scanAttempt, canRetryCatalogue, wheelParameters, inputFailure } from '../src/catalogue-runner.mjs';
+import { legacyRecords, buildSnapshot, loadSnapshot, saveSnapshot, snapshotSummary } from '../src/catalogue-store.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const uiFile=join(here,'index.html');
 let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, lastScan=null;
@@ -24,7 +25,7 @@ function handle(channel,fn){ipcMain.handle(channel,async(event,...args)=>{assert
 function browserState(){return {created:!!browser&&!browser.isDestroyed(),visible:!!browser&&!browser.isDestroyed()&&browser.isVisible(),loading:!!browser&&!browser.isDestroyed()&&browser.webContents.isLoading(),page:browser&&!browser.isDestroyed()?publicPage(browser.webContents.getURL()):'Not opened',notice,busy,auth};}
 function sendState(){if(dashboard&&!dashboard.isDestroyed()&&!dashboard.webContents.isDestroyed())dashboard.webContents.send('browser:state',browserState());}
 function resetAuth(){generation++;auth='checking';authSince=Date.now();sendState();}
-function setAuth(next){if(auth!==next){auth=next;sendState();}}
+function setAuth(next){if(next==='sign-in-required'||next==='error')lastScan=null;if(auth!==next){auth=next;sendState();}}
 async function checkAuth(){
  if(quitting||checking||busy||!browser||browser.isDestroyed())return;
  const wc=browser.webContents,epoch=generation,url=wc.getURL();
@@ -80,7 +81,20 @@ async function withSupplier(fn){
 }
 async function navigate(b,url){await timed(b.loadURL(url),30000);if(b.isDestroyed())throw new Error('Supplier browser closed.');}
 async function evalPage(b,script){if(b.isDestroyed()||!allowedSupplierNavigation(b.webContents.getURL()))throw new Error('Supplier navigation not verified.');return timed(b.webContents.executeJavaScript(script),5000);}
-function localInventory(){const settings=loadSettings();if(!settings)return {urls:[],available:false};const p=win32.join(settings.libraryRoot,'Loot Studios','_Management','inventory.json');if(!existsSync(p))return {urls:[],available:false};const doc=JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));if(!Array.isArray(doc.bundles))throw new Error('Existing inventory format is unsupported.');return {urls:doc.bundles.map(x=>bundleUrl(x.url)),names:Object.fromEntries(doc.bundles.map(x=>[bundleUrl(x.url),x.bundle])),available:true};}
+function localInventory(){const settings=loadSettings();const empty={urls:[],names:{},records:new Map(),available:false};if(!settings)return empty;const p=win32.join(settings.libraryRoot,'Loot Studios','_Management','inventory.json');if(!existsSync(p))return empty;const doc=JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));const records=legacyRecords(doc);return {urls:[...records.keys()],names:Object.fromEntries([...records].map(([u,r])=>[u,r.title])),records,available:true};}
+function currentSnapshot(){const settings=loadSettings();return settings?snapshotSummary(loadSnapshot(settingsDirectory(),settings.libraryRoot)):null;}
+async function importCatalogue(){
+ if(busy||auth!=='connected')throw new Error('Connect Loot Studios and wait for scanning to finish.');
+ const settings=loadSettings();if(!settings)throw new Error('Save a library storage location first.');
+ const scan=lastScan;if(browser?.isVisible())throw new Error('Hide the supplier browser and run a fresh Owned scan before importing.');if(!scan?.verified)throw new Error('Run a complete verified Owned scan first.');
+ const root=settings.libraryRoot;const local=localInventory();const data=buildSnapshot(scan,local.records);
+ busy=true;sendState();try{
+ const confirmation=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel','Import catalogue'],defaultId:1,cancelId:0,message:`Save ${data.rows.length} owned bundles to this application's catalogue?`,detail:`Library: ${root}\nExisting inventory, queue and model files will not be changed. The previous application catalogue for this storage location will be replaced.`});
+ if(confirmation.response!==1)return {cancelled:true};
+ if(lastScan!==scan||loadSettings()?.libraryRoot!==root||auth!=='connected')throw new Error('Scan or storage selection changed; scan again.');
+ return {cancelled:false,...saveSnapshot(settingsDirectory(),root,data)};
+ }finally{busy=false;sendState();void checkAuth();}
+}
 async function prepareCatalogue(b,visible=false){
  if(visible){b.show();b.focus();}else b.hide();await navigate(b,SUPPLIER_HOME);await delay(1500);
  for(const action of ['bundles','owned']){const result=await evalPage(b,catalogueScript(action));if(result.error)throw new Error(result.error);if(result.performed)await delay(1500);}
@@ -130,13 +144,13 @@ async function scanCatalogue(currentOnly,visible=false){lastScan=null;return wit
   await prepareCatalogue(b,visible);
   final=await scanAttempt({...options,mode:'wheel',paint:visible?undefined:async sample=>{if(paintUnavailable)return {performed:false,method:'paint',code:'previous-failure'};const r=await hiddenPaint(b,sample);if(!r.performed)paintUnavailable=true;return r;}});
  }
- lastScan={...final.result,localAvailable:local.available};
+ lastScan={...final.result,rows:final.result.rows.map(r=>({...r,legacyStatus:local.records.get(r.url)?.legacyStatus??null})),localAvailable:local.available};
  if(lastScan.diagnostics)lastScan.diagnostics.scanProgress={...final.progress,visibleDiagnostic:visible,retried:final!==first,initialAttempt:final!==first?first.progress:undefined};
  if(!lastScan.verified&&canRetryCatalogue(final.result,final.last))lastScan.warning+=' Try Test visible scan (no manual scrolling), or open the supplier browser, scroll through all owned bundles, hide it and use Scan current page. Do not disconnect unless sign-in is actually required.';
  notice='Catalogue preview finished. No library changes.';return lastScan;
  }finally{if(visible&&!b.isDestroyed())b.hide();}
  });}
-async function previewBundle(raw){const url=bundleUrl(raw);if(!lastScan?.rows.some(r=>r.url===url))throw new Error('Select a bundle from the current owned-filter scan.');if(url.endsWith('/welcome-pack-fantasy/'))throw new Error('This legacy bundle is excluded from the existing project.');return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,bundleScript(url));if(!data.error)break;await delay(800);}if(data.error)throw new Error(data.error);await navigate(b,SUPPLIER_HOME);notice='Bundle metadata preview finished. No downloads.';return data;});}
+async function previewBundle(raw){const url=bundleUrl(raw);if(!lastScan?.rows.some(r=>r.url===url))throw new Error('Select a bundle from the current owned-filter scan.');if(localInventory().records.get(url)?.legacyStatus==='excluded')throw new Error('This bundle is excluded in the existing inventory.');return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,bundleScript(url));if(!data.error)break;await delay(800);}if(data.error)throw new Error(data.error);await navigate(b,SUPPLIER_HOME);notice='Bundle metadata preview finished. No downloads.';return data;});}
 
 async function start(){
  Menu.setApplicationMenu(null);
@@ -154,10 +168,12 @@ async function start(){
  handle('catalogue:current',()=>scanCatalogue(true));
  handle('catalogue:visible',()=>scanCatalogue(false,true));
  handle('catalogue:preview',previewBundle);
+ handle('catalogue:saved',currentSnapshot);
+ handle('catalogue:import',importCatalogue);
  handle('browser:state',browserState);
- handle('browser:open',async()=>{if(busy)throw new Error('Wait for the current browser operation to finish.');const b=ensureBrowser();b.show();b.focus();if(!allowedSupplierNavigation(b.webContents.getURL())&&!busy)return loadSupplier(true);void checkAuth();return browserState();});
+ handle('browser:open',async()=>{if(busy)throw new Error('Wait for the current browser operation to finish.');lastScan=null;const b=ensureBrowser();b.show();b.focus();if(!allowedSupplierNavigation(b.webContents.getURL())&&!busy)return loadSupplier(true);void checkAuth();return browserState();});
  handle('browser:hide',()=>{browser?.hide();void checkAuth();return browserState();});
- handle('browser:probe',()=>loadSupplier(false));
+ handle('browser:probe',()=>{lastScan=null;return loadSupplier(false);});
  handle('browser:disconnect',async()=>{if(busy)throw new Error('Wait for the browser operation to finish.');const r=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel','Disconnect'],defaultId:0,cancelId:0,message:'Clear the saved Loot Studios browser session?'});if(r.response!==1)return browserState();if(browser){browser.destroy();browser=null;}generation++;lastScan=null;await supplierSession.clearStorageData();await supplierSession.clearCache();supplierSession.flushStorageData();notice='Supplier session cleared.';setAuth('sign-in-required');sendState();return browserState();});
  await dashboard.loadFile(uiFile);
  authTimer=setInterval(()=>{if(auth!=='error')void checkAuth();},2000);

@@ -1,5 +1,6 @@
 import { bundleUrl } from './supplier-catalogue.mjs';
 import { destination } from './catalogue.ts';
+import { destinationRule } from './destination-rules.mjs';
 const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
 const clean=v=>typeof v==='string'?v.trim().replace(/\s+/g,' '):'';
 export function releaseMonth(v){
@@ -10,21 +11,19 @@ export function releaseMonth(v){
 const norm=v=>clean(v).toLowerCase().replace(/[‐‑–—]/g,'-');
 const cats=new Map([['subscription','subscription'],['subscriptions','subscription'],['freebie','Freebies'],['freebies','Freebies'],['loot reward','Loot Rewards'],['loot rewards','Loot Rewards'],['bonus bundle','Bonus Bundles'],['bonus bundles','Bonus Bundles'],['welcome pack','Welcome Packs'],['welcome packs','Welcome Packs'],['special project','Special Projects'],['special projects','Special Projects']]);
 const themes=new Map([['fantasy','Fantasy'],['sci-fi','Sci-Fi'],['sci fi','Sci-Fi'],['science fiction','Sci-Fi']]);
-const journeyIds=new Set(['fafnir-corruption-incarnate','kragudur-clan','monsters-journey-to-nidavellir','torzadur-clan','wodengar-clan']);
-const directIds=new Set(['epic-fantasy-chess','3d-printing-hero-exclusive-bundle']);
 const unique=a=>[...new Set(a)];
 export function classifyEvidence(raw,evidence){
- const url=bundleUrl(raw),id=new URL(url).pathname.split('/')[2];
+ const url=bundleUrl(raw),rule=destinationRule(url);
  if(evidence?.url!==url||evidence?.blocked||!evidence?.ready)throw new Error('Bundle metadata page is not verified.');
  const dates=unique((evidence.release||[]).map(releaseMonth).filter(Boolean));
  const categoryValues=unique((evidence.categories||[]).map(v=>cats.get(norm(v))).filter(Boolean));
  const themeValues=unique((evidence.themes||[]).map(v=>themes.get(norm(v))).filter(Boolean));
  const journeyValues=unique((evidence.journeys||[]).map(v=>norm(v).normalize('NFKD').replace(/\p{M}/gu,'')).map(v=>({'journey to nidavellir':'Journey to Nidavellir','journey to alfheim':'Journey to Alfheim','journey to valhalla':'Journey to Valhalla'})[v]).filter(Boolean));
  const reasons=[];let category=null,journey=null;
- if(id==='vikings-free-pack')category='Freebies';else if(journeyIds.has(id)){category='Special Projects';journey='Journey to Nidavellir';}else if(directIds.has(id))category='Special Projects';
+ if(rule){category=rule.category;journey=rule.journey??null;}
  else if(categoryValues.length===1){category=categoryValues[0];if(category==='subscription')category=themeValues.length===1?themeValues[0]:null;}
  if(!category)reasons.push(categoryValues.length>1?'Conflicting category evidence':'Explicit category or subscription theme not confirmed');
- if(category==='Special Projects'&&!journey&&!directIds.has(id)){if(journeyValues.length===1)journey=journeyValues[0];else reasons.push('Special Projects subgroup not confirmed');}
+ if(category==='Special Projects'&&!journey&&!rule){if(journeyValues.length===1)journey=journeyValues[0];else reasons.push('Special Projects subgroup not confirmed');}
  const releaseDate=dates.length===1?dates[0]:null;if(!releaseDate)reasons.push(dates.length>1?'Conflicting release months':'Original release month not confirmed');
  return {category,releaseDate,journey,theme:themeValues.length===1?themeValues[0]:null,reasons};
 }

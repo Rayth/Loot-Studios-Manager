@@ -1,5 +1,6 @@
 import { bundleUrl, classificationFilters } from './supplier-catalogue.mjs';
 import { classifyRow, releaseMonth } from './classification.mjs';
+import { destinationRule } from './destination-rules.mjs';
 
 const unique=a=>[...new Set(a)];
 const exactMonth=s=>typeof s==='string'&&/^[A-Za-z]+,?\s+20\d{2}$/.test(s.trim())?releaseMonth(s.replace(',', '')):null;
@@ -39,8 +40,8 @@ export function enrichCatalogue(data,scan,report,root,now=new Date().toISOString
   const membership=memberships.get(row.url);const category=membership.filter(f=>classificationFilters.slice(0,5).includes(f));const themes=membership.filter(f=>classificationFilters.slice(5).includes(f));const releaseDate=dateMap.get(row.url);
   const result=classifyRow(row,{url:row.url,ready:true,blocked:false,release:releaseDate?[releaseDate]:[],categories:category,themes,journeys:[],diagnostics:{source:'verified-owned-catalogue',membership,cardReleaseMonth:releaseDate}},root,now);
   // Keep existing explicit overrides distinguishable from independent supplier evidence.
-  const override=['vikings-free-pack','epic-fantasy-chess','3d-printing-hero-exclusive-bundle','fafnir-corruption-incarnate','kragudur-clan','torzadur-clan','monsters-journey-to-nidavellir','wodengar-clan'].includes(new URL(row.url).pathname.split('/')[2]);
-  result.classification.diagnostics.categorySource=override?'explicit-destination-rule':category.length===1?'supplier-filter':'unresolved';
+  const override=destinationRule(row.url);
+  result.classification.diagnostics.categorySource=override?'explicit-destination-rule':result.classification.observed.category?'supplier-filter':'unresolved';
   // The current membership does not prove saved Journey membership. The
   // known exact-slug rules and already saved reviewed values are preserved.
   if(result.metadataSource!=='legacy-inventory')result.metadataSource=result.category&&result.releaseDate?'supplier-catalogue':'owned-catalogue';

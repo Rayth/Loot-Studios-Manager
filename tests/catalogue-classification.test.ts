@@ -17,3 +17,38 @@ test('legacy completed and excluded records are preserved, conflicts flagged rat
 test('incomplete or inconsistent filter reports cannot be saved',()=>{for(const mutate of [(r:any)=>r.complete=false,(r:any)=>r.warning='not restored',(r:any)=>r.filters[0].verified=false,(r:any)=>r.filters[0].reportedTotal=9,(r:any)=>r.rows[1].url=a,(r:any)=>r.rows[1].membership.push('invalid'),(r:any)=>r.filters[0].activeFilters=['Owned','Fantasy']]){const r=evidence([['Subscription','Fantasy'],['Loot Reward']]);mutate(r);assert.throws(()=>validateMembership(r,[a,b]));}});
 test('fresh ownership mismatch and incomplete date coverage cannot be saved',()=>{const {scan,data}=fixture();const report=evidence([['Subscription','Fantasy'],['Loot Reward']]);assert.throws(()=>enrichCatalogue(data,{...scan,verified:false},report,root));assert.throws(()=>enrichCatalogue(data,{...scan,cardDates:{...scan.cardDates,complete:false}},report,root));assert.throws(()=>enrichCatalogue({...data,rows:[data.rows[0]]},scan,report,root));});
 test('compatible catalogue classification survives reimport without creating completion status',()=>{const {scan,data}=fixture();const e=enrichCatalogue(data,scan,evidence([['Subscription','Fantasy'],['Freebie']]),root);const next=buildSnapshot(scan,new Map(),'next',e);assert.equal(next.rows[0].metadataSource,'supplier-catalogue');assert.equal(next.rows[0].legacyStatus,null);assert.equal(next.rows[0].category,'Fantasy');});
+
+// Exact, user-approved destination rules from the live classification review.
+const approved=[
+ ['izatal-bahamut-breath-weapon-head','Bonus Bundles',['Fantasy']],
+ ['shadow-court-book-nook','Freebies',['Fantasy']],
+ ['free-mini-pack-4','Freebies',['Fantasy']],
+ ['faustus-avatar-of-pride','Loot Rewards',['Fantasy']],
+ ['canholder-of-wrath','Loot Rewards',['Fantasy']],
+ ['eve-fargrace-freebie','Freebies',['Fantasy']],
+ ['legend-of-the-five-rings-iuchiban-and-daigotsu','Freebies',['Fantasy']],
+ ['galjin-the-long-lived','Freebies',['Freebie','Special Projects']],
+ ['headsplitter','Freebies',['Freebie','Special Projects']]
+] as const;
+test('all nine approved destinations resolve for a fresh user with no legacy inventory',()=>{
+ const urls=approved.map(([id])=>url(id));const {scan,data}=fixture(urls);
+ const e=enrichCatalogue(data,scan,evidence(approved.map(x=>[...x[2]]),urls),root);
+ assert.deepEqual(e.rows.map(r=>r.category),approved.map(x=>x[1]));
+ assert.ok(e.rows.every(r=>!r.metadataReviewRequired&&r.legacyStatus===null&&r.classification.diagnostics.categorySource==='explicit-destination-rule'));
+ assert.deepEqual(enrichmentSummary(e),{count:9,datesConfirmed:9,categoryResolved:9,reviewCount:0,unresolved:[]});
+ for(let i=0;i<approved.length;i++)assert.equal(e.rows[i].classification.proposedPath,`E:\\STL\\Loot Studios\\${approved[i][1]}\\2020\\09 Bundle ${i}`);
+});
+test('approved rules are exact matches and never guess other uncategorised or conflicting bundles',()=>{
+ const urls=[url('free-mini-pack-40'),url('headsplitter-other'),url('unknown-bonus'),url('unknown-subscription')];const {scan,data}=fixture(urls);
+ const e=enrichCatalogue(data,scan,evidence([['Fantasy'],['Freebie','Special Projects'],[],['Subscription']],urls),root);
+ assert.ok(e.rows.every(r=>r.category===null&&r.metadataReviewRequired&&r.classification.diagnostics.categorySource==='unresolved'));
+});
+test('approved categories cannot hide missing dates or overwrite conflicting saved legacy metadata',()=>{
+ const urls=[url('free-mini-pack-4'),url('headsplitter')];const {scan,data}=fixture(urls);
+ scan.cardDates.rows[0].releaseDate=null;
+ Object.assign(data.rows[1],{category:'Special Projects',releaseDate:'2020-09',metadataSource:'legacy-inventory',legacyStatus:'completed',metadataReviewRequired:false});
+ const e=enrichCatalogue(data,scan,evidence([[],['Freebie','Special Projects']],urls),root);
+ assert.equal(e.rows[0].category,'Freebies');assert.equal(e.rows[0].releaseDate,null);assert.equal(e.rows[0].metadataReviewRequired,true);
+ assert.equal(e.rows[1].category,'Special Projects');assert.equal(e.rows[1].legacyStatus,'completed');assert.equal(e.rows[1].metadataReviewRequired,true);
+ assert.ok(e.rows[1].classification.reasons.includes('Supplier category differs from saved category'));
+});

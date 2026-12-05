@@ -18,7 +18,7 @@ import { join, dirname, basename, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { settingsDirectory, loadSettings, saveSettings, normalizeRoot } from '../src/settings.mjs';
 import { SUPPLIER_HOME, SUPPLIER_PARTITION, allowedSupplierNavigation, publicPage } from '../src/browser-policy.mjs';
-import { AUTH_PROBE, classifyAuth } from '../src/auth-status.mjs';
+import { AUTH_PROBE, classifyAuth, awaitRoutineConnection } from '../src/auth-status.mjs';
 import { catalogueScript, bundleScript, bundleUrl, classificationFilters } from '../src/supplier-catalogue.mjs';
 import { scanAttempt, canRetryCatalogue, wheelParameters, inputFailure } from '../src/catalogue-runner.mjs';
 import { legacyRecords, loadSnapshot, saveSnapshot, snapshotSummary } from '../src/catalogue-store.mjs';
@@ -367,7 +367,15 @@ async function resumeReconciliation(){
  }finally{busy=false;sendState();}
 }
 async function runNextRoutine(url,token){
- await prepareNextRoutinePlan(url,token);
+ const plan=await prepareNextRoutinePlan(url,token),review=reviewedPlan;
+ // Returning to My Loots starts a fresh asynchronous authentication probe.
+ // Do not enter the next supplier operation until that probe confirms login.
+ notice='Waiting for supplier session verification after plan generation.';sendState();
+ try {
+  await awaitRoutineConnection({state:()=>({auth,busy,quitting}),probe:checkAuth,wait:delay});
+  if(reviewedPlan!==review||!review||review.plan!==plan||review.routineQueueToken!==token)throw Error('Reviewed plan invalidated during session verification.');
+  assertQueueSelection(previewRoutineQueue(),token,url);
+ }catch(e){if(reviewedPlan===review)reviewedPlan=null;throw e;}
  return downloadTrial(url,null,true);
 }
 async function downloadTrial(raw,missing=null,routine=false){

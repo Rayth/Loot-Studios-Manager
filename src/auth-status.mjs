@@ -38,3 +38,22 @@ export function classifyAuth(raw,evidence={}) {
   if(catalogue&&!evidence.loginControl)return 'connected';
   return 'checking';
 }
+
+// A routine plan returns to My Loots, which resets the connection state.
+// Wait for the normal authenticated-page probe, never infer login from a plan.
+export async function awaitRoutineConnection({state,probe,wait,attempts=30,interval=400}) {
+  for(let i=0;i<=attempts;i++) {
+    const current=state();
+    if(current.busy||current.quitting)throw Error('Supplier operation changed during routine handoff.');
+    if(current.auth==='connected')return;
+    if(current.auth!=='checking')throw Error('Loot Studios session could not be verified after plan generation. Open the supplier browser to check your sign-in, then preview the routine queue again.');
+    if(i===attempts)break;
+    await probe();
+    const checked=state();
+    if(checked.busy||checked.quitting)throw Error('Supplier operation changed during routine handoff.');
+    if(checked.auth==='connected')return;
+    if(checked.auth!=='checking')throw Error('Loot Studios session could not be verified after plan generation. Open the supplier browser to check your sign-in, then preview the routine queue again.');
+    await wait(interval);
+  }
+  throw Error('Loot Studios authentication check did not finish after plan generation. Check the connection and preview the routine queue again.');
+}

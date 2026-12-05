@@ -1,3 +1,4 @@
+import {privatePlan,assertTrialStatus,createTrialDirectory,runTrial} from '../src/download-engine.mjs';
 import {planScript, buildDownloadPlan, assertPlanEligibility} from '../src/download-plan.mjs';
 import { app, BrowserWindow, session, ipcMain, dialog, Menu } from 'electron';
 import { existsSync, statSync, mkdirSync, readFileSync } from 'node:fs';
@@ -15,13 +16,13 @@ import { filteredSample, filterEvidence, membershipReport } from '../src/filter-
 import { cardDateEvidence, enrichCatalogue, enrichmentSummary } from '../src/catalogue-classification.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const uiFile=join(here,'index.html');
-let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, lastScan=null,lastFilterReport=null;
+let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, lastScan=null,lastFilterReport=null,reviewedPlan=null,trialController=null;
 app.setName('STL Library Manager');
 if(!app.requestSingleInstanceLock()) { app.quit(); } else {
  mkdirSync(settingsDirectory(),{recursive:true});
  app.setPath('userData',settingsDirectory());
  app.on('second-instance',()=>{if(dashboard){dashboard.show();dashboard.focus();}});
- app.on('before-quit',()=>{quitting=true;clearInterval(authTimer);});
+ app.on('before-quit',()=>{quitting=true;trialController?.abort();clearInterval(authTimer);});
  app.on('window-all-closed',()=>app.quit());
  app.whenReady().then(start).catch(e=>{dialog.showErrorBox('Startup failed',e.message);app.quit();});
 }
@@ -230,7 +231,34 @@ async function previewDownloadPlan(raw){
  const settings=loadSettings();if(!settings)throw new Error('Save library storage settings first.');
  const record=loadSnapshot(settingsDirectory(),settings.libraryRoot)?.rows.find(r=>r.url===url);
  assertPlanEligibility(lastScan,record,localInventory().records.get(url),url);
- return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,planScript(url));if(!data?.error||data.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!data||data.error)throw new Error(data?.error||'Bundle evidence unavailable.');const plan=buildDownloadPlan(data,url);await navigate(b,SUPPLIER_HOME);notice='Read-only download plan prepared. No transfers or file changes.';return plan;});
+ return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,planScript(url));if(!data?.error||data.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!data||data.error)throw new Error(data?.error||'Bundle evidence unavailable.');const plan=buildDownloadPlan(data,url);await navigate(b,SUPPLIER_HOME);reviewedPlan={scan:lastScan,settings,plan};notice='Read-only download plan prepared. No transfers or file changes.';return plan;});
+}
+function assertLegacyReady(settings,url,legacy){
+ if(!legacy)return;
+ const mg=win32.join(settings.libraryRoot,'Loot Studios','_Management');
+ const read=name=>JSON.parse(readFileSync(win32.join(mg,name),'utf8').replace(/^\uFEFF/,''));
+ const inv=read('inventory.json'),q=read('processing-queue.json'),missing=read('missing-content-register.json');
+ const i=inv.bundles.filter(r=>bundleUrl(r.url)===url),entries=q.entries.filter(r=>bundleUrl(r.url)===url);
+ if(i.length!==1||entries.length!==1||i[0].status!=='pending'||entries[0].status!=='pending'||entries[0].queue_state!=='ready'||(i[0].queue_state&&i[0].queue_state!=='ready')||missing.recovery_queue.some(r=>bundleUrl(r.url)===url)||['bundle','category','release_date','bundle_path'].some(k=>i[0][k]!==entries[0][k]))throw new Error('Legacy inventory and queue do not confirm this bundle is ready.');
+}
+async function downloadTrial(raw){
+ const url=bundleUrl(raw),review=reviewedPlan,settings=loadSettings();
+ if(!review||review.plan.bundle!==url||review.scan!==lastScan||!settings||JSON.stringify(settings)!==JSON.stringify(review.settings))throw new Error('Generate a fresh download plan for this bundle first.');
+ const record=loadSnapshot(settingsDirectory(),settings.libraryRoot)?.rows.find(r=>r.url===url),legacy=localInventory().records.get(url);
+ assertPlanEligibility(lastScan,record,legacy,url);assertTrialStatus(record,legacy);assertLegacyReady(settings,url,legacy);
+ const sevenZip=win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe');
+ if(!existsSync(sevenZip)||!statSync(sevenZip).isFile())throw new Error('Stage 50B requires 7-Zip installed at '+sevenZip);
+ if(!existsSync(settings.downloadRoot)||!statSync(settings.downloadRoot).isDirectory())throw new Error('Choose an existing temporary download folder in Settings.');
+ return withSupplier(async b=>{b.hide();notice='Refreshing download plan before trial.';sendState();await navigate(b,url);let data;
+ for(let i=0;i<12;i++){data=await evalPage(b,planScript(url));if(!data?.error||data.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}
+ if(!data||data.error)throw new Error(data?.error||'Bundle evidence unavailable.');const fresh=privatePlan(data,url);
+ if(JSON.stringify(fresh.plan)!==JSON.stringify(review.plan))throw new Error('Supplier download plan changed. Generate and review a new plan.');
+ const confirmation=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel','Download to staging'],defaultId:0,cancelId:0,message:`Download ${fresh.plan.counts.selected} selected files for ${record.title}?`,detail:`Temporary folder: ${settings.downloadRoot}\nA new trial directory will be created. No model files will be organised or removed. Only the initial selected candidates will be transferred; bulk coverage remains unverified.`});
+ if(confirmation.response!==1)return {cancelled:true};
+ if(quitting||lastScan!==review.scan||JSON.stringify(loadSettings())!==JSON.stringify(settings))throw new Error('Session or settings changed.');
+ assertLegacyReady(settings,url,localInventory().records.get(url));const dir=await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);
+ trialController=new AbortController();try{const report=await runTrial(fresh,dir,{sevenZip,signal:trialController.signal,progress:p=>{notice=`Downloading ${p.index}/${p.count}: ${p.filename} | ${(p.bytes/1048576).toFixed(1)} MiB${p.total?' / '+(p.total/1048576).toFixed(1)+' MiB':''} | ${(p.bytesPerSecond/1048576).toFixed(2)} MiB/s`;sendState();}});notice='Staging trial finished. No library publication.';return report;}catch{throw new Error('Trial interrupted or report write failed. Inspect the staging directory: '+dir);}finally{trialController=null;reviewedPlan=null;}
+ });
 }
 function classificationRows(){const settings=loadSettings();if(!settings)return [];const data=loadSnapshot(settingsDirectory(),settings.libraryRoot);return data?.rows.map(r=>({url:r.url,title:r.title,category:r.category,releaseDate:r.releaseDate,journey:r.journey??null,legacyStatus:r.legacyStatus,metadataReviewRequired:r.metadataReviewRequired,classification:r.classification??null}))??[];}
 async function classifyBundles(raw=null){
@@ -261,11 +289,11 @@ async function start(){
  Menu.setApplicationMenu(null);
  supplierSession=session.fromPartition(SUPPLIER_PARTITION);
  supplierSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));supplierSession.setPermissionCheckHandler(()=>false);
- supplierSession.on('will-download',e=>{e.preventDefault();notice='Downloads are disabled in Stage 50A.';sendState();});
+ supplierSession.on('will-download',e=>{e.preventDefault();notice='Unrequested browser downloads are blocked; use the controlled staging trial.';sendState();});
  dashboard=new BrowserWindow({title:'STL Library Manager',width:1050,height:740,minWidth:760,minHeight:550,autoHideMenuBar:true,webPreferences:{preload:join(here,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
  dashboard.removeMenu();dashboard.setMenuBarVisibility(false);
  dashboard.webContents.setWindowOpenHandler(()=>({action:'deny'}));dashboard.webContents.on('will-navigate',e=>e.preventDefault());dashboard.webContents.on('will-redirect',e=>e.preventDefault());
- dashboard.on('close',()=>{quitting=true;});dashboard.on('closed',()=>{dashboard=null;app.quit();});
+ dashboard.on('close',()=>{quitting=true;trialController?.abort();});dashboard.on('closed',()=>{dashboard=null;app.quit();});
  handle('settings:get',()=>loadSettings());
  handle('settings:choose',async()=>{const r=await dialog.showOpenDialog(dashboard,{properties:['openDirectory','createDirectory']});return r.canceled?null:r.filePaths[0];});
  handle('settings:save',(value)=>{if(busy)throw new Error('Wait for the current browser operation to finish.');lastScan=null;const root=normalizeRoot(value?.libraryRoot);if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Select an existing library directory.');const data=saveSettings(value);return {...data,existingInventory:existsSync(win32.join(data.libraryRoot,'Loot Studios','_Management','inventory.json'))};});
@@ -274,6 +302,8 @@ async function start(){
  handle('catalogue:visible',()=>scanCatalogue(false,true));
  handle('catalogue:preview',previewBundle);
  handle('catalogue:plan',previewDownloadPlan);
+ handle('catalogue:download-trial',downloadTrial);
+ handle('catalogue:cancel-trial',()=>{trialController?.abort();return {requested:!!trialController};});
  handle('catalogue:saved',currentSnapshot);
  handle('catalogue:import',importCatalogue);
  handle('catalogue:classification-rows',classificationRows);

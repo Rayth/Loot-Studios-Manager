@@ -29,3 +29,20 @@ test('one-piece source closes only its own supplier coverage',()=>{const r=dest(
 test('one-piece unexpected material or scale is not canonicalised',()=>{const s={...child,contexts:[{...child.contexts[0],scale:'75 mm'}]};const r=classify([s],[file(s,'Fafnir_75mm_OnePiece.stl')]).results[0];assert.notEqual(r.modelId,'8456');assert.equal(r.supplierModelId,undefined);});
 test('routine recovery runs only from fully planned evidence, integrates before final review',async()=>{const d=original(),coverage=auditCandidates(plan,d);const calls:string[]=[];const transfer={bundle,planHash,stagingDirectory:'trial',selected:2,verified:2,failed:0,notAttempted:0,publicationPerformed:false,coverageVerified:false};const merged=dest([bulk,ref,child],[file(bulk,'Fafnir_32mm_NoSupports/Fafnir_32mm_Base_1.stl'),file(ref,ref.filename,2),file(child,'Fafnir_OnePiece.stl',3)]);const final={reviewCount:0,coverage:auditCandidates(plan,merged),dependencyCounts:{unverified:0},libraryComparison:{complete:true,matches:[]},existingDestinationCounts:{absent:3}};const options={guard:()=>{},findExtractions:async()=>[{directory:'existing'}],extract:async()=>{throw Error('unexpected extraction');},prepare:async()=>({destinations:d,audit:{coverage}}),recover:async(_prepared:any,boundary:any)=>{calls.push('recover');await boundary('recovery-transfer');return {evidence:{status:'integrated'},integrated:{destinations:merged,audit:{coverage:final.coverage}}};},review:async(d:any)=>{assert.equal(d.planned,3);calls.push('review');return final;}};const r=await runRoutineReview(plan,transfer,options);assert.deepEqual(calls,['recover','review']);assert.equal(r.recovery.status,'integrated');assert.equal(r.status,'staged-review-ready');assert.equal(r.publicationPerformed,false);});
 test('unexpected classification blocks automatic fallback even when missing candidates exist',()=>{const d=original();assert.equal(canRecoverRoutine(d),true);assert.equal(canRecoverRoutine({...d,results:[...d.results.slice(0,1),{...d.results[1],status:'review',destinationStatus:'review'}]}),false);});
+test('actual scale-first Fafnir one-piece archive preserves all eight component names',()=>{
+ const parts=['Base','Body','ClosedLeftWing','ClosedMouthHead','ClosedRightWing','OpenLeftWing','OpenMouthHead','OpenRightWing'];
+ const labels=['Base','Body','Closed Left Wing','Closed Mouth Head','Closed Right Wing','Open Left Wing','Open Mouth Head','Open Right Wing'];
+ const r=dest([bulk,ref,child],[file(bulk,'Fafnir_32mm_NoSupports/Fafnir_32mm_Base_1.stl'),file(ref,ref.filename,2),...parts.map((part,i)=>file(child,`Fafnir_32mm_OnePiece/32mm_Fafnir_${part}_OnePiece.stl`,i+3))]);
+ assert.equal(r.planned,10);assert.equal(r.reviewCount,0);
+ assert.deepEqual(r.results.slice(2).map(x=>x.finalName),labels.map(x=>`Fafnir Corruption Incarnate - One Piece - ${x}.stl`));
+ assert.ok(r.results.every(x=>x.modelPath===r.results[0].modelPath));
+ assert.equal(new Set(r.results.map(x=>x.proposedPath.toLowerCase())).size,10);
+ assert.deepEqual(auditCandidates(plan,r).fallbackCandidates,[]);
+});
+test('scale-first alias is confined to the verified one-piece delivery identity',()=>{
+ const report=classify([child],[file(child,'Fafnir_32mm_OnePiece/32mm_Fafnir_Base_OnePiece.stl')]);
+ const row=report.results[0];assert.equal(planFileDestinations(report,record).planned,1);
+ for(const changes of [{sourceId:'f'.repeat(24)},{sourceFilename:'other.zip'},{supplierModelId:'123'},{modelVariation:null},{scale:'75 mm'},{originalPath:'75mm_Fafnir_Base_OnePiece.stl'}]){
+  const r=planFileDestinations({...report,results:[{...row,...changes}]},record);assert.equal(r.reviewCount,1,JSON.stringify(changes));
+ }
+});

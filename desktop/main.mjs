@@ -1,3 +1,4 @@
+import {previewManagementReconciliation} from '../src/management-reconciliation.mjs';
 import {readPublicationJournal,recordPublication} from '../src/publication-records.mjs';
 import {destination} from '../src/catalogue.ts';
 import {preparePublication,publishVerified} from '../src/publication.mjs';
@@ -8,7 +9,7 @@ import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/downloa
 import {planScript, buildDownloadPlan, assertSavedPlanEligibility} from '../src/download-plan.mjs';
 import { app, BrowserWindow, session, ipcMain, dialog, Menu } from 'electron';
 import { existsSync, statSync, mkdirSync, readFileSync } from 'node:fs';
-import { join, dirname, win32 } from 'node:path';
+import { join, dirname, basename, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { settingsDirectory, loadSettings, saveSettings, normalizeRoot } from '../src/settings.mjs';
 import { SUPPLIER_HOME, SUPPLIER_PARTITION, allowedSupplierNavigation, publicPage } from '../src/browser-policy.mjs';
@@ -305,6 +306,15 @@ async function savePublicationRecord(){
  const result=await recordPublication(receipt,{...settings,expectedBundlePath,expectedJournalSHA256:evidence.journalSHA256,progress:r=>{notice='Rechecking permanent file: '+r.proposedPath;sendState();}});notice=`Management record verified: ${result.filesVerified} files. Coverage and legacy inventory unchanged.`;return result;
  }finally{busy=false;sendState();}
 }
+async function previewReconciliation(){
+ const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');busy=true;sendState();try{
+ const selected=await dialog.showOpenDialog(dashboard,{title:'Select permanent publication record',defaultPath:join(settings.libraryRoot,'Loot Studios','_Management','Desktop Manager','Publication Records'),properties:['openFile'],filters:[{name:'Publication record',extensions:['json']}]});if(selected.canceled)return {cancelled:true};
+ const path=selected.filePaths[0],match=/^([a-z0-9-]+)-publication-[a-f0-9-]{36}\.json$/.exec(basename(path));if(!match)throw Error('Select a permanent publication record.');
+ const {record,fingerprint}=savedContext('https://app.lootstudios.com/bundle/'+match[1]+'/');const expectedBundlePath=destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey});
+ const report=await previewManagementReconciliation(path,{...settings,expectedBundlePath,progress:r=>{notice='Reconciliation: verifying '+r.proposedPath;sendState();}},record);
+ if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');notice='Reconciliation preview prepared; no management files modified.';return report;
+ }finally{busy=false;sendState();}
+}
 async function downloadTrial(raw,missing=null){
  const url=bundleUrl(raw),review=reviewedPlan,settings=loadSettings();
  if(!review||review.plan.bundle!==url||!settings||JSON.stringify(settings)!==JSON.stringify(review.settings))throw new Error('Generate a fresh download plan for this bundle first.');
@@ -355,6 +365,7 @@ async function start(){
  handle('catalogue:integrate-variants',raw=>integrateMissingVariants(raw));
  handle('catalogue:final-review',raw=>reviewFinalContent(raw));
  handle('catalogue:record-publication',savePublicationRecord);
+ handle('catalogue:preview-reconciliation',previewReconciliation);
  handle('catalogue:publish-verified',raw=>reviewFinalContent(raw,true));
  handle('catalogue:inspect-trial',raw=>inspectTrial(raw));
  handle('catalogue:extract-trial',raw=>inspectTrial(raw,true));

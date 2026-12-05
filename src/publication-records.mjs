@@ -43,8 +43,24 @@ export async function recordPublication(receiptPath,options){
  const {plan,result,journalSHA256}=evidence;const slug=new URL(plan.bundle).pathname.split('/')[2];if(!/^[a-z0-9-]+$/.test(slug))throw Error('Invalid bundle identity.');
  const root=await dirs(options.libraryRoot,['Loot Studios','_Management','Desktop Manager','Publication Records'],true);
  const recordPath=join(root,slug+'-'+basename(receiptPath,'.jsonl')+'.json');
- const record={schemaVersion:1,supplier:'loot-studios',bundle:plan.bundle,libraryRoot:plan.libraryRoot,bundlePath:plan.bundlePath,planHash:plan.planHash,status:plan.status,coverageVerified:false,bundleCompleted:false,legacyInventoryUpdated:false,cleanupPerformed:false,publicationVerified:true,filesVerified:verified.filesVerified,bytesVerified:verified.bytesVerified,journalSHA256,receiptPath,approvedPlan:plan,publication:result};
+ const record=publicationRecordBody(evidence,receiptPath,verified);
  const data=JSON.stringify(record,null,2)+'\n';let reused=false;
  try{if(await boundedFile(recordPath)!==data)throw Error('Conflicting permanent management record; no overwrite.');reused=true;}catch(e){if(e.code!=='ENOENT')throw e;const tmp=join(root,'.record-'+randomUUID()+'.tmp');const fd=await open(tmp,'wx');try{await fd.writeFile(data);await fd.sync();}finally{await fd.close();}try{await dir(root);await link(tmp,recordPath);}finally{await unlink(tmp);}if(await boundedFile(recordPath)!==data)throw Error('Saved management record verification failed.');}
  return {...verified,bundle:plan.bundle,recordPath,journalSHA256,recordSHA256:createHash('sha256').update(data).digest('hex'),recordReused:reused,managementRecordVerified:true,coverageVerified:false,bundleCompleted:false,inventoryUpdated:false,cleanupPerformed:false,status:plan.status};
+}
+
+function publicationRecordBody({plan,result,journalSHA256},receiptPath,verified){return {schemaVersion:1,supplier:'loot-studios',bundle:plan.bundle,libraryRoot:plan.libraryRoot,bundlePath:plan.bundlePath,planHash:plan.planHash,status:plan.status,coverageVerified:false,bundleCompleted:false,legacyInventoryUpdated:false,cleanupPerformed:false,publicationVerified:true,filesVerified:verified.filesVerified,bytesVerified:verified.bytesVerified,journalSHA256,receiptPath,approvedPlan:plan,publication:result};}
+export async function inspectManagementRecord(recordPath,options){
+ const root=await dirs(options.libraryRoot,['Loot Studios','_Management','Desktop Manager','Publication Records']);
+ const a=parts(root,recordPath);if(a.length!==1||! /^[a-z0-9-]+-publication-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.json$/.test(a[0]))throw Error('Select a permanent publication record.');
+ const raw=await boundedFile(recordPath),record=JSON.parse(raw),evidence=await readPublicationJournal(record.receiptPath,options);
+ const slug=new URL(evidence.plan.bundle).pathname.split('/')[2];if(a[0]!==slug+'-'+basename(record.receiptPath,'.jsonl')+'.json')throw Error('Management record filename mismatch.');
+ const verified=await verifyPermanentRecord(evidence,options);
+ if(raw!==JSON.stringify(publicationRecordBody(evidence,record.receiptPath,verified),null,2)+'\n')throw Error('Management record differs from verified publication journal.');
+ return {record,recordPath,recordSHA256:createHash('sha256').update(raw).digest('hex'),...verified};
+}
+export async function readLegacyReconciliationInputs(libraryRoot){
+ const root=await dirs(libraryRoot,['Loot Studios','_Management']);const names=['inventory.json','processing-queue.json','missing-content-register.json'];const inputs={};
+ for(const name of names){const raw=await boundedFile(join(root,name));inputs[name]={sha256:createHash('sha256').update(raw).digest('hex'),document:JSON.parse(raw.replace(/^\uFEFF/,''))};}
+ return inputs;
 }

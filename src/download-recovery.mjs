@@ -127,3 +127,12 @@ export async function finalReviewTrial(report,audit,options={}){
  const {finalContentReview}=await import('./final-content-review.mjs');const result=await finalContentReview(report,audit,options);
  await safeDir(report.stagingDirectory,roots);if(!pathEqual(await realpath(dir),dir))throw Error('Final review directory changed.');await saveJSON(dir,'final-content-review.json',result);return result;
 }
+
+// Prepare both outputs from one freshly validated classification, retaining the audit.
+export async function prepareRoutineReview(plan,dir,extractionDirectory,record,options={}){
+ const destinations=await planRecoveryDestinations(plan,dir,extractionDirectory,record,options);
+ const {auditFileDestinations}=await import('./coverage-audit.mjs');
+ const audit=await auditFileDestinations(plan,destinations,record,options);
+ await saveJSON(extractionDirectory,'coverage-audit.json',audit);
+ return {destinations,audit};
+}

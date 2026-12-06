@@ -25,6 +25,7 @@ import {resolveComparison} from '../src/comparison-resolution.mjs';
 import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prepareSync,savedPlanContext,snapshotFingerprint,savedBundleRows,assertLegacyPresence} from '../src/library-sync.mjs';
 import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial,planRecoveryDestinations,auditRecoveryDestinations,integrateRecoveryTrials,finalReviewTrial,prepareRoutineReview} from '../src/download-recovery.mjs';
 import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/download-engine.mjs';
+import {captureReassessmentCatalogue,catalogueChangeDetails} from '../src/reassessment-capture.mjs';
 import {planScript, buildDownloadPlan, assertSavedPlanEligibility} from '../src/download-plan.mjs';
 import { app, BrowserWindow, session, ipcMain, dialog, Menu } from 'electron';
 import { existsSync, statSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -584,13 +585,14 @@ async function processSavedBundle(raw){
   const settings=loadSettings(),entry=legacyQueueEvidence(settings).inv.bundles.find(r=>bundleUrl(r.url)===url),path=entry?.desktop_publication_record;
   if(typeof path==='string'&&path){return withSupplier(async b=>{
    const baseline=await permanentRecoveryBaseline(path,{...settings,expectedBundlePath:entry.bundle_path,progress:r=>{notice='Verifying permanent file: '+r.proposedPath;sendState();}});
-   b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,planScript(url));if(!data?.error||data.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!data||data.error)throw Error(data?.error||'Bundle evidence unavailable.');const plan=buildDownloadPlan(data,url),assessment=reassessPermanentCatalogue(plan,baseline,supplementaryObservation(data,plan));
+   b.hide();await navigate(b,url);const capture=await captureReassessmentCatalogue(url,baseline.planHash,{read:()=>evalPage(b,planScript(url)),reload:()=>navigate(b,url),pause:delay,guard:()=>{if(quitting)throw Error('Reassessment stopped.');}});const plan=capture.plan,assessment=reassessPermanentCatalogue(plan,baseline,capture.supplementary);
    const {record,fingerprint}=savedPlanContext(loadSnapshot(settingsDirectory(),settings.libraryRoot),url);
-   let supplementary=supplementaryObservation(data,plan);
+   let supplementary=capture.supplementary;
    const runId=randomUUID(),runDirectory=join(settingsDirectory(),'Queue Runs',runId);mkdirSync(runDirectory,{recursive:true});const evidencePath=join(runDirectory,'reassessment.json');
-   const result={schemaVersion:1,status:'permanent-catalogue-reassessed',bundle:url,baseline,assessment,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,bundleCompleted:baseline.bundleCompleted,evidencePath};
+   const result={schemaVersion:1,status:'permanent-catalogue-reassessed',bundle:url,baseline,assessment,catalogueCapture:{matched:capture.matched,stable:capture.stable,observations:capture.observations},currentPlan:plan,catalogueChanges:catalogueChangeDetails(plan,baseline,assessment),publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,bundleCompleted:baseline.bundleCompleted,evidencePath};
    const scope=targetedIncrementalScope(plan,baseline,supplementary);
-   if(scope||!baseline.bundleCompleted&&!baseline.outstanding?.completion){
+   if(!capture.matched){result.status='needs-review';result.stage='catalogue-reassessment';result.bundleCompleted=baseline.bundleCompleted;result.error=capture.stable?'Supplier catalogue changed after repeated fresh captures; incremental change recovery requires review.':'Supplier catalogue capture did not stabilise; no recovery attempted.';const changes=result.catalogueChanges;result.reviewReasons=[`Catalogue sources added: ${changes.added}; no longer advertised: ${changes.removed}.`,`Reference sources: ${changes.previousReferenceSources} previously, ${changes.currentReferenceSources} currently.`,`Verified permanent files affected by removed sources: ${changes.removedPermanentFiles}.`];}
+   else if(scope||!baseline.bundleCompleted&&!baseline.outstanding?.completion){
     trialController=new AbortController();const options={...settings,catalogue:record,expectedBundlePath:baseline.bundlePath,sevenZip:win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe'),progress:r=>{notice='Incremental recovery: '+(r.member??r.filename??r.proposedPath??r.path??'verifying');sendState();}};
     const guard=()=>{if(quitting||trialController.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Incremental recovery stopped or session changed; retained evidence is safe.');};
     try{
@@ -603,7 +605,7 @@ async function processSavedBundle(raw){
       result.stage='legacy-coverage-reassessment';comparison=await recheckLegacyComparisons(plan,{...options,guard});guard();
       result.recovery={transferred:0,copied:0,comparisonPlanHashes:comparison.planHashes,comparisonDirectories:comparison.directories,comparisonMembers:comparison.members.length};
      }else throw Error('Supplier catalogue changed; incremental change recovery requires review.');
-     await navigate(b,url);let latest;for(let i=0;i<12;i++){latest=await evalPage(b,planScript(url));if(!latest?.error||latest.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!latest||latest.error||JSON.stringify(buildDownloadPlan(latest,url))!==JSON.stringify(plan))throw Error('Supplier catalogue changed.');supplementary=supplementaryObservation(latest,plan);guard();
+     await navigate(b,url);const latest=await captureReassessmentCatalogue(url,assessment.planHash,{read:()=>evalPage(b,planScript(url)),reload:()=>navigate(b,url),pause:delay,guard});result.finalCatalogueCapture={matched:latest.matched,stable:latest.stable,observations:latest.observations};if(!latest.matched||JSON.stringify(latest.plan)!==JSON.stringify(plan)){result.finalCurrentPlan=latest.plan;throw Error('Supplier catalogue changed or did not stabilise before publication.');}supplementary=latest.supplementary;guard();
      result.stage='incremental-preview';let p;
      if(scope)p=await prepareIncrementalPublication(plan,baseline,checked,record,supplementary,options);
      else{const rechecked=await prepareCoverageOnlyPublication(plan,baseline,supplementary,comparison,options);result.coverageAssessment=rechecked.assessment;if(!rechecked.publicationPlan)throw Error(rechecked.assessment.reasons.join('; ')||'Legacy coverage remains unresolved.');p=rechecked.publicationPlan;}

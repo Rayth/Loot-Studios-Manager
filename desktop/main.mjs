@@ -1,3 +1,4 @@
+import {completionTargets,completionComparisonPlan,assessCompletion,supplementaryObservation,reassessPermanentCatalogue} from '../src/coverage-completion.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {queueTargets,chooseAutomaticTrial,runQueue} from '../src/queue-runner.mjs';
 import {finishRoutineReview} from '../src/routine-completion.mjs';
@@ -420,7 +421,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  const guard=()=>{if(quitting||automatic&&activeBatch?.stopped||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, settings or management transaction changed.');assertSelection(queueReadiness(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),review.routineQueueToken,url,review.explicitSelection);};
  const options={...settings,sevenZip,deferReference404:true,legacyInventory:legacyQueueEvidence(settings).inv,progress:r=>{notice=r.member?'Extracting '+r.member:r.filename?'Verifying '+r.filename:`Comparing existing library: ${r.entries??0} entries`;sendState();}};
  let revalidateResolvedBase;
- let comparedCandidateIds=new Set();
+ let comparedCandidateIds=new Set(),comparisonMembers=[];
  const result=await runRoutineReview(fresh.plan,report,{signal:trialController.signal,guard,findExtractions:dir=>findExtractionReports(fresh.plan,dir,options),extract:dir=>extractRecoveryTrial(fresh.plan,dir,options),prepare:(dir,extraction)=>prepareRoutineReview(fresh.plan,dir,extraction,record,options),review:(dest,audit)=>finalReviewTrial(dest,audit,options),compare:automatic&&finish?async(prepared,boundary)=>{
  const scope=classificationComparisonScope(fresh.plan,prepared.destinations);
  if(scope.status!=='ready')return {status:scope.status,scope,classificationChanged:false};
@@ -440,6 +441,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  const extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extractRecoveryTrial(target,child,options);
  evidence.extractionDirectory=extraction.extractionDirectory;
  await boundary('comparison-member-verification');const checked=await classifyRecoveryTrial(target,child,extraction.extractionDirectory,options);
+ comparisonMembers=checked.results;
  await boundary('comparison-analysis');const resolved=await resolveComparison(fresh.plan,prepared.destinations,scope,target,checked,record,options);
  // The second pass in recovery integration must not revert to unresolved
  // classifications. Revalidate the separate trial from disk, then regenerate
@@ -474,8 +476,36 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  return {evidence:{...evidence,status:'integrated',extractionDirectory:extraction.extractionDirectory,recoveredFiles:integrated.recoveredFiles},integrated};
  },progress:stage=>{notice='Routine processing: '+stage;sendState();}});
  if(finish){
+ // Coverage verification is a separate read-only child trial. Reuse already
+ // checked individual comparison members; never classify new content as present
+ // merely because the same model/variant exists in the library.
+ if(automatic&&result.stage==='review-complete'&&result.destinations?.reviewCount===0&&result.finalReview?.coverage?.fallbackCandidates?.length===0){
+  try{
+   guard();if(trialController.signal.aborted)throw Error('Stop requested.');
+   let supplementary=supplementaryObservation(data,fresh.plan);
+   const ids=completionTargets(fresh.plan,result.destinations,comparisonMembers);
+   const evidence={schemaVersion:1,bundle:url,candidateIds:ids,supplementary,status:'planned'};result.completionComparison=evidence;
+   if(ids.length&&ids.length<=256){
+    const target=completionComparisonPlan(fresh.plan,ids);
+    if(ids.some(id=>!fresh.urls.has(id)))throw Error('Missing completion delivery URL.');
+    const previous=await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,target);
+    const prior=chooseAutomaticTrial(previous);const child=prior?.directory??await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);
+    evidence.stagingDirectory=child;guard();notice='Checking archive equivalence: '+ids.length+' advertised sources';sendState();
+    const transfer=await runRecoveryTrial({...fresh,plan:target},child,{...transferOptions,adopt:!!prior,deferReference404:false});evidence.transfers=transfer;
+    if(transfer.verified===target.counts.selected&&transfer.failed===0&&transfer.notAttempted===0){
+     guard();if(trialController.signal.aborted)throw Error('Stop requested.');const dirs=await findExtractionReports(target,child,options);if(dirs.length>1)throw Error('Multiple completion extractions.');
+     const extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extractRecoveryTrial(target,child,options);evidence.extractionDirectory=extraction.extractionDirectory;
+     const checked=await classifyRecoveryTrial(target,child,extraction.extractionDirectory,options);comparisonMembers=[...comparisonMembers,...checked.results];evidence.status='verified';
+    }else evidence.status='incomplete-transfer';
+   }else evidence.status=ids.length?'scope-too-large':'no-additional-archives';
+   guard();if(trialController.signal.aborted)throw Error('Stop requested.');
+   await navigate(b,url);let latest;for(let i=0;i<12;i++){latest=await evalPage(b,planScript(url));if(!latest?.error||latest.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!latest||latest.error||JSON.stringify(buildDownloadPlan(latest,url))!==JSON.stringify(fresh.plan))throw Error('Supplier catalogue changed during completion verification.');supplementary=supplementaryObservation(latest,fresh.plan);evidence.supplementary=supplementary;guard();
+   result.finalReview.completion=assessCompletion(fresh.plan,result.destinations,result.finalReview,supplementary,comparisonMembers);
+   result.reviewReasons=result.finalReview.completion.complete?[]:result.finalReview.completion.reasons;
+  }catch(e){result.stage='completion-comparison';result.status=trialController.signal.aborted?'stopped':'held';result.error=String(e.message||e).replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/g,'$1 [redacted]');}
+ }
  const commitOptions={...options,expectedBundlePath,progress:r=>{notice='Routine verification: '+(r.member??r.proposedPath??r.path??r.filename??'');sendState();}};
- const guardRecorded=()=>{if(quitting||automatic&&activeBatch?.stopped||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, settings or transaction changed.');const current=queueReadiness(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings));if(current.rows.find(r=>r.url===url)?.state!=='recovery')throw Error('Bundle is not recorded for recovery.');};
+ const guardRecorded=()=>{if(quitting||automatic&&activeBatch?.stopped||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, settings or transaction changed.');const current=queueReadiness(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings));const state=current.rows.find(r=>r.url===url)?.state;const entry=legacyQueueEvidence(settings).inv.bundles.find(r=>bundleUrl(r.url)===url);if(!['recovery','completed'].includes(state)&&!(state==='held'&&entry?.desktop_coverage_review_required===true&&entry.desktop_publication_record))throw Error('Bundle is not committed in management records.');};
  const completed=await finishRoutineReview(result,{signal:trialController.signal,guardPending:guard,guardRecorded,progress:stage=>{notice='Routine processing: '+stage;sendState();},
  prepare:(d,f)=>preparePublication(d,f,commitOptions),
  authorization,
@@ -485,7 +515,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  applyManagement:(m,p)=>applyManagementReconciliation(m.recordPath,commitOptions,record,p.previewSHA256),
  prepareCleanup:m=>prepareCleanupExecution(m.recordPath,commitOptions),
  applyCleanup:(m,p)=>applyCleanupExecution(m.recordPath,commitOptions,p.approvalToken)});
- notice=`Routine run ${completed.status} (${completed.stage}); coverage remains unverified.`;return completed;
+ notice=`Routine run ${completed.status} (${completed.stage}); coverage ${completed.coverageVerified?'verified':'unverified'}.`;return completed;
  }
  notice=`Routine run ${result.status}; no permanent library or management changes.`;return result;
  }
@@ -509,21 +539,24 @@ async function processQueue(limit,selected=null){
    waitBoundary:async()=>{while(batch.paused&&!batch.stopped&&!quitting)await delay(250);},stopped:()=>batch.stopped||quitting,
    progress:p=>{Object.assign(batch,p);notice=`Queue ${p.index}/${p.total}: ${p.title}`;sendState();},
    checkpoint:(entry,report)=>{const path=join(runDir,`${String(batch.index).padStart(4,'0')}-${randomUUID()}.json`);writeFileSync(path,JSON.stringify({entry,report:report??null},null,2),{flag:'wx'});return path;}});
-  const receipt={...result,runId,runDirectory:runDir};writeFileSync(join(runDir,'finished.json'),JSON.stringify(receipt,null,2),{flag:'wx'});notice=`Queue ${result.status}: ${result.attempted}/${result.requested} attempted; ${result.recordedRecovery} recorded for recovery.`;return receipt;
+  const receipt={...result,runId,runDirectory:runDir};writeFileSync(join(runDir,'finished.json'),JSON.stringify(receipt,null,2),{flag:'wx'});notice=`Queue ${result.status}: ${result.attempted}/${result.requested} attempted; ${result.completed??0} completed; ${result.recordedRecovery} recorded for recovery.`;return receipt;
  }finally{if(!quitting&&browser&&!browser.isDestroyed()&&browser.webContents.getURL()!==SUPPLIER_HOME){busy=true;try{await navigate(browser,SUPPLIER_HOME);}catch{/* The finished receipt remains valid; reconnect before next run. */}finally{busy=false;}}activeBatch=null;reviewedPlan=null;sendState();void checkAuth();}
 }
 async function processSavedBundle(raw){
  const url=bundleUrl(raw),report=previewRoutineQueue(),row=report.rows.find(r=>r.url===url);
  if(!row||row.state==='excluded')throw Error('Bundle is excluded or not in the saved Owned catalogue.');
  if(row.state==='ready')return processQueue(1,url);
- // Existing-bundle writes require the Stage 54 incremental recovery engine.
- // Verify a known desktop baseline only, without reverting or altering records.
- if(row.state==='recovery'){
-  const settings=loadSettings(),entry=legacyQueueEvidence(settings).inv.bundles.find(r=>bundleUrl(r.url)===url);
-  const path=entry?.desktop_publication_record;
-  if(typeof path==='string'&&path){busy=true;sendState();try{const baseline=await permanentRecoveryBaseline(path,{...settings,expectedBundlePath:entry.bundle_path});return {schemaVersion:1,status:'recovery-baseline-verified',bundle:url,baseline,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,limitation:'Incremental supplier recovery and change detection require Stage 54.'};}finally{busy=false;sendState();}}
+ // Reassess desktop-managed records without downloading the original bundles.
+ if(['recovery','completed','held'].includes(row.state)){
+  const settings=loadSettings(),entry=legacyQueueEvidence(settings).inv.bundles.find(r=>bundleUrl(r.url)===url),path=entry?.desktop_publication_record;
+  if(typeof path==='string'&&path){return withSupplier(async b=>{
+   const baseline=await permanentRecoveryBaseline(path,{...settings,expectedBundlePath:entry.bundle_path,progress:r=>{notice='Verifying permanent file: '+r.proposedPath;sendState();}});
+   b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,planScript(url));if(!data?.error||data.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!data||data.error)throw Error(data?.error||'Bundle evidence unavailable.');const plan=buildDownloadPlan(data,url),assessment=reassessPermanentCatalogue(plan,baseline,supplementaryObservation(data,plan));
+   await navigate(b,SUPPLIER_HOME);const runId=randomUUID(),runDirectory=join(settingsDirectory(),'Queue Runs',runId);mkdirSync(runDirectory,{recursive:true});const evidencePath=join(runDirectory,'reassessment.json');const result={schemaVersion:1,status:'permanent-catalogue-reassessed',bundle:url,baseline,assessment,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,limitation:'Permanent files and current supplier candidate identities checked. Incremental acquisition, changes at an unchanged source URL, and promotion of existing records are not yet implemented.',evidencePath};writeFileSync(evidencePath,JSON.stringify(result,null,2),{flag:'wx'});return result;
+  });}
  }
- return {schemaVersion:1,status:'review-required',bundle:url,state:row.state,reasons:row.reasons,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,limitation:'Full existing-bundle recovery/change detection requires Stage 54. No files changed.'};
+
+ return {schemaVersion:1,status:'review-required',bundle:url,state:row.state,reasons:row.reasons,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,limitation:'Legacy-record verification and incremental recovery require the next Stage 54 increment. No files changed.'};
 }
 function classificationRows(){const settings=loadSettings();if(!settings)return [];const data=loadSnapshot(settingsDirectory(),settings.libraryRoot);const local=localInventory();let evidence=null;try{if(local.available)evidence=legacyQueueEvidence(settings);}catch{}const rows=savedBundleRows(data,local.records,(url,old)=>{if(!evidence)throw new Error('Legacy queue unavailable.');assertLegacyReady(settings,url,old,evidence);});if(!data)return rows;try{return dashboardQueueRows(rows,queueReadiness(data,settings,evidence));}catch(e){return dashboardQueueRows(rows,null,e.message);}}
 

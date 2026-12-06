@@ -1,7 +1,7 @@
 import {fullyAccounted,isMetadataExclusion} from './organisation-policy.mjs';
 import {blockingMissingCoverage} from './reference-defer.mjs';
 // Controlled handoff from fresh, in-process routine review to the existing
-// publication, management and cleanup primitives. Never marks a bundle complete.
+// publication, management and cleanup primitives. Completion requires proof.
 export async function finishRoutineReview(report,{signal,guardPending,guardRecorded,prepare,approve,authorization,publish,record,previewManagement,applyManagement,prepareCleanup,applyCleanup,progress=()=>{}}){
  const result={...report,publication:null,managementRecord:null,managementTransaction:null,cleanup:null,bundleCompleted:false};
  const boundary=async(stage,guard)=>{result.stage=stage;if(signal?.aborted)throw Error('Stop requested; use retained receipts to resume any unfinished stage.');await guard();if(signal?.aborted)throw Error('Stop requested; use retained receipts to resume any unfinished stage.');progress(stage);};
@@ -18,8 +18,8 @@ export async function finishRoutineReview(report,{signal,guardPending,guardRecor
   await boundary(kind,guard);return true;
  };
  const fail=(msg)=>{throw Error(msg);};
- const bound=(r,flag)=>{if(!r||r.bundle!==report.bundle||r[flag]!==true||r.filesVerified!==report.destinations.planned||r.bytesVerified!==total||r.coverageVerified!==false||r.bundleCompleted!==false)fail('Incompatible '+flag+' receipt; inspect durable records before continuing.');};
- let total;
+ const bound=(r,flag)=>{if(!r||r.bundle!==report.bundle||r[flag]!==true||r.filesVerified!==report.destinations.planned||r.bytesVerified!==total||r.coverageVerified!==complete||r.bundleCompleted!==(['transactionVerified','cleanupVerified'].includes(flag)&&complete))fail('Incompatible '+flag+' receipt; inspect durable records before continuing.');};
+ let total,complete=false;
  try{
   // The publication primitive independently checks every file and all review gates.
   if(report.stage!=='review-complete'||!['review-required','staged-review-ready'].includes(report.status)||report.coverageVerified!==false||report.publicationPerformed!==false||report.managementUpdated!==false||report.cleanupPerformed!==false)return result;
@@ -30,7 +30,7 @@ export async function finishRoutineReview(report,{signal,guardPending,guardRecor
    result.completionAuthorization={mode:authorization.mode,bundle:authorization.bundle,planHash:authorization.planHash,libraryRoot:authorization.libraryRoot,bundlePath:authorization.bundlePath,downloadRoot:authorization.downloadRoot};
   }
   total=d.results.filter(r=>!isMetadataExclusion(r)).reduce((n,r)=>n+r.bytes,0);if(!Number.isSafeInteger(total)||total<1)fail('Invalid reviewed byte count.');
-  await boundary('publication-preview',guardPending);const p=await prepare(d,f);
+  await boundary('publication-preview',guardPending);const p=await prepare(d,f);complete=p.coverageVerified===true;
   if(!await confirm('publication',p,guardPending))return result;
   result.publication=await publish(p);bound(result.publication,'publicationVerified');result.publicationPerformed=true;
   await boundary('publication-record',guardPending);result.managementRecord=await record(result.publication);bound(result.managementRecord,'managementRecordVerified');
@@ -40,7 +40,7 @@ export async function finishRoutineReview(report,{signal,guardPending,guardRecor
   await boundary('cleanup-preview',guardRecorded);const c=await prepareCleanup(result.managementRecord);
   if(!await confirm('cleanup',c,guardRecorded))return result;
   result.cleanup=await applyCleanup(result.managementRecord,c);bound(result.cleanup,'cleanupVerified');if(result.cleanup.cleanupPerformed!==true||result.cleanup.recoveryBaselineVerified!==true||result.cleanup.recordSHA256!==result.managementRecord.recordSHA256||result.cleanup.transactionId!==result.managementTransaction.transactionId)fail('Cleanup receipt mismatch.');result.cleanupPerformed=true;
-  result.stage='routine-finished';result.status='partially-completed';
+  result.stage='routine-finished';result.status=complete?'completed':result.managementTransaction.coverageReviewRequired?'needs-review':'partially-completed';result.coverageVerified=complete;result.bundleCompleted=complete;if(complete)result.reviewReasons=[];
  }catch(e){result.status=signal?.aborted?'stopped':'held';result.error=String(e.message||e).replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/g,'$1 [redacted]');}
  return result;
 }

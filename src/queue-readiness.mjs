@@ -19,6 +19,7 @@ export function queueReadiness(snapshot,settings,evidence){
  const rows=[];
  for(const [url,r] of owned){const i=inv.get(url),q=queue.get(url),d={url,title:r.title,category:r.category,releaseDate:r.releaseDate,state:'held',reasons:[],savedPath:i?.bundle_path??null,proposedPath:null};rows.push(d);
   if(i?.status==='excluded'||r.legacyStatus==='excluded'){d.state='excluded';continue;}
+  if(i?.status==='partially-completed'&&i.desktop_coverage_review_required===true&&!recovery.has(url)){d.state='held';d.reasons.push('Published files verified; supplier coverage review outstanding.');continue;}
   if(i?.status==='partially-completed'||recovery.has(url)){d.state='recovery';continue;}
   if(i?.status==='completed'){d.state='completed';continue;}
   if(!i){d.reasons.push('No committed inventory entry; initialize or reconcile before routine processing.');continue;}

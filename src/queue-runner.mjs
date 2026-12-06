@@ -12,7 +12,7 @@ export function chooseAutomaticTrial(matches){
  return matches[0]??null;
 }
 export function batchDisposition(report){
- if(report?.stage==='routine-finished'&&report.status==='partially-completed'&&report.publicationPerformed===true&&report.managementUpdated===true&&report.cleanupPerformed===true&&report.publication?.publicationVerified===true&&report.managementTransaction?.transactionVerified===true&&report.cleanup?.cleanupVerified===true&&report.cleanup?.recoveryBaselineVerified===true)return 'recorded-recovery';
+ if(report?.stage==='routine-finished'&&['completed','partially-completed','needs-review'].includes(report.status)&&report.publicationPerformed===true&&report.managementUpdated===true&&report.cleanupPerformed===true&&report.publication?.publicationVerified===true&&report.managementTransaction?.transactionVerified===true&&report.cleanup?.cleanupVerified===true&&report.cleanup?.recoveryBaselineVerified===true)return report.status==='completed'?(report.bundleCompleted===true&&report.coverageVerified===true&&report.managementTransaction.bundleCompleted===true&&report.cleanup.bundleCompleted===true?'completed':'stop'):report.status==='needs-review'?(report.managementTransaction.coverageReviewRequired===true?'needs-review':'stop'):'recorded-recovery';
  // Only a known pre-publication review outcome can be skipped. An exception,
  // stop, or uncertain write/cleanup state halts the queue.
  if(report?.stage==='review-complete'&&['review-required','staged-review-ready'].includes(report.status)&&report.publicationPerformed===false&&report.managementUpdated===false&&report.cleanupPerformed===false&&!report.publication&&!report.managementRecord&&!report.managementTransaction&&!report.cleanup)return 'needs-review';
@@ -33,5 +33,5 @@ export async function runQueue(targets,{fresh,process,checkpoint=async()=>{},wai
    if(disposition==='stop'){status=stopped()?'stopped':'blocked';break;}
   }catch(e){results.push({url:target.url,title:target.title,status:'blocked',error:String(e.message||e).replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/g,'$1 [redacted]')});status=stopped()?'stopped':'blocked';break;}
  }
- return {schemaVersion:1,status,requested:targets.length,attempted:results.length,recordedRecovery:results.filter(r=>r.status==='recorded-recovery').length,needsReview:results.filter(r=>r.status==='needs-review').length,results};
+ return {schemaVersion:1,status,requested:targets.length,attempted:results.length,completed:results.filter(r=>r.status==='completed').length,recordedRecovery:results.filter(r=>r.status==='recorded-recovery').length,needsReview:results.filter(r=>r.status==='needs-review').length,results};
 }

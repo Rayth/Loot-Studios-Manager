@@ -1,3 +1,4 @@
+import {verifiedCompletion} from './coverage-completion.mjs';
 import {fullyAccounted,isMetadataExclusion} from './organisation-policy.mjs';
 import {blockingMissingCoverage} from './reference-defer.mjs';
 import {lstat,realpath,mkdir,open,copyFile,statfs} from 'node:fs/promises';
@@ -38,13 +39,14 @@ export async function preparePublication(report,review,{libraryRoot,downloadRoot
   await verifySource(downloadRoot,row);const existing=await inspectExistingPath(libraryRoot,targetParts,row);if(!['absent','identical'].includes(existing.status))throw Error('Destination conflict: '+r.proposedPath);rows.push({...row,action:existing.status==='identical'?'reuse-identical':'copy-new'});
  }
  const bytes=rows.reduce((n,r)=>n+(r.action==='copy-new'?r.bytes:0),0);if(!Number.isSafeInteger(bytes))throw Error('Invalid publication size.');await space(libraryRoot,bytes);
- const plan={schemaVersion:1,bundle:report.bundle,planHash:report.planHash,libraryRoot,downloadRoot,bundlePath:report.bundlePath,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,rows,bytesToCopy:bytes,coverageVerified:false,publicationPerformed:false,inventoryUpdated:false,cleanupPerformed:false,status:'organised-pending-coverage',outstanding:{coverage:review.coverage,crossBundle:review.crossBundle,issues:review.issues,dependencies:review.dependencies,duplicateGroups:review.duplicateGroups,...(policyExcluded.length?{policyExcluded}:{})}};
+ const complete=verifiedCompletion(review.completion,report.bundle,report.planHash,rows);
+ const plan={schemaVersion:1,bundle:report.bundle,planHash:report.planHash,libraryRoot,downloadRoot,bundlePath:report.bundlePath,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,rows,bytesToCopy:bytes,coverageVerified:complete,publicationPerformed:false,inventoryUpdated:false,cleanupPerformed:false,status:complete?'organised-coverage-verified':'organised-pending-coverage',outstanding:{coverage:review.coverage,crossBundle:review.crossBundle,issues:review.issues,dependencies:review.dependencies,duplicateGroups:review.duplicateGroups,...(review.completion?{completion:review.completion}:{}),...(policyExcluded.length?{policyExcluded}:{})}};
  return {...plan,approvalToken:hash(plan)};
 }
 // Explicitly approved trial only. Journal is synced before and after each copy.
 // Failures retain all staged data and any already-created files; never overwrite.
 export async function publishVerified(plan,approvalToken,{space=checkSpace,progress=()=>{}}={}){
- const {approvalToken:token,...body}=plan;if(token!==approvalToken||hash(body)!==token||plan.publicationPerformed!==false||plan.coverageVerified!==false)throw Error('Publication plan approval mismatch.');
+ const {approvalToken:token,...body}=plan;if(token!==approvalToken||hash(body)!==token||plan.publicationPerformed!==false||plan.coverageVerified!==verifiedCompletion(plan.outstanding?.completion,plan.bundle,plan.planHash,plan.rows))throw Error('Publication plan approval mismatch.');
  const {libraryRoot,downloadRoot}=plan;await directory(libraryRoot);await directory(downloadRoot);await parents(downloadRoot,sourceParts(downloadRoot,plan.extractionDirectory));
  for(const r of plan.outstanding.policyExcluded??[])await verifySource(downloadRoot,r);
  for(const r of plan.rows){await verifySource(downloadRoot,r);const e=await inspectExistingPath(libraryRoot,r.targetParts,r);if(e.status!==(r.action==='copy-new'?'absent':'identical'))throw Error('Destination changed after approval: '+r.proposedPath);}
@@ -59,6 +61,6 @@ export async function publishVerified(plan,approvalToken,{space=checkSpace,progr
  }
  // Final whole-plan recheck before success.
  for(const r of plan.rows){const e=await inspectExistingPath(libraryRoot,r.targetParts,r);if(e.status!=='identical')throw Error('Final publication verification failed: '+r.proposedPath);}
- const result={schemaVersion:1,bundle:plan.bundle,libraryRoot,bundlePath:plan.bundlePath,planHash:plan.planHash,approvalToken:token,receiptPath,finishedAt:new Date().toISOString(),filesVerified:results.length,copied:results.filter(r=>r.status==='copied-verified').length,reused:results.filter(r=>r.status==='reused-verified').length,bytesVerified:results.reduce((n,r)=>n+r.bytes,0),results,publicationPerformed:true,publicationVerified:true,coverageVerified:false,bundleCompleted:false,inventoryUpdated:false,cleanupPerformed:false,status:plan.status,outstanding:plan.outstanding};await append({event:'publication-verified',result});return result;
+ const result={schemaVersion:1,bundle:plan.bundle,libraryRoot,bundlePath:plan.bundlePath,planHash:plan.planHash,approvalToken:token,receiptPath,finishedAt:new Date().toISOString(),filesVerified:results.length,copied:results.filter(r=>r.status==='copied-verified').length,reused:results.filter(r=>r.status==='reused-verified').length,bytesVerified:results.reduce((n,r)=>n+r.bytes,0),results,publicationPerformed:true,publicationVerified:true,coverageVerified:plan.coverageVerified,bundleCompleted:false,inventoryUpdated:false,cleanupPerformed:false,status:plan.status,outstanding:plan.outstanding};await append({event:'publication-verified',result});return result;
  }catch(e){await append({event:'publication-stopped',reason:e.message,filesVerified:results.length,coverageVerified:false,inventoryUpdated:false,cleanupPerformed:false}).catch(()=>{});throw Error('Publication stopped; existing files and staging retained. Receipt: '+receiptPath+' — '+e.message);}finally{await journal.close();}
 }

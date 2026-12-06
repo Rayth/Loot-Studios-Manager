@@ -11,7 +11,8 @@ import {readPublicationJournal,recordPublication} from '../src/publication-recor
 import {destination} from '../src/catalogue.ts';
 import {preparePublication,publishVerified} from '../src/publication.mjs';
 import {missingVariantPlan} from '../src/variant-recovery.mjs';
-import {classificationComparisonScope,classificationComparisonPlan,compareClassificationMembers} from '../src/classification-comparison.mjs';
+import {classificationComparisonScope,classificationComparisonPlan} from '../src/classification-comparison.mjs';
+import {resolveComparison} from '../src/comparison-resolution.mjs';
 import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prepareSync,savedPlanContext,snapshotFingerprint,savedBundleRows,assertLegacyPresence} from '../src/library-sync.mjs';
 import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial,planRecoveryDestinations,auditRecoveryDestinations,integrateRecoveryTrials,finalReviewTrial,prepareRoutineReview} from '../src/download-recovery.mjs';
 import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/download-engine.mjs';
@@ -418,10 +419,13 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  if(routine){
  const guard=()=>{if(quitting||automatic&&activeBatch?.stopped||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, settings or management transaction changed.');assertSelection(queueReadiness(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),review.routineQueueToken,url,review.explicitSelection);};
  const options={...settings,sevenZip,deferReference404:true,legacyInventory:legacyQueueEvidence(settings).inv,progress:r=>{notice=r.member?'Extracting '+r.member:r.filename?'Verifying '+r.filename:`Comparing existing library: ${r.entries??0} entries`;sendState();}};
+ let revalidateResolvedBase;
+ let comparedCandidateIds=new Set();
  const result=await runRoutineReview(fresh.plan,report,{signal:trialController.signal,guard,findExtractions:dir=>findExtractionReports(fresh.plan,dir,options),extract:dir=>extractRecoveryTrial(fresh.plan,dir,options),prepare:(dir,extraction)=>prepareRoutineReview(fresh.plan,dir,extraction,record,options),review:(dest,audit)=>finalReviewTrial(dest,audit,options),compare:automatic&&finish?async(prepared,boundary)=>{
  const scope=classificationComparisonScope(fresh.plan,prepared.destinations);
  if(scope.status!=='ready')return {status:scope.status,scope,classificationChanged:false};
  const target=classificationComparisonPlan(fresh.plan,scope);
+ comparedCandidateIds=new Set(scope.candidateIds);
  const evidence={status:'comparison-planned',scope,classificationChanged:false,comparisonPlanHash:createHash('sha256').update(JSON.stringify(target)).digest('hex')};
  if(target.rows.some(r=>r.selection==='selected'&&!fresh.urls.has(r.id)))return {...evidence,blocked:true,error:'Missing approved comparison delivery URL.'};
  const prior=await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,target);
@@ -436,10 +440,23 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  const extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extractRecoveryTrial(target,child,options);
  evidence.extractionDirectory=extraction.extractionDirectory;
  await boundary('comparison-member-verification');const checked=await classifyRecoveryTrial(target,child,extraction.extractionDirectory,options);
- await boundary('comparison-analysis');const comparison=compareClassificationMembers(fresh.plan,prepared.destinations,scope,target,checked);
- return {...evidence,status:'comparison-verified',comparison};
+ await boundary('comparison-analysis');const resolved=await resolveComparison(fresh.plan,prepared.destinations,scope,target,checked,record,options);
+ // The second pass in recovery integration must not revert to unresolved
+ // classifications. Revalidate the separate trial from disk, then regenerate
+ // the same evidence against the freshly verified base extraction.
+ revalidateResolvedBase=async base=>{
+  const {planFileDestinations}=await import('../src/file-destinations.mjs');
+  const original=planFileDestinations(base,record);await boundary('comparison-revalidation');
+  const rechecked=await classifyRecoveryTrial(target,child,extraction.extractionDirectory,options);
+  const again=await resolveComparison(fresh.plan,original,scope,target,rechecked,record,options);
+  if(JSON.stringify(again.resolution)!==JSON.stringify(resolved.resolution))throw Error('Comparison resolution changed during recovery integration.');
+  return again.destinations;
+ };
+ return {evidence:{...evidence,status:'comparison-verified',classificationChanged:resolved.resolution.classificationChanged,comparison:resolved.comparison,resolution:resolved.resolution},prepared:{destinations:resolved.destinations,audit:resolved.audit}};
  }:undefined,recover:async(prepared,boundary)=>{
  const target=missingVariantPlan(fresh.plan,prepared.audit);if(!target)throw Error('Missing-variant audit changed.');
+ const existingComparison=target.recoveryScope.candidateIds.filter(id=>comparedCandidateIds.has(id));
+ if(existingComparison.length)return {evidence:{status:'comparison-reuse-required',candidateIds:target.recoveryScope.candidateIds,existingComparisonCandidates:existingComparison,reason:'Verified comparison archives retained; cross-trial recovery reuse requires additional integration.'}};
  if(target.rows.some(r=>r.selection==='selected'&&!fresh.urls.has(r.id)))throw Error('Missing approved delivery URL for fallback.');
  const candidates=target.rows.filter(r=>r.selection==='selected');
  const prior=await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,target);
@@ -453,7 +470,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  await boundary('recovery-extraction');const dirs=await findExtractionReports(target,child,options);
  if(dirs.length>1)return {evidence:{...evidence,status:'manual-extraction-selection-required'}};
  const extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extractRecoveryTrial(target,child,options);
- await boundary('recovery-integration');const integrated=await integrateRecoveryTrials(fresh.plan,prepared.audit,dir,prepared.destinations.extractionDirectory,target,child,extraction.extractionDirectory,record,options);
+ await boundary('recovery-integration');const integrated=await integrateRecoveryTrials(fresh.plan,prepared.audit,dir,prepared.destinations.extractionDirectory,target,child,extraction.extractionDirectory,record,{...options,resolveBase:revalidateResolvedBase});
  return {evidence:{...evidence,status:'integrated',extractionDirectory:extraction.extractionDirectory,recoveredFiles:integrated.recoveredFiles},integrated};
  },progress:stage=>{notice='Routine processing: '+stage;sendState();}});
  if(finish){

@@ -4,7 +4,7 @@ import {memberKind} from './archive-inspection.mjs';
 const scales=s=>[...new Set([...String(s).matchAll(/(?:\d+\s*mm|epic[ _-]*scale)/gi)].map(m=>m[0].toLowerCase().startsWith('epic')?'Epic Scale':`${parseInt(m[0])} mm`))];
 const uniq=a=>[...new Set(a.filter(Boolean))];
 const nameOnly=p=>p.split('/').at(-1);
-const variantOf=(p,kind)=>{
+export const variantOf=(p,kind)=>{
  if(kind==='Lychee'||kind==='Chitubox')return kind;
  if(kind!=='printable')return null;
  if(/\.3mf$/i.test(p))return '3MF';

@@ -26,6 +26,10 @@ function printName(r,bundle,model){
  rest=rest.replace(/\s+(Hollow|Solid)\b/gi,' - $1');
  if(bundle===fafnir&&r.modelId==='8456'&&r.supplierModelId==='8536'&&r.modelVariation==='One Piece'){rest=rest.replace(/\bone[ -]*piece\b/gi,'').trim();rest='One Piece'+(rest?' - '+rest:'');}
  if(bundle!==fafnir&&r.modelVariation&&r.supplierModelId&&r.evidence?.includes('Official shared reference and explicit model variation titles')){rest=rest.replace(/^(?:statue[ -]*)?(?:one[ -]*piece[ -]*|nocut[ -]*)?/i,'').trim();rest=r.modelVariation+(rest?' - '+rest:'');}
+ if(r.sharedVariationEvidence?.type==='verified-shared-model-variation'&&r.supplierModelId&&r.evidence?.includes('Verified shared reference and independently corroborated model variation')){
+  if(r.modelVariation==='Mounted')rest=rest.replace(/^Mounted(?:\s+|$)/i,'').trim();
+  rest=r.modelVariation+(rest?' - '+rest:'');
+ }
  return component(model+(rest?' - '+rest:'')+ext);
 }
 export function planFileDestinations(report,record){

@@ -18,7 +18,12 @@ export async function runRoutineReview(plan,transfer,{signal,guard,findExtractio
   // Diagnostic comparison is a separate child trial. Its content must not
   // silently become part of the publication plan or relax classification gates.
   if(compare&&prepared.destinations.reviewCount>0){
-   await boundary('classification-comparison');report.classificationComparison=await compare(prepared,boundary);
+   await boundary('classification-comparison');const compared=await compare(prepared,boundary);
+   report.classificationComparison=compared?.evidence??compared;
+   if(compared?.prepared){const next=compared.prepared;const d=next.destinations,a=next.audit;
+    if(!d||!a||d.bundle!==plan.bundle||d.planHash!==report.planHash||d.libraryRoot!==prepared.destinations.libraryRoot||d.stagingDirectory!==prepared.destinations.stagingDirectory||d.extractionDirectory!==prepared.destinations.extractionDirectory||d.filesVerified!==prepared.destinations.filesVerified||a.bundle!==d.bundle||a.planHash!==d.planHash||a.reviewCount!==d.reviewCount||a.planned!==d.planned||d.publicationPerformed!==false||a.publicationPerformed!==false)throw Error('Incompatible resolved comparison destinations.');
+    prepared=next;report.destinations=d;report.audit=a;
+   }
    if(report.classificationComparison?.blocked)throw Error('Classification comparison could not be safely completed; staging retained. '+(report.classificationComparison.error??''));
   }
   // Only fully planned content may drive automatic fallback selection.

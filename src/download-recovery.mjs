@@ -127,7 +127,8 @@ export async function auditRecoveryDestinations(plan,dir,extractionDirectory,rec
 
 // Revalidate both separately bound trials before combining their classifications.
 export async function integrateRecoveryTrials(plan,baseAudit,baseDir,baseExtraction,recoveryPlan,recoveryDir,recoveryExtraction,record,options={}){
- const base=await classifyRecoveryTrial(plan,baseDir,baseExtraction,options);
+ let base=await classifyRecoveryTrial(plan,baseDir,baseExtraction,options);
+ if(options.resolveBase)base=await options.resolveBase(base);
  const recovered=await classifyRecoveryTrial(recoveryPlan,recoveryDir,recoveryExtraction,options);
  const {integrateClassifications}=await import('./recovered-integration.mjs');
  const result=await integrateClassifications(plan,baseAudit,base,recoveryPlan,recovered,record,options);

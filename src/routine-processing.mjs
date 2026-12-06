@@ -5,7 +5,7 @@ const hash=plan=>createHash('sha256').update(JSON.stringify(plan)).digest('hex')
 // One reviewed queue item only. All filesystem operations are the existing
 // staging primitives, with fresh queue guards at every phase boundary.
 export function canRecoverRoutine(destinations){return Array.isArray(destinations.results)&&destinations.results.length===destinations.filesVerified&&destinations.results.every(r=>(r.destinationStatus==='planned'&&r.status==='classified')||isMetadataExclusion(r));}
-export async function runRoutineReview(plan,transfer,{signal,guard,findExtractions,extract,prepare,review,recover,progress=()=>{}}){
+export async function runRoutineReview(plan,transfer,{signal,guard,findExtractions,extract,prepare,review,recover,compare,progress=()=>{}}){
  const report={schemaVersion:1,bundle:plan.bundle,planHash:hash(plan),stagingDirectory:transfer.stagingDirectory,plan,transfers:transfer,extraction:null,destinations:null,audit:null,finalReview:null,stage:'transfer',status:'held',coverageVerified:false,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false};
  const boundary=async stage=>{report.stage=stage;if(signal?.aborted)throw Error('Stop requested; verified staging retained.');await guard();if(signal?.aborted)throw Error('Stop requested; verified staging retained.');progress(stage);};
  try{
@@ -15,6 +15,12 @@ export async function runRoutineReview(plan,transfer,{signal,guard,findExtractio
   await boundary('extraction-selection');const dirs=await findExtractions(transfer.stagingDirectory);if(dirs.length>1)throw Error('Multiple existing extractions; select manually using the individual review workflow.');
   await boundary('extraction');report.extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extract(transfer.stagingDirectory);
   await boundary('destination-and-coverage');let prepared=await prepare(transfer.stagingDirectory,report.extraction.extractionDirectory);report.destinations=prepared.destinations;report.audit=prepared.audit;
+  // Diagnostic comparison is a separate child trial. Its content must not
+  // silently become part of the publication plan or relax classification gates.
+  if(compare&&prepared.destinations.reviewCount>0){
+   await boundary('classification-comparison');report.classificationComparison=await compare(prepared,boundary);
+   if(report.classificationComparison?.blocked)throw Error('Classification comparison could not be safely completed; staging retained. '+(report.classificationComparison.error??''));
+  }
   // Only fully planned content may drive automatic fallback selection.
   // Unknown archive contents stop recovery.
   if(recover&&prepared.audit.coverage?.fallbackCandidates?.length&&canRecoverRoutine(prepared.destinations)){

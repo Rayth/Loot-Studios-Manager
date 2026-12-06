@@ -11,6 +11,7 @@ import {readPublicationJournal,recordPublication} from '../src/publication-recor
 import {destination} from '../src/catalogue.ts';
 import {preparePublication,publishVerified} from '../src/publication.mjs';
 import {missingVariantPlan} from '../src/variant-recovery.mjs';
+import {classificationComparisonScope,classificationComparisonPlan,compareClassificationMembers} from '../src/classification-comparison.mjs';
 import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prepareSync,savedPlanContext,snapshotFingerprint,savedBundleRows,assertLegacyPresence} from '../src/library-sync.mjs';
 import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial,planRecoveryDestinations,auditRecoveryDestinations,integrateRecoveryTrials,finalReviewTrial,prepareRoutineReview} from '../src/download-recovery.mjs';
 import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/download-engine.mjs';
@@ -417,7 +418,27 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  if(routine){
  const guard=()=>{if(quitting||automatic&&activeBatch?.stopped||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, settings or management transaction changed.');assertSelection(queueReadiness(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),review.routineQueueToken,url,review.explicitSelection);};
  const options={...settings,sevenZip,deferReference404:true,legacyInventory:legacyQueueEvidence(settings).inv,progress:r=>{notice=r.member?'Extracting '+r.member:r.filename?'Verifying '+r.filename:`Comparing existing library: ${r.entries??0} entries`;sendState();}};
- const result=await runRoutineReview(fresh.plan,report,{signal:trialController.signal,guard,findExtractions:dir=>findExtractionReports(fresh.plan,dir,options),extract:dir=>extractRecoveryTrial(fresh.plan,dir,options),prepare:(dir,extraction)=>prepareRoutineReview(fresh.plan,dir,extraction,record,options),review:(dest,audit)=>finalReviewTrial(dest,audit,options),recover:async(prepared,boundary)=>{
+ const result=await runRoutineReview(fresh.plan,report,{signal:trialController.signal,guard,findExtractions:dir=>findExtractionReports(fresh.plan,dir,options),extract:dir=>extractRecoveryTrial(fresh.plan,dir,options),prepare:(dir,extraction)=>prepareRoutineReview(fresh.plan,dir,extraction,record,options),review:(dest,audit)=>finalReviewTrial(dest,audit,options),compare:automatic&&finish?async(prepared,boundary)=>{
+ const scope=classificationComparisonScope(fresh.plan,prepared.destinations);
+ if(scope.status!=='ready')return {status:scope.status,scope,classificationChanged:false};
+ const target=classificationComparisonPlan(fresh.plan,scope);
+ const evidence={status:'comparison-planned',scope,classificationChanged:false,comparisonPlanHash:createHash('sha256').update(JSON.stringify(target)).digest('hex')};
+ if(target.rows.some(r=>r.selection==='selected'&&!fresh.urls.has(r.id)))return {...evidence,blocked:true,error:'Missing approved comparison delivery URL.'};
+ const prior=await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,target);
+ if(prior.length>1||prior.some(m=>m.legacy))return {...evidence,blocked:true,error:'Ambiguous comparison staging trial; select manually.'};
+ await boundary('comparison-transfer');const child=prior[0]?.directory??await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);
+ evidence.stagingDirectory=child;
+ const transfer=await runRecoveryTrial({...fresh,plan:target},child,{...transferOptions,adopt:prior.length===1,deferReference404:false});
+ evidence.transfers=transfer;
+ if(transfer.verified!==scope.candidateIds.length||transfer.failed!==0||transfer.notAttempted!==0)return {...evidence,status:'transfer-incomplete',blocked:true,error:'One or more comparison archives could not be verified.'};
+ await boundary('comparison-extraction');const dirs=await findExtractionReports(target,child,options);
+ if(dirs.length>1)return {...evidence,blocked:true,error:'Multiple comparison extractions; select manually.'};
+ const extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extractRecoveryTrial(target,child,options);
+ evidence.extractionDirectory=extraction.extractionDirectory;
+ await boundary('comparison-member-verification');const checked=await classifyRecoveryTrial(target,child,extraction.extractionDirectory,options);
+ await boundary('comparison-analysis');const comparison=compareClassificationMembers(fresh.plan,prepared.destinations,scope,target,checked);
+ return {...evidence,status:'comparison-verified',comparison};
+ }:undefined,recover:async(prepared,boundary)=>{
  const target=missingVariantPlan(fresh.plan,prepared.audit);if(!target)throw Error('Missing-variant audit changed.');
  if(target.rows.some(r=>r.selection==='selected'&&!fresh.urls.has(r.id)))throw Error('Missing approved delivery URL for fallback.');
  const candidates=target.rows.filter(r=>r.selection==='selected');

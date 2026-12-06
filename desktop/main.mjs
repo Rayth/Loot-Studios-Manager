@@ -481,9 +481,8 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  return {evidence:{...evidence,status:'integrated',extractionDirectory:extraction.extractionDirectory,recoveredFiles:integrated.recoveredFiles},integrated};
  },progress:stage=>{notice='Routine processing: '+stage;sendState();}});
  if(finish){
- // Coverage verification is a separate read-only child trial. Reuse already
- // checked individual comparison members; never classify new content as present
- // merely because the same model/variant exists in the library.
+ // Bulk-first catalogue verification; compare only unresolved archive scopes.
+ // Reuse verified targeted comparisons, and retain any previous diagnostic trials.
  if(automatic&&result.stage==='review-complete'&&result.destinations?.reviewCount===0&&result.finalReview?.coverage?.fallbackCandidates?.length===0){
   try{
    guard();if(trialController.signal.aborted)throw Error('Stop requested.');
@@ -495,7 +494,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
     if(ids.some(id=>!fresh.urls.has(id)))throw Error('Missing completion delivery URL.');
     const previous=await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,target);
     const prior=chooseAutomaticTrial(previous);const child=prior?.directory??await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);
-    evidence.stagingDirectory=child;guard();notice='Checking archive equivalence: '+ids.length+' advertised sources';sendState();
+    evidence.stagingDirectory=child;guard();notice='Checking unresolved archive scopes: '+ids.length+' sources';sendState();
     const transfer=await runRecoveryTrial({...fresh,plan:target},child,{...transferOptions,adopt:!!prior,deferReference404:false});evidence.transfers=transfer;
     if(transfer.verified===target.counts.selected&&transfer.failed===0&&transfer.notAttempted===0){
      guard();if(trialController.signal.aborted)throw Error('Stop requested.');const dirs=await findExtractionReports(target,child,options);if(dirs.length>1)throw Error('Multiple completion extractions.');

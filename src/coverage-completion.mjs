@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {auditCandidates} from './coverage-audit.mjs';
 import {coverageReferenceEvidence} from './reference-defer.mjs';
 import {isAccountedExclusion,isDuplicateExclusion,isWindowsMetadataPath,explicitScaleLabels,statueTitle} from './organisation-policy.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -11,12 +12,35 @@ const leaf=p=>p.split('/').at(-1);
 // context act as a wildcard for arbitrary models or print variants.
 function aggregateScale(c,r,member){if(c.scale)return c.scale===r.scale;if(c.kind!=='category-archive'||!c.group||c.group!==r.group)return false;const labels=explicitScaleLabels(member.originalPath);if(r.scale==='Statue')return !labels.length&&/(?:^|[\s_/-])statue(?:[\s_/-]|\.|$)/i.test(member.originalPath);if(r.scale==='Bust')return /(?:^|[\s_/-])bust(?:[\s_/-]|\.|$)/i.test(member.originalPath);return labels.length===1&&labels[0]===r.scale;}
 const matches=(c,r,source,member)=>c.kind==='individual'?r.role==='print'&&(r.supplierModelId??r.modelId)===c.modelId&&r.material===c.material&&(c.scale?r.scale===c.scale:statueTitle(c.model)?r.scale==='Statue':explicitScaleLabels(source.filename).length===1&&explicitScaleLabels(source.filename)[0]===r.scale&&explicitScaleLabels(member.originalPath).length===1&&explicitScaleLabels(member.originalPath)[0]===r.scale)&&(c.variant==='Presupported'?['Presupported','Presupported Solid','Presupported Hollow'].includes(r.variant):c.variant==='Slicer (review)'?['Lychee','Chitubox'].includes(r.variant):r.variant===c.variant):['bundle-archive','category-archive'].includes(c.kind)?r.role==='print'&&!!c.material&&c.material===r.material&&aggregateScale(c,r,member)&&(c.kind==='bundle-archive'||c.group===r.group)&&(c.variant==='Aggregate'||c.variant===r.variant||c.variant==='Presupported'&&['Presupported Solid','Presupported Hollow','Presupported'].includes(r.variant)):false;
-// Only verified complete sources, not merely the presence of a variant. Selected
-// and recovered archives were checked during extraction; compare the remaining
-// advertised delivery sources using member fingerprints and official context.
+// Catalogue completeness is not byte equivalence with every alternative delivery.
+// Recompute coverage from freshly verified, planned placements and accounted
+// redundant members. A fallback must match the original selected bulk scope.
+function catalogueAudit(plan,dest){return auditCandidates(plan,{...dest,results:dest.results.filter(r=>fp(r)&&(r.destinationStatus==='planned'||isDuplicateExclusion(r,dest.results)))}).rows;}
+function catalogueCovered(source,audit){
+ if(source.selection==='selected'||!source.contexts.length||source.contexts.some(c=>!['individual','category-archive','bundle-archive'].includes(c.kind)))return null;
+ const individual=audit.filter(r=>r.context.kind==='individual');
+ const covered=r=>['direct-evidence','bulk-variant-present'].includes(r.status)&&r.matchingFiles.length>0&&r.matchingFiles.every(k=>typeof k==='string'&&k.length>0);
+ const groups=source.contexts.filter(c=>c.kind==='category-archive'&&c.group);
+ const required=[];
+ for(const c of source.contexts){
+  if(c.kind==='individual'){
+   const rows=individual.filter(r=>r.id===source.id&&JSON.stringify(r.context)===JSON.stringify(c));
+   if(rows.length!==1||!rows.every(covered))return null;required.push(...rows);continue;
+  }
+  if(!c.material||!c.variant||c.variant.includes('(review)'))return null;
+  // Some category aggregate URLs also appear in the bundle-wide controls
+  // without a scale. Use their explicit named group scope, not a wildcard.
+  if(c.kind==='bundle-archive'&&!c.scale){if(!groups.some(g=>g.material===c.material&&g.variant===c.variant&&g.scale===c.scale))return null;continue;}
+  if(c.kind==='category-archive'&&!c.group)return null;
+  const scope=individual.filter(r=>{const x=r.context;return x.material===c.material&&(c.kind==='bundle-archive'||x.group===c.group)&&(c.scale===null||c.scale===x.scale||(x.scale===null&&((statueTitle(x.model)&&c.scale==='Statue')||explicitScaleLabels(r.filename).length===1&&explicitScaleLabels(r.filename)[0]===c.scale)))&&(c.variant==='Aggregate'||c.variant===x.variant);});
+  if(!scope.length||!scope.every(covered))return null;required.push(...scope);
+ }
+ const contexts=[...new Map(required.map(r=>[JSON.stringify([r.id,r.context]),{id:r.id,context:r.context,matchingFiles:r.matchingFiles}])).values()];
+ return contexts.length?{id:source.id,filename:source.filename,status:'catalogue-covered',members:contexts.length,contexts,basis:'Verified model/material/scale/variant catalogue coverage; alternative archive bytes and component equivalence not tested.'}:null;
+}
 export function completionTargets(plan,destinations,already=[]){
- const present=new Set([...destinations.results.map(r=>r.sourceId),...already.map(r=>r.sourceId)]);
- return plan.rows.filter(r=>!present.has(r.id)&&r.contexts.some(c=>['individual','bundle-archive','category-archive'].includes(c.kind))).map(r=>r.id).sort();
+ const present=new Set([...destinations.results.map(r=>r.sourceId),...already.map(r=>r.sourceId)]),audit=catalogueAudit(plan,destinations);
+ return plan.rows.filter(r=>!present.has(r.id)&&r.contexts.some(c=>['individual','bundle-archive','category-archive'].includes(c.kind))&&!catalogueCovered(r,audit)).map(r=>r.id).sort();
 }
 export function completionComparisonPlan(plan,ids){const target=new Set(ids);if(!ids.length||target.size!==ids.length||ids.length>256||plan.rows.filter(r=>target.has(r.id)).length!==ids.length)throw Error('Invalid coverage comparison scope.');const rows=plan.rows.map(r=>({...r,selection:target.has(r.id)?'selected':'alternative'}));return {...plan,rows,counts:{candidates:rows.length,selected:ids.length,fallback:0,alternative:rows.length-ids.length},completionScope:{basePlanHash:hash(plan),candidateIds:ids},issues:[...plan.issues,'Completion comparison only; retain unaccounted content.']};}
 export function assessCompletion(plan,dest,review,supplementary,comparison=[]){
@@ -27,10 +51,12 @@ export function assessCompletion(plan,dest,review,supplementary,comparison=[]){
  if(!supplementary?.complete||supplementary.bundle!==plan.bundle||supplementary.planHash!==dest.planHash)reasons.push('Supplier supplementary scope not confirmed.');
  if(plan.issues.some(x=>/^(Unverified |No verified print archive candidate:|Reference image candidate unavailable:|Unclassified aggregate group:|Supplementary viewer link)/.test(x)))reasons.push('Supplier catalogue has unresolved links.');
  if(!plan.modelCount||new Set(plan.rows.flatMap(r=>r.contexts.filter(c=>c.kind==='individual').map(c=>c.modelId))).size!==plan.modelCount)reasons.push('Individual model catalogue not established.');
- const coverage=review.coverage?.rows??[];const exceptions=[];
+ const coverage=review.coverage?.rows??[];const exceptions=[],catalogue=catalogueAudit(plan,dest);
  for(const c of plan.rows){const direct=dest.results.filter(r=>r.sourceId===c.id),members=comparison.filter(r=>r.sourceId===c.id);const contexts=coverage.filter(r=>r.id===c.id);const expectedContexts=c.contexts.filter(x=>['individual','reference','supplement'].includes(x.kind));if(contexts.length!==expectedContexts.length||expectedContexts.some(x=>contexts.filter(y=>JSON.stringify(y.context)===JSON.stringify(x)).length!==1)){reasons.push('Coverage context mismatch: '+c.filename);continue;}
   if(direct.length){if(direct.some(r=>!fp(r)||r.destinationStatus!=='planned'&&!isAccountedExclusion(r,dest.results))||contexts.some(r=>r.status!=='direct-evidence'))reasons.push('Unresolved direct content: '+c.filename);else sources.push({id:c.id,filename:c.filename,status:'verified-source',members:direct.length});continue;}
   if(!members.length){
+   const accounted=catalogueCovered(c,catalogue);
+   if(accounted){sources.push(accounted);continue;}
    const eligible=c.contexts.every(x=>x.kind==='reference')&&contexts.length===c.contexts.length&&contexts.every(x=>coverageReferenceEvidence(x)&&supplementary?.soleReferenceSources?.some(a=>a.modelId===x.context.modelId&&a.id===c.id));
    if(eligible){const exception={id:c.id,filename:c.filename,models:contexts.map(x=>({modelId:x.context.modelId,model:x.context.model})),evidence:contexts.map(coverageReferenceEvidence),basis:'All advertised official render URLs for these model IDs point to this source; fresh metadata and authenticated-session checks returned 404.'};exceptions.push(exception);sources.push({id:c.id,filename:c.filename,status:'unavailable-reference-exception',members:0});continue;}
    reasons.push('Unverified source: '+c.filename);if(c.contexts.some(x=>x.kind==='reference'||x.kind==='supplement'))missingContent.push({id:c.id,filename:c.filename,reason:'Advertised required asset is absent from planned files.'});continue;
@@ -50,7 +76,7 @@ export function assessCompletion(plan,dest,review,supplementary,comparison=[]){
  }
  const body={schemaVersion:1,bundle:plan.bundle,planHash:dest.planHash,filesSHA256:filesHash(rows),sourceIds:plan.rows.map(r=>r.id),sources,exceptions,missingContent,supplementary:supplementary??null,reasons:[...new Set(reasons)],complete:reasons.length===0&&sources.length===plan.rows.length};return {...body,evidenceSHA256:hash(body)};
 }
-export function verifiedCompletion(evidence,bundle,planHash,rows){if(!evidence||evidence.complete!==true)return false;const {evidenceSHA256,...body}=evidence;if(hash(body)!==evidenceSHA256||evidence.bundle!==bundle||evidence.planHash!==planHash||evidence.filesSHA256!==filesHash(rows)||evidence.reasons?.length!==0||evidence.missingContent?.length!==0||evidence.supplementary?.complete!==true||evidence.supplementary.bundle!==bundle||evidence.supplementary.planHash!==planHash||!Array.isArray(evidence.sources)||!Array.isArray(evidence.sourceIds)||!evidence.sourceIds.length||new Set(evidence.sourceIds).size!==evidence.sourceIds.length||evidence.sources.length!==evidence.sourceIds.length||evidence.sourceIds.some(id=>evidence.sources.filter(s=>s.id===id&&(['verified-source','members-accounted'].includes(s.status)&&s.members>0||s.status==='unavailable-reference-exception'&&s.members===0&&evidence.exceptions?.some(e=>e.id===id&&e.evidence?.length&&e.models?.length))).length!==1))throw Error('Invalid completion evidence.');return true;}
+export function verifiedCompletion(evidence,bundle,planHash,rows){if(!evidence||evidence.complete!==true)return false;const {evidenceSHA256,...body}=evidence;if(hash(body)!==evidenceSHA256||evidence.bundle!==bundle||evidence.planHash!==planHash||evidence.filesSHA256!==filesHash(rows)||evidence.reasons?.length!==0||evidence.missingContent?.length!==0||evidence.supplementary?.complete!==true||evidence.supplementary.bundle!==bundle||evidence.supplementary.planHash!==planHash||!Array.isArray(evidence.sources)||!Array.isArray(evidence.sourceIds)||!evidence.sourceIds.length||new Set(evidence.sourceIds).size!==evidence.sourceIds.length||evidence.sources.length!==evidence.sourceIds.length||evidence.sourceIds.some(id=>evidence.sources.filter(s=>s.id===id&&(['verified-source','members-accounted'].includes(s.status)&&s.members>0||s.status==='catalogue-covered'&&s.members>0&&Array.isArray(s.contexts)&&s.contexts.length===s.members&&s.contexts.every(c=>c.context?.kind==='individual'&&Array.isArray(c.matchingFiles)&&c.matchingFiles.length>0&&c.matchingFiles.every(k=>typeof k==='string'&&k.length>0))||s.status==='unavailable-reference-exception'&&s.members===0&&evidence.exceptions?.some(e=>e.id===id&&e.evidence?.length&&e.models?.length))).length!==1))throw Error('Invalid completion evidence.');return true;}
 // Preserve the legacy partial status for compatibility, but distinguish a
 // coverage review from actual missing content in the queue and register.
 export function needsCoverageReview(evidence){if(!evidence||evidence.complete===true)return false;const {evidenceSHA256,...body}=evidence;if(hash(body)!==evidenceSHA256||!Array.isArray(evidence.missingContent)||!Array.isArray(evidence.reasons)||!evidence.reasons.length)throw Error('Invalid incomplete coverage evidence.');return evidence.missingContent.length===0;}
@@ -61,6 +87,6 @@ export function supplementaryObservation(raw,plan){const observation=raw?.supple
 export function reassessPermanentCatalogue(plan,baseline,supplementary){
  if(plan.bundle!==baseline.bundle||baseline.recoveryBaselineVerified!==true)throw Error('Verified permanent baseline required.');
  const known=new Set([...baseline.files.map(r=>r.sourceId),...(baseline.outstanding?.coverage?.rows??[]).map(r=>r.id),...(baseline.outstanding?.coverage?.untestedAlternatives??[]).map(r=>r.id),...(baseline.outstanding?.completion?.sourceIds??[])]),current=new Set(plan.rows.map(r=>r.id));
- const added=plan.rows.filter(r=>!known.has(r.id)),noLongerAdvertised=[...known].filter(id=>!current.has(id)),required=plan.rows.filter(r=>!baseline.files.some(f=>f.sourceId===r.id)&&!baseline.outstanding?.completion?.sources?.some(s=>s.id===r.id&&s.status==='members-accounted'));
+ const added=plan.rows.filter(r=>!known.has(r.id)),noLongerAdvertised=[...known].filter(id=>!current.has(id)),required=plan.rows.filter(r=>!baseline.files.some(f=>f.sourceId===r.id)&&!baseline.outstanding?.completion?.sources?.some(s=>s.id===r.id&&(['members-accounted','unavailable-reference-exception'].includes(s.status)||s.status==='catalogue-covered'&&baseline.planHash===hash(plan))));
  return {schemaVersion:1,bundle:plan.bundle,planHash:hash(plan),previousPlanHash:baseline.planHash??null,planChanged:baseline.planHash!==hash(plan),added,noLongerAdvertised,unverifiedSources:required,supplementary,permanentFilesVerified:baseline.filesVerified,sameSourceIdDoesNotProveUnchangedBytes:true,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false};
 }

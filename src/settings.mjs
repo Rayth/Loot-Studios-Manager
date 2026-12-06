@@ -18,7 +18,8 @@ export function validateSettings(value) {
   const l=libraryRoot.toLowerCase(),d=downloadRoot.toLowerCase();
   const within=(p,b)=>p===b||p.startsWith(b.endsWith('\\')?b:b+'\\');
   if(within(l,d)||within(d,win32.join(libraryRoot,'Loot Studios').toLowerCase()))throw new Error('Temporary downloads cannot contain the library or be inside its Loot Studios permanent folder.');
-  return {schemaVersion:1,libraryRoot,downloadRoot};
+  if(value.enableAdvancedDiagnostics!==undefined&&typeof value.enableAdvancedDiagnostics!=='boolean')throw new Error('Invalid diagnostic preference.');
+  return {schemaVersion:1,libraryRoot,downloadRoot,enableAdvancedDiagnostics:value.enableAdvancedDiagnostics===true};
 }
 export function loadSettings(dir=settingsDirectory()) {
   let text;try{text=readFileSync(join(dir,'settings.json'),'utf8');}catch(e){if(e.code==='ENOENT')return null;throw e;}

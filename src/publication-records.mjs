@@ -1,3 +1,4 @@
+import {validateAdditiveSuccessor} from './additive-supplier-update.mjs';
 import {validateSingleModelLayout} from './single-model-layout.mjs';
 import {accountedSourceRows} from './organisation-policy.mjs';
 import {verifiedCompletion} from './coverage-completion.mjs';
@@ -25,10 +26,11 @@ export async function verifyIncrementalPrior(plan){
  const root=await dirs(plan.libraryRoot,['Loot Studios','_Management','Desktop Manager','Publication Records']);
  if(!eq(dirname(prior.recordPath),root)||! /^[a-z0-9-]+-publication-[a-f0-9-]{36}\.json$/.test(basename(prior.recordPath))||!sha(prior.recordSHA256)||!sha(prior.manifestSHA256)||!Number.isSafeInteger(prior.filesVerified)||prior.filesVerified<1||prior.filesVerified>plan.rows.length||((prior.filesVerified===plan.rows.length)!==(plan.coverageOnly===true))||plan.coverageVerified!==true)throw Error('Invalid incremental prior scope.');
  const raw=await boundedFile(prior.recordPath);if(createHash('sha256').update(raw).digest('hex')!==prior.recordSHA256)throw Error('Prior publication record changed.');const r=JSON.parse(raw),old=r.approvedPlan;
- if(!old||r.bundle!==plan.bundle||r.planHash!==plan.planHash||!eq(r.bundlePath,plan.bundlePath)||!eq(r.libraryRoot,plan.libraryRoot)||r.publicationVerified!==true||r.coverageVerified!==false||r.filesVerified!==prior.filesVerified||r.bytesVerified!==prior.bytesVerified||old.rows?.length!==prior.filesVerified||old.rows.reduce((n,x)=>n+x.bytes,0)!==prior.bytesVerified)throw Error('Prior publication identity mismatch.');
+ if(!old||r.bundle!==plan.bundle||(!plan.supplierUpdate&&r.planHash!==plan.planHash)||!eq(r.bundlePath,plan.bundlePath)||!eq(r.libraryRoot,plan.libraryRoot)||r.publicationVerified!==true||r.coverageVerified!==(plan.supplierUpdate?true:false)||r.filesVerified!==prior.filesVerified||r.bytesVerified!==prior.bytesVerified||old.rows?.length!==prior.filesVerified||old.rows.reduce((n,x)=>n+x.bytes,0)!==prior.bytesVerified)throw Error('Prior publication identity mismatch.');
  const {approvalToken,...body}=old;if(!sha(approvalToken)||hash(body)!==approvalToken)throw Error('Prior publication approval mismatch.');
  for(const [i,x] of old.rows.entries()){const expected={...x,action:'reuse-identical',priorPermanent:true};if(!same(plan.rows[i],expected))throw Error('Prior permanent placement changed.');}
  if(plan.rows.slice(old.rows.length).some(x=>x.priorPermanent||x.fileKey!=='incremental:'+x.sourceId+':'+x.extractedName||!eq(x.sourceDirectory,plan.extractionDirectory)))throw Error('Invalid incremental source mapping.');
+ if(plan.supplierUpdate)validateAdditiveSuccessor(old,plan);
  return r;
 }
 

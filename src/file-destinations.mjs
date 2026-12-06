@@ -1,3 +1,4 @@
+import {memberLabel} from './model-aliases.mjs';
 import {win32 as path} from 'node:path';
 import {safeName,destination} from './catalogue.ts';
 const compact=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -9,8 +10,8 @@ const head='https://app.lootstudios.com/bundle/headsplitter/';
 const fafnir='https://app.lootstudios.com/bundle/fafnir-corruption-incarnate/';
 function printName(r,bundle,model){
  const leaf=path.basename(r.originalPath),ext=path.extname(leaf);if(!/^\.(stl|obj|3mf|lys|chitubox|chitu)$/i.test(ext))throw Error('Unsupported print extension');
- let raw=leaf.slice(0,-ext.length).replace(/_/g,' ').replace(/\b(?:\d+\s*mm|Epic[ -]*Scale|FDM|Resin|No\s*Supports?|Un\s*Supported|Pre\s*Supported|Supported|Ready\s*To\s*Slice|Chitubox|Lychee|3MF)\b/gi,' ').trim();
- const aliases=[r.model,model];
+ let raw=memberLabel(leaf);
+ const aliases=[r.model,model,...(r.confirmedFilenameAliases??[])];
  if(bundle===head&&r.modelId==='8363')aliases.push('Headsplitter');
  if(bundle===galjin&&r.modelId==='8472'){aliases.push('Galjin');if(r.evidence?.some(e=>e.startsWith('User verified Galjin RunicDruid alias, exact path and SHA-256')))aliases.push('RunicDruid');}
  // Official Fafnir individual delivery filenames establish this short alias.

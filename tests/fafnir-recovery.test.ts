@@ -46,3 +46,6 @@ test('scale-first alias is confined to the verified one-piece delivery identity'
   const r=planFileDestinations({...report,results:[{...row,...changes}]},record);assert.equal(r.reviewCount,1,JSON.stringify(changes));
  }
 });
+
+import {singleModelLayout,validateSingleModelLayout} from '../src/single-model-layout.mjs';
+test('Fafnir normal and one-piece IDs form one undated model directory',()=>{const before=dest([bulk,ref,child],[file(bulk,'Fafnir_32mm_NoSupports/Fafnir_32mm_Base_1.stl'),file(ref,ref.filename,2),file(child,'Fafnir_OnePiece.stl',3)]),r=singleModelLayout(plan,before,record);assert.equal(r.bundlePath,'E:\\STL\\Loot Studios\\Special Projects\\Journeys\\Journey to Nidavellir\\Fafnir Corruption Incarnate');assert.ok(r.layout);assert.ok(r.results.every(x=>x.modelPath===r.bundlePath));assert.ok(r.results[0].proposedPath.startsWith(r.bundlePath+'\\Resin\\32 mm\\Unsupported\\'));assert.equal(r.results[1].proposedPath,r.bundlePath+'\\Fafnir Corruption Incarnate.png');assert.equal(validateSingleModelLayout(r.libraryRoot,record,r.layout,r.results,r.planHash),r.bundlePath);assert.equal(singleModelLayout(plan,original(),record).layout,undefined);});

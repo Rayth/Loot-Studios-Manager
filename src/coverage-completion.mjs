@@ -1,3 +1,4 @@
+import {ownerReferenceExceptions,unresolvedCatalogueIssues} from './owner-reference-exceptions.mjs';
 import {createHash} from 'node:crypto';
 import {auditCandidates} from './coverage-audit.mjs';
 import {coverageReferenceEvidence} from './reference-defer.mjs';
@@ -5,7 +6,7 @@ import {isAccountedExclusion,isDuplicateExclusion,isWindowsMetadataPath,explicit
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const fp=r=>Number.isSafeInteger(r.bytes)&&r.bytes>0&&/^[a-f0-9]{64}$/.test(r.sha256??'');
 const identity=r=>[r.sourceId,r.originalPath,r.proposedPath??r.path,r.bytes,r.sha256,r.modelId,r.supplierModelId??null,r.material,r.scale,r.variant,r.role];
-const filesHash=rows=>hash(rows.map(identity));
+export const filesHash=rows=>hash(rows.map(identity));
 const leaf=p=>p.split('/').at(-1);
 // Null-scale group aggregates must have explicit member labels or an
 // independently matched named placement. Never let a null-scale bundle-wide
@@ -49,11 +50,11 @@ export function assessCompletion(plan,dest,review,supplementary,comparison=[]){
  if(!Array.isArray(plan.rows)||new Set(plan.rows.map(r=>r.id)).size!==plan.rows.length||!rows.length||rows.some(r=>!fp(r))||dest.reviewCount!==0||dest.planned!==rows.length||dest.results.some(r=>r.destinationStatus!=='planned'&&!isAccountedExclusion(r,dest.results)))reasons.push('Unresolved file classification.');
  if(!review.libraryComparison?.complete||review.libraryComparison?.issueCount>0||review.libraryComparison?.matches?.length||review.dependencyCounts?.unverified!==0||review.crossBundle?.required&&!review.crossBundle.complete)reasons.push('Library or dependency review outstanding.');
  if(!supplementary?.complete||supplementary.bundle!==plan.bundle||supplementary.planHash!==dest.planHash)reasons.push('Supplier supplementary scope not confirmed.');
- if(plan.issues.some(x=>/^(Unverified |No verified print archive candidate:|Reference image candidate unavailable:|Unclassified aggregate group:|Supplementary viewer link)/.test(x)))reasons.push('Supplier catalogue has unresolved links.');
+ if(unresolvedCatalogueIssues(plan).length)reasons.push('Supplier catalogue has unresolved links.');
  if(!plan.modelCount||new Set(plan.rows.flatMap(r=>r.contexts.filter(c=>c.kind==='individual').map(c=>c.modelId))).size!==plan.modelCount)reasons.push('Individual model catalogue not established.');
- const coverage=review.coverage?.rows??[];const exceptions=[],catalogue=catalogueAudit(plan,dest);
+ const coverage=review.coverage?.rows??[];const exceptions=ownerReferenceExceptions(plan),catalogue=catalogueAudit(plan,dest);
  for(const c of plan.rows){const direct=dest.results.filter(r=>r.sourceId===c.id),members=comparison.filter(r=>r.sourceId===c.id);const contexts=coverage.filter(r=>r.id===c.id);const expectedContexts=c.contexts.filter(x=>['individual','reference','supplement'].includes(x.kind));if(contexts.length!==expectedContexts.length||expectedContexts.some(x=>contexts.filter(y=>JSON.stringify(y.context)===JSON.stringify(x)).length!==1)){reasons.push('Coverage context mismatch: '+c.filename);continue;}
-  if(direct.length){if(direct.some(r=>!fp(r)||r.destinationStatus!=='planned'&&!isAccountedExclusion(r,dest.results))||contexts.some(r=>r.status!=='direct-evidence'))reasons.push('Unresolved direct content: '+c.filename);else sources.push({id:c.id,filename:c.filename,status:'verified-source',members:direct.length});continue;}
+  if(direct.length&&!members.length){if(direct.some(r=>!fp(r)||r.destinationStatus!=='planned'&&!isAccountedExclusion(r,dest.results))||contexts.some(r=>r.status!=='direct-evidence'))reasons.push('Unresolved direct content: '+c.filename);else sources.push({id:c.id,filename:c.filename,status:'verified-source',members:direct.length});continue;}
   if(!members.length){
    const accounted=catalogueCovered(c,catalogue);
    if(accounted){sources.push(accounted);continue;}
@@ -61,6 +62,7 @@ export function assessCompletion(plan,dest,review,supplementary,comparison=[]){
    if(eligible){const exception={id:c.id,filename:c.filename,models:contexts.map(x=>({modelId:x.context.modelId,model:x.context.model})),evidence:contexts.map(coverageReferenceEvidence),basis:'All advertised official render URLs for these model IDs point to this source; fresh metadata and authenticated-session checks returned 404.'};exceptions.push(exception);sources.push({id:c.id,filename:c.filename,status:'unavailable-reference-exception',members:0});continue;}
    reasons.push('Unverified source: '+c.filename);if(c.contexts.some(x=>x.kind==='reference'||x.kind==='supplement'))missingContent.push({id:c.id,filename:c.filename,reason:'Advertised required asset is absent from planned files.'});continue;
   }
+  if(direct.length&&(direct.some(r=>!fp(r)||r.destinationStatus!=='planned'&&!isAccountedExclusion(r,dest.results))||contexts.some(r=>r.status!=='direct-evidence'))){reasons.push('Unresolved direct content: '+c.filename);continue;}
   const matched=[],used=new Set();const redundant=dest.results.filter(r=>isDuplicateExclusion(r,dest.results));
   for(const m of members){if(!fp(m)){reasons.push('Invalid comparison fingerprint: '+c.filename);continue;}if(isWindowsMetadataPath(m.originalPath))continue;
    const compatible=r=>r.bytes===m.bytes&&r.sha256===m.sha256&&r.originalPath.split('.').at(-1).toLowerCase()===m.originalPath.split('.').at(-1).toLowerCase()&&c.contexts.some(ctx=>matches(ctx,r,c,m));

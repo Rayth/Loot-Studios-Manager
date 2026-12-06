@@ -58,7 +58,7 @@ const modelKey=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerC
 // Legacy metadata is a lead, not proof of duplicate bytes. No arbitrary paths
 // from legacy inventory are opened. Unindexed and pending bundles remain open.
 export function crossBundleLeads(report,record,inventory){
- const required=record.category==='Freebies'||record.url.endsWith('/3d-printing-hero-exclusive-bundle/');
+ const required=['Freebies','Loot Rewards'].includes(record.category)||record.url.endsWith('/3d-printing-hero-exclusive-bundle/');
  const models=[...new Map(report.results.filter(r=>r.modelId&&r.model).map(r=>[r.modelId,r.model])).entries()];
  const candidates=[];for(const b of Array.isArray(inventory?.bundles)?inventory.bundles:[]){if(!b.url||b.url===report.bundle)continue;for(const [modelId,model] of models){const key=modelKey(model);if(!key)continue;const names=uniq([...(Array.isArray(b.models)?b.models.filter(x=>typeof x==='string'):[]),...(Array.isArray(b.model_locations)?b.model_locations.map(x=>x?.model).filter(x=>typeof x==='string'):[])]);for(const name of names.filter(n=>modelKey(n)===key))candidates.push({modelId,model,otherBundle:b.bundle,otherUrl:b.url,otherModel:name,status:b.status,evidence:'Legacy model-name match only; compare supplier IDs and actual hashes'});}}
  return {required,legacyInventoryAvailable:Array.isArray(inventory?.bundles),candidates,complete:false,note:required?'Cross-bundle review is outstanding even when no indexed match is found. Pending and unindexed bundles may contain overlapping models.':'Cross-bundle equality is not established by this audit.'};

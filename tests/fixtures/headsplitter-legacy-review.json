@@ -1,0 +1,770 @@
+{
+  "plan": {
+    "bundle": "https://app.lootstudios.com/bundle/headsplitter/",
+    "modelCount": 1,
+    "counts": {
+      "candidates": 10,
+      "selected": 3,
+      "fallback": 7,
+      "alternative": 0
+    },
+    "rows": [
+      {
+        "id": "a0d673812e02aa05ce2ebe8b",
+        "filename": "All_Headsplitter_32mm.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          },
+          {
+            "kind": "bundle-archive",
+            "group": null,
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": [
+          "49289cc180d86445eae98ff6",
+          "7ef58e4aa7ce40f3ade783d7",
+          "322760ca70da5f59d337e62f"
+        ]
+      },
+      {
+        "id": "2e8b9eb3390c4b48ee0a92f4",
+        "filename": "All_Headsplitter_75mm.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          },
+          {
+            "kind": "bundle-archive",
+            "group": null,
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": [
+          "03f9a1d76ab341affe62c6e5",
+          "27e57b978e1ff9d3a5ed37a2",
+          "7a42b9b75fa08218249e8b02",
+          "603a48e8296b88c4ffbdb97b"
+        ]
+      },
+      {
+        "id": "4aa5054478a54dfdfa3625c8",
+        "filename": "JI2108AC02-render-resin.png",
+        "host": "assets.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "reference",
+            "modelId": "8363",
+            "model": "Headsplitter Freebie",
+            "group": "NPCs"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": []
+      },
+      {
+        "id": "7ef58e4aa7ce40f3ade783d7",
+        "filename": "Headsplitter_32mm_Supported_SLICER.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8363",
+            "model": "Headsplitter Freebie",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Presupported",
+            "field": "slicer"
+          },
+          {
+            "kind": "category-archive",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Presupported",
+            "field": "slicer"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "49289cc180d86445eae98ff6",
+        "filename": "Headsplitter_32mm_Supported_Solid.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8363",
+            "model": "Headsplitter Freebie",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Presupported Solid",
+            "field": "solid"
+          },
+          {
+            "kind": "category-archive",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Presupported Solid",
+            "field": "solid"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "322760ca70da5f59d337e62f",
+        "filename": "Headsplitter_32mm_UnSupported.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8363",
+            "model": "Headsplitter Freebie",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          },
+          {
+            "kind": "category-archive",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "27e57b978e1ff9d3a5ed37a2",
+        "filename": "Headsplitter_75mm_Supported_Hollow.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8363",
+            "model": "Headsplitter Freebie",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Presupported Hollow",
+            "field": "hollow"
+          },
+          {
+            "kind": "category-archive",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Presupported Hollow",
+            "field": "hollow"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "7a42b9b75fa08218249e8b02",
+        "filename": "Headsplitter_75mm_Supported_SLICER.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8363",
+            "model": "Headsplitter Freebie",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Presupported",
+            "field": "slicer"
+          },
+          {
+            "kind": "category-archive",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Presupported",
+            "field": "slicer"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "03f9a1d76ab341affe62c6e5",
+        "filename": "Headsplitter_75mm_Supported_Solid.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8363",
+            "model": "Headsplitter Freebie",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Presupported Solid",
+            "field": "solid"
+          },
+          {
+            "kind": "category-archive",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Presupported Solid",
+            "field": "solid"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "603a48e8296b88c4ffbdb97b",
+        "filename": "Headsplitter_75mm_UnSupported.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8363",
+            "model": "Headsplitter Freebie",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          },
+          {
+            "kind": "category-archive",
+            "group": "NPCs",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      }
+    ],
+    "issues": [
+      "Confirm supplementary content on the supplier page; no direct supplementary archive or PDF identified.",
+      "Proposed archive coverage is unconfirmed until extraction and verification. No transfer or publication is authorised."
+    ],
+    "previewOnly": true
+  },
+  "baseline": {
+    "bundle": "https://app.lootstudios.com/bundle/headsplitter/",
+    "bundlePath": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter",
+    "planHash": "ffdf6e9314162787d5aea36fa1305a3acee12a32b0f5199a4fbad639ec42d1a5",
+    "filesVerified": 15,
+    "bytesVerified": 232435329,
+    "files": [
+      {
+        "fileKey": "000001.lys",
+        "sourceId": "a0d673812e02aa05ce2ebe8b",
+        "sourceSHA256": "e818fb118f423be15faf014499ec85be6de2e4ffaa030acdaeae1459c52e0bea",
+        "originalPath": "All_Headsplitter_32mm/Headsplitter_32mm_Supported_SLICER/Headsplitter_32mm_Base_Supported.lys",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Lychee",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\32 mm\\Lychee\\Headsplitter Freebie - Base.lys",
+        "bytes": 2894676,
+        "sha256": "52a3db4926e899f363ef1279ba665355570b3f0c5d60b4dec12d3c2fa1eeefd3"
+      },
+      {
+        "fileKey": "000002.lys",
+        "sourceId": "a0d673812e02aa05ce2ebe8b",
+        "sourceSHA256": "e818fb118f423be15faf014499ec85be6de2e4ffaa030acdaeae1459c52e0bea",
+        "originalPath": "All_Headsplitter_32mm/Headsplitter_32mm_Supported_SLICER/Headsplitter_32mm_Supported.lys",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Lychee",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\32 mm\\Lychee\\Headsplitter Freebie.lys",
+        "bytes": 9605184,
+        "sha256": "2eda26edd5d65927fb3643092729fd4337fde7ddc37bb1738a4b9d356ef2482b"
+      },
+      {
+        "fileKey": "000003.stl",
+        "sourceId": "a0d673812e02aa05ce2ebe8b",
+        "sourceSHA256": "e818fb118f423be15faf014499ec85be6de2e4ffaa030acdaeae1459c52e0bea",
+        "originalPath": "All_Headsplitter_32mm/Headsplitter_32mm_Supported_Solid/Headsplitter_32mm_Base_Supported.stl",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Presupported Solid",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\32 mm\\Presupported Solid\\Headsplitter Freebie - Base.stl",
+        "bytes": 8878484,
+        "sha256": "6b454c70afc4bd5e9963cae5834b4628a2f121a300ff55259c4ce22adb7c7eff"
+      },
+      {
+        "fileKey": "000004.stl",
+        "sourceId": "a0d673812e02aa05ce2ebe8b",
+        "sourceSHA256": "e818fb118f423be15faf014499ec85be6de2e4ffaa030acdaeae1459c52e0bea",
+        "originalPath": "All_Headsplitter_32mm/Headsplitter_32mm_Supported_Solid/Headsplitter_32mm_Supported.stl",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Presupported Solid",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\32 mm\\Presupported Solid\\Headsplitter Freebie.stl",
+        "bytes": 28447684,
+        "sha256": "789c60524903353d628c7f1e00180a545c085578b3ccd77b13ffbfbb1aaf5e15"
+      },
+      {
+        "fileKey": "000005.stl",
+        "sourceId": "a0d673812e02aa05ce2ebe8b",
+        "sourceSHA256": "e818fb118f423be15faf014499ec85be6de2e4ffaa030acdaeae1459c52e0bea",
+        "originalPath": "All_Headsplitter_32mm/Headsplitter_32mm_UnSupported/Headsplitter_32mm.stl",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Unsupported",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\32 mm\\Unsupported\\Headsplitter Freebie.stl",
+        "bytes": 25301284,
+        "sha256": "f8f0707cebbbb11041c170dc5d8022b215ca06fe2157b0d866afc5523dbcb4c5"
+      },
+      {
+        "fileKey": "000006.stl",
+        "sourceId": "a0d673812e02aa05ce2ebe8b",
+        "sourceSHA256": "e818fb118f423be15faf014499ec85be6de2e4ffaa030acdaeae1459c52e0bea",
+        "originalPath": "All_Headsplitter_32mm/Headsplitter_32mm_UnSupported/Headsplitter_32mm_Base.stl",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Unsupported",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\32 mm\\Unsupported\\Headsplitter Freebie - Base.stl",
+        "bytes": 7515284,
+        "sha256": "55a2c20ee535eeb30256c9fd9f675814bb5c516a64f2a186fe3350dd150065bd"
+      },
+      {
+        "fileKey": "000007.stl",
+        "sourceId": "2e8b9eb3390c4b48ee0a92f4",
+        "sourceSHA256": "39dc1088e976c85526b9104162743e3b576e19355756c4ef6bdb3c87d6a55aa9",
+        "originalPath": "All_Headsplitter_75mm/Headsplitter_75mm_Supported_Hollow/Headsplitter_75mm_Base_Supported_Hollow.stl",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Presupported Hollow",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\75 mm\\Presupported Hollow\\Headsplitter Freebie - Base - Hollow.stl",
+        "bytes": 13271584,
+        "sha256": "b7339192308faea52844c26fe4a49ddc0df9237b1512bfab7879d42e34831067"
+      },
+      {
+        "fileKey": "000008.stl",
+        "sourceId": "2e8b9eb3390c4b48ee0a92f4",
+        "sourceSHA256": "39dc1088e976c85526b9104162743e3b576e19355756c4ef6bdb3c87d6a55aa9",
+        "originalPath": "All_Headsplitter_75mm/Headsplitter_75mm_Supported_Hollow/Headsplitter_75mm_Supported_Hollow.stl",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Presupported Hollow",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\75 mm\\Presupported Hollow\\Headsplitter Freebie - Hollow.stl",
+        "bytes": 36674984,
+        "sha256": "1aacba8ddaac9d16bc981fa1d868c6a56b28655c78e259ca33ce2a351798eea1"
+      },
+      {
+        "fileKey": "000009.lys",
+        "sourceId": "2e8b9eb3390c4b48ee0a92f4",
+        "sourceSHA256": "39dc1088e976c85526b9104162743e3b576e19355756c4ef6bdb3c87d6a55aa9",
+        "originalPath": "All_Headsplitter_75mm/Headsplitter_75mm_Supported_SLICER/Headsplitter_75mm_Base_Supported.lys",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Lychee",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\75 mm\\Lychee\\Headsplitter Freebie - Base.lys",
+        "bytes": 3684109,
+        "sha256": "4119ac01fe2f11d9c912bb8bbedeef4ba43a9e24c4b1a0acd55e52af1dd0528c"
+      },
+      {
+        "fileKey": "000010.lys",
+        "sourceId": "2e8b9eb3390c4b48ee0a92f4",
+        "sourceSHA256": "39dc1088e976c85526b9104162743e3b576e19355756c4ef6bdb3c87d6a55aa9",
+        "originalPath": "All_Headsplitter_75mm/Headsplitter_75mm_Supported_SLICER/Headsplitter_75mm_Supported.lys",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Lychee",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\75 mm\\Lychee\\Headsplitter Freebie.lys",
+        "bytes": 12620301,
+        "sha256": "1100b67631d1d96aa52a59273f10d922d3c25bd016c81635de23cf7a518f1188"
+      },
+      {
+        "fileKey": "000011.stl",
+        "sourceId": "2e8b9eb3390c4b48ee0a92f4",
+        "sourceSHA256": "39dc1088e976c85526b9104162743e3b576e19355756c4ef6bdb3c87d6a55aa9",
+        "originalPath": "All_Headsplitter_75mm/Headsplitter_75mm_Supported_Solid/Headsplitter_75mm_Base_Supported.stl",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Presupported Solid",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\75 mm\\Presupported Solid\\Headsplitter Freebie - Base.stl",
+        "bytes": 11225684,
+        "sha256": "2c9e0632e7cb102ba6e1fea119d22dc3a490bad37fc10435a708a6021b5ef481"
+      },
+      {
+        "fileKey": "000012.stl",
+        "sourceId": "2e8b9eb3390c4b48ee0a92f4",
+        "sourceSHA256": "39dc1088e976c85526b9104162743e3b576e19355756c4ef6bdb3c87d6a55aa9",
+        "originalPath": "All_Headsplitter_75mm/Headsplitter_75mm_Supported_Solid/Headsplitter_75mm_Supported.stl",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Presupported Solid",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\75 mm\\Presupported Solid\\Headsplitter Freebie.stl",
+        "bytes": 36001384,
+        "sha256": "f657383caac7a345b402498d505f0f4e01b861b20e384a953f9547339ffb74cf"
+      },
+      {
+        "fileKey": "000013.stl",
+        "sourceId": "2e8b9eb3390c4b48ee0a92f4",
+        "sourceSHA256": "39dc1088e976c85526b9104162743e3b576e19355756c4ef6bdb3c87d6a55aa9",
+        "originalPath": "All_Headsplitter_75mm/Headsplitter_75mm_UnSupported/Headsplitter_75mm.stl",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Unsupported",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\75 mm\\Unsupported\\Headsplitter Freebie.stl",
+        "bytes": 28590984,
+        "sha256": "345e51c6929e2211b6f1889c8fa351f9e65d21a4bac739228c79170055c47cc4"
+      },
+      {
+        "fileKey": "000014.stl",
+        "sourceId": "2e8b9eb3390c4b48ee0a92f4",
+        "sourceSHA256": "39dc1088e976c85526b9104162743e3b576e19355756c4ef6bdb3c87d6a55aa9",
+        "originalPath": "All_Headsplitter_75mm/Headsplitter_75mm_UnSupported/Headsplitter_75mm_Base.stl",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Unsupported",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\75 mm\\Unsupported\\Headsplitter Freebie - Base.stl",
+        "bytes": 7515284,
+        "sha256": "27256771fad7834702a1740fc7ad11fff22459a1e8b07c389cdcb7413028c10b"
+      },
+      {
+        "fileKey": "000015.png",
+        "sourceId": "4aa5054478a54dfdfa3625c8",
+        "sourceSHA256": "1bd4c89a96c8a43eef38540a0fe0b5bb9a7c6a260c43bbaee4778ba707bb6409",
+        "originalPath": "JI2108AC02-render-resin.png",
+        "modelId": "8363",
+        "model": "Headsplitter Freebie",
+        "group": "NPCs",
+        "role": "reference",
+        "material": null,
+        "scale": null,
+        "variant": null,
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Headsplitter Freebie.png",
+        "bytes": 208419,
+        "sha256": "1bd4c89a96c8a43eef38540a0fe0b5bb9a7c6a260c43bbaee4778ba707bb6409"
+      }
+    ],
+    "outstanding": {
+      "coverage": {
+        "rows": [
+          {
+            "id": "4aa5054478a54dfdfa3625c8",
+            "filename": "JI2108AC02-render-resin.png",
+            "selection": "selected",
+            "context": {
+              "kind": "reference",
+              "modelId": "8363",
+              "model": "Headsplitter Freebie",
+              "group": "NPCs"
+            },
+            "status": "direct-evidence",
+            "matchingFiles": [
+              "000015.png"
+            ],
+            "note": "Classified source content present; dependencies and complete component scope not established."
+          },
+          {
+            "id": "7ef58e4aa7ce40f3ade783d7",
+            "filename": "Headsplitter_32mm_Supported_SLICER.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8363",
+              "model": "Headsplitter Freebie",
+              "group": "NPCs",
+              "material": "Resin",
+              "scale": "32 mm",
+              "variant": "Presupported",
+              "field": "slicer"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "000001.lys",
+              "000002.lys"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          },
+          {
+            "id": "49289cc180d86445eae98ff6",
+            "filename": "Headsplitter_32mm_Supported_Solid.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8363",
+              "model": "Headsplitter Freebie",
+              "group": "NPCs",
+              "material": "Resin",
+              "scale": "32 mm",
+              "variant": "Presupported Solid",
+              "field": "solid"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "000003.stl",
+              "000004.stl"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          },
+          {
+            "id": "322760ca70da5f59d337e62f",
+            "filename": "Headsplitter_32mm_UnSupported.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8363",
+              "model": "Headsplitter Freebie",
+              "group": "NPCs",
+              "material": "Resin",
+              "scale": "32 mm",
+              "variant": "Unsupported",
+              "field": "unsupported"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "000005.stl",
+              "000006.stl"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          },
+          {
+            "id": "27e57b978e1ff9d3a5ed37a2",
+            "filename": "Headsplitter_75mm_Supported_Hollow.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8363",
+              "model": "Headsplitter Freebie",
+              "group": "NPCs",
+              "material": "Resin",
+              "scale": "75 mm",
+              "variant": "Presupported Hollow",
+              "field": "hollow"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "000007.stl",
+              "000008.stl"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          },
+          {
+            "id": "7a42b9b75fa08218249e8b02",
+            "filename": "Headsplitter_75mm_Supported_SLICER.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8363",
+              "model": "Headsplitter Freebie",
+              "group": "NPCs",
+              "material": "Resin",
+              "scale": "75 mm",
+              "variant": "Presupported",
+              "field": "slicer"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "000009.lys",
+              "000010.lys"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          },
+          {
+            "id": "03f9a1d76ab341affe62c6e5",
+            "filename": "Headsplitter_75mm_Supported_Solid.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8363",
+              "model": "Headsplitter Freebie",
+              "group": "NPCs",
+              "material": "Resin",
+              "scale": "75 mm",
+              "variant": "Presupported Solid",
+              "field": "solid"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "000011.stl",
+              "000012.stl"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          },
+          {
+            "id": "603a48e8296b88c4ffbdb97b",
+            "filename": "Headsplitter_75mm_UnSupported.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8363",
+              "model": "Headsplitter Freebie",
+              "group": "NPCs",
+              "material": "Resin",
+              "scale": "75 mm",
+              "variant": "Unsupported",
+              "field": "unsupported"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "000013.stl",
+              "000014.stl"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          }
+        ],
+        "counts": {
+          "direct-evidence": 1,
+          "bulk-variant-present": 7,
+          "downloaded-needs-review": 0,
+          "fallback-needed": 0,
+          "missing-or-unclassified": 0
+        },
+        "fallbackCandidates": [],
+        "untestedAlternatives": []
+      },
+      "crossBundle": {
+        "required": true,
+        "legacyInventoryAvailable": true,
+        "candidates": [],
+        "complete": false,
+        "note": "Cross-bundle review is outstanding even when no indexed match is found. Pending and unindexed bundles may contain overlapping models."
+      },
+      "dependencies": [
+        {
+          "fileKey": "000001.lys",
+          "sha256": "52a3db4926e899f363ef1279ba665355570b3f0c5d60b4dec12d3c2fa1eeefd3",
+          "originalPath": "All_Headsplitter_32mm/Headsplitter_32mm_Supported_SLICER/Headsplitter_32mm_Base_Supported.lys",
+          "proposedPath": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\32 mm\\Lychee\\Headsplitter Freebie - Base.lys",
+          "status": "self-contained-by-format",
+          "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+          "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+          "functionalTested": false
+        },
+        {
+          "fileKey": "000002.lys",
+          "sha256": "2eda26edd5d65927fb3643092729fd4337fde7ddc37bb1738a4b9d356ef2482b",
+          "originalPath": "All_Headsplitter_32mm/Headsplitter_32mm_Supported_SLICER/Headsplitter_32mm_Supported.lys",
+          "proposedPath": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\32 mm\\Lychee\\Headsplitter Freebie.lys",
+          "status": "self-contained-by-format",
+          "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+          "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+          "functionalTested": false
+        },
+        {
+          "fileKey": "000009.lys",
+          "sha256": "4119ac01fe2f11d9c912bb8bbedeef4ba43a9e24c4b1a0acd55e52af1dd0528c",
+          "originalPath": "All_Headsplitter_75mm/Headsplitter_75mm_Supported_SLICER/Headsplitter_75mm_Base_Supported.lys",
+          "proposedPath": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\75 mm\\Lychee\\Headsplitter Freebie - Base.lys",
+          "status": "self-contained-by-format",
+          "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+          "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+          "functionalTested": false
+        },
+        {
+          "fileKey": "000010.lys",
+          "sha256": "1100b67631d1d96aa52a59273f10d922d3c25bd016c81635de23cf7a518f1188",
+          "originalPath": "All_Headsplitter_75mm/Headsplitter_75mm_Supported_SLICER/Headsplitter_75mm_Supported.lys",
+          "proposedPath": "E:\\STL\\Loot Studios\\Freebies\\2022\\09 Headsplitter\\NPCs\\Headsplitter Freebie\\Resin\\75 mm\\Lychee\\Headsplitter Freebie.lys",
+          "status": "self-contained-by-format",
+          "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+          "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+          "functionalTested": false
+        }
+      ]
+    },
+    "recoveryBaselineVerified": true,
+    "bundleCompleted": false
+  },
+  "supplementary": {
+    "bundle": "https://app.lootstudios.com/bundle/headsplitter/",
+    "planHash": "ffdf6e9314162787d5aea36fa1305a3acee12a32b0f5199a4fbad639ec42d1a5",
+    "complete": true,
+    "basis": "Fully loaded bundle page: supplementary download links and controls inspected; no unsupported viewer control may be ignored.",
+    "advertisedSupplementIds": [],
+    "controlCount": 0,
+    "soleReferenceSources": [],
+    "unresolved": []
+  }
+}

@@ -32,6 +32,7 @@ export async function stageRetainedCandidates(target,options){
 // all diagnostic archives; this operation only validates them.
 export async function recheckLegacyComparisons(plan,options){
  const {classificationComparisonPlan}=await import('./classification-comparison.mjs');
+ const {completionComparisonPlan}=await import('./coverage-completion.mjs');
  const {findExtractionReports,classifyRecoveryTrial,extractRecoveryTrial}=await import('./download-recovery.mjs');
  const roots=await safeTrialRoots(options.downloadRoot,options.libraryRoot),members=new Map(),planHashes=[],directories=[];
  const seen=new Set();
@@ -41,9 +42,9 @@ export async function recheckLegacyComparisons(plan,options){
   if(cp.bundle!==plan.bundle||!cp.results.length||cp.selected>128)continue;
   const ids=cp.results.map(r=>r.id).sort();let target;
   try{target=classificationComparisonPlan(plan,{bundle:plan.bundle,basePlanHash:hash(plan),candidateIds:ids,status:'ready',maxCandidates:128});}catch{continue;}
-  if(hash(target)!==cp.planHash)continue;
+  if(hash(target)!==cp.planHash){try{target=completionComparisonPlan(plan,ids);}catch{continue;}if(hash(target)!==cp.planHash)continue;}
   if(seen.has(cp.planHash))throw Error('Multiple compatible legacy comparison trials; retain for review.');seen.add(cp.planHash);
-  if(cp.results.some(r=>r.status!=='verified-transfer'))throw Error('Legacy comparison trial is incomplete; retain for review.');
+  if(cp.results.some(r=>r.status!=='verified-transfer')){if(target.completionScope)continue;throw Error('Legacy comparison trial is incomplete; retain for review.');}
   options.guard?.();
   const found=await findExtractionReports(target,directory,options);if(found.length>1)throw Error('Multiple legacy comparison extractions; retain for review.');
   const extraction=found.length?found[0].directory:(await extractRecoveryTrial(target,directory,options)).extractionDirectory;

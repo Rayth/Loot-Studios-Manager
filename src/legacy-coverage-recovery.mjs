@@ -1,9 +1,10 @@
+import {resolveNoExistingMatch} from './cross-bundle-policy.mjs';
 import {createHash} from 'node:crypto';
 import {readFile,mkdtemp} from 'node:fs/promises';
 import {join} from 'node:path';
 import {auditCandidates} from './coverage-audit.mjs';
 import {coverageReferenceEvidence} from './reference-defer.mjs';
-import {assessCompletion,verifiedCompletion,filesHash} from './coverage-completion.mjs';
+import {assessCompletion,verifiedCompletion,filesHash,completionTargets} from './coverage-completion.mjs';
 import {permanentRecoveryBaseline} from './staging-cleanup.mjs';
 import {createTrialDirectory} from './download-engine.mjs';
 import {compareLibraryFiles} from './final-content-review.mjs';
@@ -16,7 +17,8 @@ export function legacyCoverageAssessment(plan,baseline,supplementary,libraryComp
  if(!baseline.recoveryBaselineVerified||baseline.bundleCompleted||baseline.bundle!==plan.bundle||baseline.planHash!==hash(plan))return blocked('Prior catalogue differs from the current catalogue or permanent baseline is not verified.');
  const prior=baseline.outstanding;if(prior?.completion)return blocked('Prior completion audit exists; use targeted missing-content recovery.');
  if(!Array.isArray(prior?.coverage?.rows)||!Array.isArray(prior.coverage.untestedAlternatives)||!Array.isArray(prior.dependencies)||!prior.crossBundle||!Array.isArray(baseline.files)||baseline.files.length!==baseline.filesVerified)return blocked('Incomplete prior publication evidence.');
- if(prior.crossBundle.candidates?.length||prior.crossBundle.required&&!prior.crossBundle.complete)return blocked('Cross-bundle supplier identity review remains outstanding.');
+ const crossBundle=resolveNoExistingMatch(prior.crossBundle,libraryComparison);
+ if(crossBundle.candidates?.length||crossBundle.required&&!crossBundle.complete)return blocked('Cross-bundle supplier identity review remains outstanding.');
  if(!Array.isArray(comparison.members)||!Array.isArray(comparison.planHashes)||!Array.isArray(comparison.directories))return blocked('Invalid retained comparison evidence.');
  const requiredHashes=[...new Set(baseline.files.map(r=>r.classificationComparisonEvidence?.comparisonPlanHash).filter(Boolean))];
  if(requiredHashes.some(h=>!comparison.planHashes.includes(h)))return blocked('Prior classification comparison has not been reverified.');
@@ -33,9 +35,9 @@ export function legacyCoverageAssessment(plan,baseline,supplementary,libraryComp
  const dependencyRows=rows.filter(r=>/\.(lys|chitubox|chituboxpro|cbddlp|3mf)$/i.test(r.originalPath));
  if(prior.dependencies.some(d=>d.status!=='self-contained-by-format'||!rows.some(r=>r.fileKey===d.fileKey&&r.sha256===d.sha256&&r.path===d.proposedPath))||dependencyRows.some(r=>!prior.dependencies.some(d=>d.fileKey===r.fileKey&&d.sha256===r.sha256&&d.proposedPath===r.path)))return blocked('Prior slicer dependency proof is incomplete.');
  const dest={bundle:plan.bundle,planHash:baseline.planHash,results:rows,filesVerified:rows.length,planned:rows.length,reviewCount:0,excluded:0};
- const review={bundle:plan.bundle,planHash:baseline.planHash,coverage,libraryComparison,dependencyCounts:{unverified:0},crossBundle:prior.crossBundle};
+ const review={bundle:plan.bundle,planHash:baseline.planHash,coverage,libraryComparison,dependencyCounts:{unverified:0},crossBundle};
  const completion=assessCompletion(plan,dest,review,supplementary,comparison.members);
- return {eligible:completion.complete,reasons:completion.reasons,completion,coverage,retainedComparisonDirectories:comparison.directories};
+ return {eligible:completion.complete,reasons:completion.reasons,completion,coverage,crossBundle,retainedComparisonDirectories:comparison.directories};
 }
 export async function prepareCoverageOnlyPublication(plan,baseline,supplementary,comparison,options){
  const current=await permanentRecoveryBaseline(baseline.recordPath,options);
@@ -52,6 +54,16 @@ export async function prepareCoverageOnlyPublication(plan,baseline,supplementary
  const {policyExcluded,redundantSources,retainedComparisonScopes,...outstanding}=old.outstanding;
  const retained=[...new Set([...(retainedComparisonScopes??[]),...assessment.retainedComparisonDirectories])];
  const prior={recordPath:baseline.recordPath,recordSHA256:baseline.recordSHA256,manifestSHA256:baseline.manifestSHA256,transactionId:baseline.transactionId,filesVerified:baseline.filesVerified,bytesVerified:baseline.bytesVerified};
- const body={schemaVersion:1,bundle:plan.bundle,planHash:baseline.planHash,libraryRoot:baseline.libraryRoot,downloadRoot:options.downloadRoot,bundlePath:baseline.bundlePath,...(old.layout?{layout:old.layout}:{}),incrementalPrior:prior,coverageOnly:true,stagingDirectory,extractionDirectory,rows,bytesToCopy:0,coverageVerified:true,publicationPerformed:false,inventoryUpdated:false,cleanupPerformed:false,status:'organised-coverage-verified',outstanding:{...outstanding,coverage:assessment.coverage,...(retained.length?{retainedComparisonScopes:retained}:{}),completion:assessment.completion}};
+ const body={schemaVersion:1,bundle:plan.bundle,planHash:baseline.planHash,libraryRoot:baseline.libraryRoot,downloadRoot:options.downloadRoot,bundlePath:baseline.bundlePath,...(old.layout?{layout:old.layout}:{}),incrementalPrior:prior,coverageOnly:true,stagingDirectory,extractionDirectory,rows,bytesToCopy:0,coverageVerified:true,publicationPerformed:false,inventoryUpdated:false,cleanupPerformed:false,status:'organised-coverage-verified',outstanding:{...outstanding,crossBundle:assessment.crossBundle,coverage:assessment.coverage,...(retained.length?{retainedComparisonScopes:retained}:{}),completion:assessment.completion}};
  return {assessment,publicationPlan:{...body,approvalToken:hash(body)}};
+}
+
+// Only archive scopes not already accounted for by classified permanent files
+// or retained comparison members may be selected for additional transfer.
+export function legacyCompletionTargets(plan,baseline,comparison={members:[]}){
+ if(!baseline.recoveryBaselineVerified||baseline.bundleCompleted||baseline.bundle!==plan.bundle||baseline.planHash!==hash(plan)||baseline.files.length!==baseline.filesVerified)throw Error('Verified unchanged permanent baseline required.');
+ const byId=new Map(plan.rows.map(r=>[r.id,r]));
+ const results=baseline.files.map(r=>({...r,sourceFilename:byId.get(r.sourceId)?.filename,proposedPath:r.path,status:'classified',destinationStatus:'planned'}));
+ if(!results.length||results.some(r=>!byId.has(r.sourceId)))throw Error('Prior source identity unresolved.');
+ return completionTargets(plan,{bundle:plan.bundle,planHash:baseline.planHash,results},comparison.members);
 }

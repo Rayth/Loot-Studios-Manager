@@ -2,7 +2,7 @@ import {createStatePublisher,reassessmentSummary} from '../src/ui-progress.mjs';
 import {readProcessingReviews,applyProcessingReviews,writeReviewCheckpoint} from '../src/processing-review.mjs';
 import {targetedIncrementalScope,prepareIncrementalPublication} from '../src/incremental-recovery.mjs';
 import {stageRetainedCandidates,recheckLegacyComparisons} from '../src/retained-candidates.mjs';
-import {prepareCoverageOnlyPublication} from '../src/legacy-coverage-recovery.mjs';
+import {prepareCoverageOnlyPublication,legacyCompletionTargets} from '../src/legacy-coverage-recovery.mjs';
 import {integrateAlternateMembers} from '../src/alternate-members.mjs';
 import {singleModelLayout,verifyNewLayout} from '../src/single-model-layout.mjs';
 import {auditFileDestinations} from '../src/coverage-audit.mjs';
@@ -604,6 +604,25 @@ async function processSavedBundle(raw){
      }else if(baseline.planHash===assessment.planHash){
       result.stage='legacy-coverage-reassessment';comparison=await recheckLegacyComparisons(plan,{...options,guard});guard();
       result.recovery={transferred:0,copied:0,comparisonPlanHashes:comparison.planHashes,comparisonDirectories:comparison.directories,comparisonMembers:comparison.members.length};
+      const ids=legacyCompletionTargets(plan,baseline,comparison);
+      if(ids.length){
+       if(ids.length>128)throw Error('Additional archive comparison scope exceeds the automatic recovery limit; review required.');
+       result.stage='legacy-archive-comparison';
+       const target=completionComparisonPlan(plan,ids);
+       // Acquire delivery URLs only from a new, stable capture; never store signed URLs in evidence.
+       const readFresh=async()=>{let raw;await navigate(b,url);const c=await captureReassessmentCatalogue(url,baseline.planHash,{read:async()=>{raw=await evalPage(b,planScript(url));return raw;},reload:()=>navigate(b,url),pause:delay,guard});if(!c.matched||JSON.stringify(c.plan)!==JSON.stringify(plan))throw Error('Supplier catalogue changed before targeted comparison.');const fresh=privatePlan(raw,url);if(JSON.stringify(fresh.plan)!==JSON.stringify(plan)||ids.some(id=>!fresh.urls.has(id)))throw Error('Targeted delivery evidence incomplete.');return fresh;};
+       const fresh=await readFresh();guard();
+       const existing=chooseAutomaticTrial(await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,target));
+       const dir=existing?.directory??await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);guard();
+       const transfer=await runRecoveryTrial({...fresh,plan:target},dir,{...options,adopt:!!existing,signal:trialController.signal,deferReference404:false,browserFetcher:(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),refreshDelivery:async row=>(await readFresh()).urls.get(row.id)});
+       result.recovery.targetedComparison={ids,directory:dir,transfer};result.recovery.transferred=transfer.downloaded;guard();
+       if(transfer.verified!==ids.length||transfer.failed||transfer.notAttempted)throw Error('Targeted comparison transfer incomplete; verified staging retained.');
+       const dirs=await findExtractionReports(target,dir,options);if(dirs.length>1)throw Error('Multiple targeted comparison extractions.');
+       const extraction=dirs.length?dirs[0].directory:(await extractRecoveryTrial(target,dir,options)).extractionDirectory;guard();
+       const verified=await classifyRecoveryTrial(target,dir,extraction,options);guard();
+       comparison={members:[...comparison.members,...verified.results],planHashes:[...comparison.planHashes,verified.planHash],directories:[...comparison.directories,extraction]};
+       Object.assign(result.recovery,{comparisonPlanHashes:comparison.planHashes,comparisonDirectories:comparison.directories,comparisonMembers:comparison.members.length});
+      }
      }else throw Error('Supplier catalogue changed; incremental change recovery requires review.');
      await navigate(b,url);const latest=await captureReassessmentCatalogue(url,assessment.planHash,{read:()=>evalPage(b,planScript(url)),reload:()=>navigate(b,url),pause:delay,guard});result.finalCatalogueCapture={matched:latest.matched,stable:latest.stable,observations:latest.observations};if(!latest.matched||JSON.stringify(latest.plan)!==JSON.stringify(plan)){result.finalCurrentPlan=latest.plan;throw Error('Supplier catalogue changed or did not stabilise before publication.');}supplementary=latest.supplementary;guard();
      result.stage='incremental-preview';let p;

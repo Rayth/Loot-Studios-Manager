@@ -1,0 +1,907 @@
+{
+  "plan": {
+    "bundle": "https://app.lootstudios.com/bundle/galjin-the-long-lived/",
+    "modelCount": 1,
+    "counts": {
+      "candidates": 16,
+      "selected": 3,
+      "fallback": 6,
+      "alternative": 7
+    },
+    "rows": [
+      {
+        "id": "871178c61d971255a252a38d",
+        "filename": "All_32mm_Galjin.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          },
+          {
+            "kind": "bundle-archive",
+            "group": null,
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": [
+          "a885f3e15b06c44f5227f899",
+          "fb18264e0d5c02f2ada73811",
+          "229964dd4c597b1d044e6240"
+        ]
+      },
+      {
+        "id": "47aca98c2314a12867b19561",
+        "filename": "All_75mm_Galjin.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          },
+          {
+            "kind": "bundle-archive",
+            "group": null,
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": [
+          "422c99b4a51477d893b1f1a5",
+          "04873836e0789e410bbf0c33",
+          "a1fff6fb72c72d9b45fbe4a8"
+        ]
+      },
+      {
+        "id": "57f07f686b7115eec23c9121",
+        "filename": "JN2210BC03-render-resin.png",
+        "host": "assets.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "reference",
+            "modelId": "8472",
+            "model": "Galjin, the Long Lived",
+            "group": "Galjin,  the Long-Lived"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": []
+      },
+      {
+        "id": "fb18264e0d5c02f2ada73811",
+        "filename": "GaljinTheLongLived_32mm_LYCHEE.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8472",
+            "model": "Galjin, the Long Lived",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Lychee",
+            "field": "slicer"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "a885f3e15b06c44f5227f899",
+        "filename": "GaljinTheLongLived_32mm_ReadyToSLice.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8472",
+            "model": "Galjin, the Long Lived",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Ready to Slice",
+            "field": "hollow"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "229964dd4c597b1d044e6240",
+        "filename": "GaljinTheLongLived_32mm_UnSupported.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8472",
+            "model": "Galjin, the Long Lived",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "04873836e0789e410bbf0c33",
+        "filename": "GaljinTheLongLived_75mm_LYCHEE.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8472",
+            "model": "Galjin, the Long Lived",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Lychee",
+            "field": "slicer"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "422c99b4a51477d893b1f1a5",
+        "filename": "GaljinTheLongLived_75mm_ReadyToSLice.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8472",
+            "model": "Galjin, the Long Lived",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Ready to Slice",
+            "field": "hollow"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "a1fff6fb72c72d9b45fbe4a8",
+        "filename": "GaljinTheLongLived_75mm_UnSupported.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "8472",
+            "model": "Galjin, the Long Lived",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "612d9ac27724c89b0a31a631",
+        "filename": "32mm_Galjin_NoSupports.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          }
+        ],
+        "selection": "alternative",
+        "proposedCoverage": []
+      },
+      {
+        "id": "805b550b745cf1e7d57561ae",
+        "filename": "32mm_Galjin_Supported_LYCHEE.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Lychee",
+            "field": "slicer"
+          }
+        ],
+        "selection": "alternative",
+        "proposedCoverage": []
+      },
+      {
+        "id": "3f8adec03114e08a6e691ea2",
+        "filename": "32mm_Galjin_Supported_Solid.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Presupported Solid",
+            "field": "solid"
+          }
+        ],
+        "selection": "alternative",
+        "proposedCoverage": []
+      },
+      {
+        "id": "d37e0f75aa381d54cba4749b",
+        "filename": "75mm_Galjin_NoSupports.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          }
+        ],
+        "selection": "alternative",
+        "proposedCoverage": []
+      },
+      {
+        "id": "6acaecdd84608e19dc35bb8c",
+        "filename": "75mm_Galjin_Supported_Hollow.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Presupported Hollow",
+            "field": "hollow"
+          }
+        ],
+        "selection": "alternative",
+        "proposedCoverage": []
+      },
+      {
+        "id": "2dbcb16db66f66f6e76e5d7a",
+        "filename": "75mm_Galjin_Supported_LYCHEE.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Lychee",
+            "field": "slicer"
+          }
+        ],
+        "selection": "alternative",
+        "proposedCoverage": []
+      },
+      {
+        "id": "e96e629a32f6e84d8a0918b3",
+        "filename": "75mm_Galjin_Supported_Solid.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "category-archive",
+            "group": "Galjin,  the Long-Lived",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Presupported Solid",
+            "field": "solid"
+          }
+        ],
+        "selection": "alternative",
+        "proposedCoverage": []
+      }
+    ],
+    "issues": [
+      "Inspect archive contents and dependencies: GaljinTheLongLived_32mm_ReadyToSLice.zip",
+      "Inspect archive contents and dependencies: GaljinTheLongLived_32mm_LYCHEE.zip",
+      "Inspect archive contents and dependencies: GaljinTheLongLived_75mm_ReadyToSLice.zip",
+      "Inspect archive contents and dependencies: GaljinTheLongLived_75mm_LYCHEE.zip",
+      "Inspect archive contents and dependencies: 32mm_Galjin_Supported_LYCHEE.zip",
+      "Inspect archive contents and dependencies: 75mm_Galjin_Supported_LYCHEE.zip",
+      "Confirm supplementary content on the supplier page; no direct supplementary archive or PDF identified.",
+      "Proposed archive coverage is unconfirmed until extraction and verification. No transfer or publication is authorised."
+    ],
+    "previewOnly": true
+  },
+  "baseline": {
+    "bundle": "https://app.lootstudios.com/bundle/galjin-the-long-lived/",
+    "bundlePath": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived",
+    "planHash": "57046192a9e053ec6da3d1ea1762803baf845ef94b57ab93d31422c20e586e81",
+    "filesVerified": 17,
+    "bytesVerified": 310282236,
+    "files": [
+      {
+        "fileKey": "base:000001.stl",
+        "sourceId": "871178c61d971255a252a38d",
+        "sourceSHA256": "861918989e4c4e8e618655d09da1a1f6b799a068d1b7fd26efc4875946180fca",
+        "originalPath": "32mm_Galjin_Supported_Solid/32mm_Galjin_Base_Supported.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Presupported Solid",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\32 mm\\Presupported Solid\\Galjin the Long Lived - Base.stl",
+        "bytes": 18203984,
+        "sha256": "7cc61fb1db42aada3ee30e96af8f3555afa9aa2b8096c4579c1bee982f9ddeb7"
+      },
+      {
+        "fileKey": "base:000002.stl",
+        "sourceId": "871178c61d971255a252a38d",
+        "sourceSHA256": "861918989e4c4e8e618655d09da1a1f6b799a068d1b7fd26efc4875946180fca",
+        "originalPath": "32mm_Galjin_Supported_Solid/32mm_Galjin_Supported.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Presupported Solid",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\32 mm\\Presupported Solid\\Galjin the Long Lived.stl",
+        "bytes": 29585484,
+        "sha256": "9b1062cbfb0f7b76bbb06c341b7241910f025fcac0050b3cd4a7d3a9d8ae57a7"
+      },
+      {
+        "fileKey": "base:000003.stl",
+        "sourceId": "871178c61d971255a252a38d",
+        "sourceSHA256": "861918989e4c4e8e618655d09da1a1f6b799a068d1b7fd26efc4875946180fca",
+        "originalPath": "32mm_Galjin_NoSupports/32mm_Galjin.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Unsupported",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\32 mm\\Unsupported\\Galjin the Long Lived.stl",
+        "bytes": 25076684,
+        "sha256": "80ec5701b38e6cfa39fb9cc89cb4ba973ecaf82f1b0c98177526b3769b577c59"
+      },
+      {
+        "fileKey": "base:000004.stl",
+        "sourceId": "871178c61d971255a252a38d",
+        "sourceSHA256": "861918989e4c4e8e618655d09da1a1f6b799a068d1b7fd26efc4875946180fca",
+        "originalPath": "32mm_Galjin_NoSupports/32mm_Galjin_Base.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Unsupported",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\32 mm\\Unsupported\\Galjin the Long Lived - Base.stl",
+        "bytes": 14984784,
+        "sha256": "7834f22a901f88ed1913ec8ccb6178fa0ff2072da46e6f92c623a7c276805387"
+      },
+      {
+        "fileKey": "base:000005.lys",
+        "sourceId": "871178c61d971255a252a38d",
+        "sourceSHA256": "861918989e4c4e8e618655d09da1a1f6b799a068d1b7fd26efc4875946180fca",
+        "originalPath": "32mm_Galjin_Supported_LYCHEE/32mm_Galjin_Supported_Lychee.lys",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Lychee",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\32 mm\\Lychee\\Galjin the Long Lived.lys",
+        "bytes": 15310286,
+        "sha256": "db6308b8c3ee21f011b505953152a91c6db1388d66c812eb6f4b09628ecdf542"
+      },
+      {
+        "fileKey": "base:000006.stl",
+        "sourceId": "47aca98c2314a12867b19561",
+        "sourceSHA256": "b74c662510ca42df79c36a74ed292aeb9e7a1f863895e71648bcd94919bbb90c",
+        "originalPath": "75mm_Galjin_NoSupports/75mm_Galjin.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Unsupported",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\75 mm\\Unsupported\\Galjin the Long Lived.stl",
+        "bytes": 7523184,
+        "sha256": "6f537ed8e318e869935653661846474be1e5499af5a848de2fe34798f9c6530c"
+      },
+      {
+        "fileKey": "base:000007.stl",
+        "sourceId": "47aca98c2314a12867b19561",
+        "sourceSHA256": "b74c662510ca42df79c36a74ed292aeb9e7a1f863895e71648bcd94919bbb90c",
+        "originalPath": "75mm_Galjin_NoSupports/75mm_Galjin_Base.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Unsupported",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\75 mm\\Unsupported\\Galjin the Long Lived - Base.stl",
+        "bytes": 14993884,
+        "sha256": "f20ffe1788269da576b771ca43fc44f6102dd034ddc33c3bf7ad2cb687a76750"
+      },
+      {
+        "fileKey": "base:000008.stl",
+        "sourceId": "47aca98c2314a12867b19561",
+        "sourceSHA256": "b74c662510ca42df79c36a74ed292aeb9e7a1f863895e71648bcd94919bbb90c",
+        "originalPath": "75mm_Galjin_Supported_Hollow/75mm_Galjin_Base_Hollow_Supported.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Presupported Hollow",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\75 mm\\Presupported Hollow\\Galjin the Long Lived - Base - Hollow.stl",
+        "bytes": 23707984,
+        "sha256": "1df3a011dd25a6b2af51f94eb2a55d4ec07368a8e8c5a39b0d2fe1202a1c6e00"
+      },
+      {
+        "fileKey": "base:000009.stl",
+        "sourceId": "47aca98c2314a12867b19561",
+        "sourceSHA256": "b74c662510ca42df79c36a74ed292aeb9e7a1f863895e71648bcd94919bbb90c",
+        "originalPath": "75mm_Galjin_Supported_Hollow/75mm_Galjin_Hollow_Supported.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Presupported Hollow",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\75 mm\\Presupported Hollow\\Galjin the Long Lived - Hollow.stl",
+        "bytes": 20400984,
+        "sha256": "e990a891f090aa1027a8dd2c080a4abeacaa3753281cdb689cda3277f2d1853a"
+      },
+      {
+        "fileKey": "base:000010.lys",
+        "sourceId": "47aca98c2314a12867b19561",
+        "sourceSHA256": "b74c662510ca42df79c36a74ed292aeb9e7a1f863895e71648bcd94919bbb90c",
+        "originalPath": "75mm_Galjin_Supported_LYCHEE/75mm_Galjin_Supported.lys",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Lychee",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\75 mm\\Lychee\\Galjin the Long Lived.lys",
+        "bytes": 12176762,
+        "sha256": "c63a8586e94c0c22f3ff5666af1ad06f6d6ac2a281af272140c395038d92ca8c"
+      },
+      {
+        "fileKey": "base:000011.stl",
+        "sourceId": "47aca98c2314a12867b19561",
+        "sourceSHA256": "b74c662510ca42df79c36a74ed292aeb9e7a1f863895e71648bcd94919bbb90c",
+        "originalPath": "75mm_Galjin_Supported_Solid/75mm_RunicDruid_Base_Supported.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Presupported Solid",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\75 mm\\Presupported Solid\\Galjin the Long Lived - Base.stl",
+        "bytes": 21893084,
+        "sha256": "b9b68ad9604e3c2469465ba5574408f0bc0267f17036de25775dae4f0f39e1d9"
+      },
+      {
+        "fileKey": "base:000012.stl",
+        "sourceId": "47aca98c2314a12867b19561",
+        "sourceSHA256": "b74c662510ca42df79c36a74ed292aeb9e7a1f863895e71648bcd94919bbb90c",
+        "originalPath": "75mm_Galjin_Supported_Solid/75mm_RunicDruid_Supported.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Presupported Solid",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\75 mm\\Presupported Solid\\Galjin the Long Lived.stl",
+        "bytes": 19416784,
+        "sha256": "dec5ad35f410e5ae9adf476a998e3bfe5676f55b82ac927ed026ada5f525f81d"
+      },
+      {
+        "fileKey": "base:000013.png",
+        "sourceId": "57f07f686b7115eec23c9121",
+        "sourceSHA256": "ba3ea0c843e02709bed78b4171cf557f31df0fcccc7acb40bfc98a729e63722b",
+        "originalPath": "JN2210BC03-render-resin.png",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "reference",
+        "material": null,
+        "scale": null,
+        "variant": null,
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Galjin the Long Lived.png",
+        "bytes": 243812,
+        "sha256": "ba3ea0c843e02709bed78b4171cf557f31df0fcccc7acb40bfc98a729e63722b"
+      },
+      {
+        "fileKey": "recovery:000001.stl",
+        "sourceId": "a885f3e15b06c44f5227f899",
+        "sourceSHA256": "2aa59bbc88c863bb944d25875e0458ca61adb1e579f0982e6d909bcb8c77a390",
+        "originalPath": "GaljinTheLongLived_32mm_ReadyToSLice/GaljinTheLongLived_32mm_Base_Supported.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Ready to Slice",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\32 mm\\Ready to Slice\\Galjin the Long Lived - Base.stl",
+        "bytes": 17786384,
+        "sha256": "9742b53f39f72eb8ad9d625b292fa4c3791813665cebcc815aaf1b1baa11ee38"
+      },
+      {
+        "fileKey": "recovery:000002.stl",
+        "sourceId": "a885f3e15b06c44f5227f899",
+        "sourceSHA256": "2aa59bbc88c863bb944d25875e0458ca61adb1e579f0982e6d909bcb8c77a390",
+        "originalPath": "GaljinTheLongLived_32mm_ReadyToSLice/GaljinTheLongLived_32mm_Supported.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Ready to Slice",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\32 mm\\Ready to Slice\\Galjin the Long Lived.stl",
+        "bytes": 29585484,
+        "sha256": "9b1062cbfb0f7b76bbb06c341b7241910f025fcac0050b3cd4a7d3a9d8ae57a7"
+      },
+      {
+        "fileKey": "recovery:000003.stl",
+        "sourceId": "422c99b4a51477d893b1f1a5",
+        "sourceSHA256": "845e000e5bdc4f7ed96f48c23d4a122e1d92eaadb46f80ec6fa70e043c72940f",
+        "originalPath": "GaljinTheLongLived_75mm_ReadyToSLice/GaljinTheLongLived_75mm_Base_Supported_Hollow.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Ready to Slice",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\75 mm\\Ready to Slice\\Galjin the Long Lived - Base - Hollow.stl",
+        "bytes": 24063184,
+        "sha256": "3f2bcaf8877d1061c934fccdbc53cc5adacd10ee473c955d9af15e1d24e8a0a3"
+      },
+      {
+        "fileKey": "recovery:000004.stl",
+        "sourceId": "422c99b4a51477d893b1f1a5",
+        "sourceSHA256": "845e000e5bdc4f7ed96f48c23d4a122e1d92eaadb46f80ec6fa70e043c72940f",
+        "originalPath": "GaljinTheLongLived_75mm_ReadyToSLice/GaljinTheLongLived_75mm_Supported_Hollow.stl",
+        "modelId": "8472",
+        "model": "Galjin, the Long Lived",
+        "group": "Galjin,  the Long-Lived",
+        "role": "print",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Ready to Slice",
+        "path": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\75 mm\\Ready to Slice\\Galjin the Long Lived - Hollow.stl",
+        "bytes": 15329484,
+        "sha256": "7ea0160fb3b3f65f4178f94c27d5b58caf1c253f1499677c83cee6eae4fd2318"
+      }
+    ],
+    "outstanding": {
+      "coverage": {
+        "rows": [
+          {
+            "id": "57f07f686b7115eec23c9121",
+            "filename": "JN2210BC03-render-resin.png",
+            "selection": "selected",
+            "context": {
+              "kind": "reference",
+              "modelId": "8472",
+              "model": "Galjin, the Long Lived",
+              "group": "Galjin,  the Long-Lived"
+            },
+            "status": "direct-evidence",
+            "matchingFiles": [
+              "base:000013.png"
+            ],
+            "note": "Classified source content present; dependencies and complete component scope not established."
+          },
+          {
+            "id": "fb18264e0d5c02f2ada73811",
+            "filename": "GaljinTheLongLived_32mm_LYCHEE.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8472",
+              "model": "Galjin, the Long Lived",
+              "group": "Galjin,  the Long-Lived",
+              "material": "Resin",
+              "scale": "32 mm",
+              "variant": "Lychee",
+              "field": "slicer"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "base:000005.lys"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          },
+          {
+            "id": "a885f3e15b06c44f5227f899",
+            "filename": "GaljinTheLongLived_32mm_ReadyToSLice.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8472",
+              "model": "Galjin, the Long Lived",
+              "group": "Galjin,  the Long-Lived",
+              "material": "Resin",
+              "scale": "32 mm",
+              "variant": "Ready to Slice",
+              "field": "hollow"
+            },
+            "status": "direct-evidence",
+            "matchingFiles": [
+              "recovery:000001.stl",
+              "recovery:000002.stl"
+            ],
+            "note": "Classified source content present; dependencies and complete component scope not established."
+          },
+          {
+            "id": "229964dd4c597b1d044e6240",
+            "filename": "GaljinTheLongLived_32mm_UnSupported.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8472",
+              "model": "Galjin, the Long Lived",
+              "group": "Galjin,  the Long-Lived",
+              "material": "Resin",
+              "scale": "32 mm",
+              "variant": "Unsupported",
+              "field": "unsupported"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "base:000003.stl",
+              "base:000004.stl"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          },
+          {
+            "id": "04873836e0789e410bbf0c33",
+            "filename": "GaljinTheLongLived_75mm_LYCHEE.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8472",
+              "model": "Galjin, the Long Lived",
+              "group": "Galjin,  the Long-Lived",
+              "material": "Resin",
+              "scale": "75 mm",
+              "variant": "Lychee",
+              "field": "slicer"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "base:000010.lys"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          },
+          {
+            "id": "422c99b4a51477d893b1f1a5",
+            "filename": "GaljinTheLongLived_75mm_ReadyToSLice.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8472",
+              "model": "Galjin, the Long Lived",
+              "group": "Galjin,  the Long-Lived",
+              "material": "Resin",
+              "scale": "75 mm",
+              "variant": "Ready to Slice",
+              "field": "hollow"
+            },
+            "status": "direct-evidence",
+            "matchingFiles": [
+              "recovery:000003.stl",
+              "recovery:000004.stl"
+            ],
+            "note": "Classified source content present; dependencies and complete component scope not established."
+          },
+          {
+            "id": "a1fff6fb72c72d9b45fbe4a8",
+            "filename": "GaljinTheLongLived_75mm_UnSupported.zip",
+            "selection": "fallback",
+            "context": {
+              "kind": "individual",
+              "modelId": "8472",
+              "model": "Galjin, the Long Lived",
+              "group": "Galjin,  the Long-Lived",
+              "material": "Resin",
+              "scale": "75 mm",
+              "variant": "Unsupported",
+              "field": "unsupported"
+            },
+            "status": "bulk-variant-present",
+            "matchingFiles": [
+              "base:000006.stl",
+              "base:000007.stl"
+            ],
+            "note": "Variant present; individual archive equivalence and component coverage not verified."
+          }
+        ],
+        "counts": {
+          "direct-evidence": 3,
+          "bulk-variant-present": 4,
+          "downloaded-needs-review": 0,
+          "fallback-needed": 0,
+          "missing-or-unclassified": 0
+        },
+        "fallbackCandidates": [],
+        "untestedAlternatives": [
+          {
+            "id": "612d9ac27724c89b0a31a631",
+            "filename": "32mm_Galjin_NoSupports.zip",
+            "contexts": [
+              {
+                "kind": "category-archive",
+                "group": "Galjin,  the Long-Lived",
+                "material": "Resin",
+                "scale": "32 mm",
+                "variant": "Unsupported",
+                "field": "unsupported"
+              }
+            ]
+          },
+          {
+            "id": "805b550b745cf1e7d57561ae",
+            "filename": "32mm_Galjin_Supported_LYCHEE.zip",
+            "contexts": [
+              {
+                "kind": "category-archive",
+                "group": "Galjin,  the Long-Lived",
+                "material": "Resin",
+                "scale": "32 mm",
+                "variant": "Lychee",
+                "field": "slicer"
+              }
+            ]
+          },
+          {
+            "id": "3f8adec03114e08a6e691ea2",
+            "filename": "32mm_Galjin_Supported_Solid.zip",
+            "contexts": [
+              {
+                "kind": "category-archive",
+                "group": "Galjin,  the Long-Lived",
+                "material": "Resin",
+                "scale": "32 mm",
+                "variant": "Presupported Solid",
+                "field": "solid"
+              }
+            ]
+          },
+          {
+            "id": "d37e0f75aa381d54cba4749b",
+            "filename": "75mm_Galjin_NoSupports.zip",
+            "contexts": [
+              {
+                "kind": "category-archive",
+                "group": "Galjin,  the Long-Lived",
+                "material": "Resin",
+                "scale": "75 mm",
+                "variant": "Unsupported",
+                "field": "unsupported"
+              }
+            ]
+          },
+          {
+            "id": "6acaecdd84608e19dc35bb8c",
+            "filename": "75mm_Galjin_Supported_Hollow.zip",
+            "contexts": [
+              {
+                "kind": "category-archive",
+                "group": "Galjin,  the Long-Lived",
+                "material": "Resin",
+                "scale": "75 mm",
+                "variant": "Presupported Hollow",
+                "field": "hollow"
+              }
+            ]
+          },
+          {
+            "id": "2dbcb16db66f66f6e76e5d7a",
+            "filename": "75mm_Galjin_Supported_LYCHEE.zip",
+            "contexts": [
+              {
+                "kind": "category-archive",
+                "group": "Galjin,  the Long-Lived",
+                "material": "Resin",
+                "scale": "75 mm",
+                "variant": "Lychee",
+                "field": "slicer"
+              }
+            ]
+          },
+          {
+            "id": "e96e629a32f6e84d8a0918b3",
+            "filename": "75mm_Galjin_Supported_Solid.zip",
+            "contexts": [
+              {
+                "kind": "category-archive",
+                "group": "Galjin,  the Long-Lived",
+                "material": "Resin",
+                "scale": "75 mm",
+                "variant": "Presupported Solid",
+                "field": "solid"
+              }
+            ]
+          }
+        ]
+      },
+      "crossBundle": {
+        "required": true,
+        "legacyInventoryAvailable": true,
+        "candidates": [],
+        "complete": false,
+        "note": "Cross-bundle review is outstanding even when no indexed match is found. Pending and unindexed bundles may contain overlapping models."
+      },
+      "dependencies": [
+        {
+          "fileKey": "base:000005.lys",
+          "sha256": "db6308b8c3ee21f011b505953152a91c6db1388d66c812eb6f4b09628ecdf542",
+          "originalPath": "32mm_Galjin_Supported_LYCHEE/32mm_Galjin_Supported_Lychee.lys",
+          "proposedPath": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\32 mm\\Lychee\\Galjin the Long Lived.lys",
+          "status": "self-contained-by-format",
+          "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+          "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+          "functionalTested": false
+        },
+        {
+          "fileKey": "base:000010.lys",
+          "sha256": "c63a8586e94c0c22f3ff5666af1ad06f6d6ac2a281af272140c395038d92ca8c",
+          "originalPath": "75mm_Galjin_Supported_LYCHEE/75mm_Galjin_Supported.lys",
+          "proposedPath": "E:\\STL\\Loot Studios\\Freebies\\2022\\11 Galjin the Long-Lived\\Galjin the Long Lived\\Resin\\75 mm\\Lychee\\Galjin the Long Lived.lys",
+          "status": "self-contained-by-format",
+          "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+          "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+          "functionalTested": false
+        }
+      ]
+    },
+    "recoveryBaselineVerified": true,
+    "bundleCompleted": false
+  },
+  "supplementary": {
+    "bundle": "https://app.lootstudios.com/bundle/galjin-the-long-lived/",
+    "planHash": "57046192a9e053ec6da3d1ea1762803baf845ef94b57ab93d31422c20e586e81",
+    "complete": true,
+    "basis": "Fully loaded bundle page: supplementary download links and controls inspected; no unsupported viewer control may be ignored.",
+    "advertisedSupplementIds": [],
+    "controlCount": 0,
+    "soleReferenceSources": [],
+    "unresolved": []
+  }
+}

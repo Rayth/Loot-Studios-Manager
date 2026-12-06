@@ -1,3 +1,4 @@
+import {isWindowsMetadataPath,statueTitle,sharedVariation} from './organisation-policy.mjs';
 import {officialAliases,memberLabel,prefixLength,aliasKey} from './model-aliases.mjs';
 import {memberKind} from './archive-inspection.mjs';
 const scales=s=>[...new Set([...String(s).matchAll(/(?:\d+\s*mm|epic[ _-]*scale)/gi)].map(m=>m[0].toLowerCase().startsWith('epic')?'Epic Scale':`${parseInt(m[0])} mm`))];
@@ -38,9 +39,11 @@ function identity(file,source,plan){const direct=source.contexts.filter(c=>['ind
  if(matches.length===1)return {model:matches[0],evidence:'Archive filename and official download candidate'};
  return {model:null,evidence:matches.length>1?'Multiple possible model identities':'Model identity not confirmed by filename or individual context'};
 }
+const directStatue=(source,m)=>source.contexts.some(c=>c.kind==='individual'&&c.modelId===m.modelId&&statueTitle(c.model));
 export function classifyExtracted(inspection,extraction,plan){
  const sources=new Map(inspection.results.map(r=>[r.id,r]));const results=extraction.results.map(file=>{
   const source=sources.get(file.sourceId);if(!source)throw Error('Unknown extracted source.');const kind=memberKind(file.originalPath);const row={...file,kind,modelId:null,model:null,group:null,material:null,scale:null,variant:null,role:null,status:'review',reasons:[],evidence:[]};
+  if(isWindowsMetadataPath(file.originalPath))return {...row,status:'excluded',role:'windows-metadata',evidence:['Owner-approved Windows thumbnail cache exclusion']};
   if(kind==='Lychee Lite (excluded)')return {...row,status:'excluded',role:'policy-excluded',evidence:['Lychee Lite excluded by permanent print scope']};
   if(source.contexts.every(c=>c.kind==='supplement'))return {...row,status:'review',role:'supplement',reasons:['Supplementary packaging and scope require separate verification']};
   if(!['printable','Lychee','Chitubox','image','documentation'].includes(kind))return {...row,reasons:['Unsupported or nested archive content requires review']};
@@ -48,6 +51,8 @@ export function classifyExtracted(inspection,extraction,plan){
   // model, not two separate library models. Preserve supplier IDs for coverage.
   const refs=source.contexts.filter(c=>c.kind==='reference');
   if(plan.bundle===fafnirBundle&&kind==='image'&&source.filename==='JN2210DC01-render-resin.png'&&source.id==='8145d926c09b7de48af3fb5b'&&file.originalPath===source.filename&&source.contexts.length===2&&refs.length===2&&refs.some(c=>c.modelId==='8456'&&c.model===fafnirModel&&c.group===fafnirModel)&&refs.some(c=>c.modelId==='8536'&&c.model===fafnirOnePiece&&c.group===fafnirModel))return {...row,modelId:'8456',model:fafnirModel,group:fafnirModel,status:'classified',role:'reference',referenceModelIds:['8456','8536'],evidence:['Owner-confirmed single Fafnir model with shared official reference (2026-12-05)']};
+  const shared=refs.length>1?sharedVariation(plan,refs[0].modelId):null;
+  if(kind==='image'&&shared?.sourceId===source.id&&file.originalPath===source.filename&&JSON.stringify(source.contexts)===JSON.stringify(plan.rows.find(r=>r.id===source.id)?.contexts))return {...row,modelId:shared.root.modelId,model:shared.root.model,group:shared.root.group,status:'classified',role:'reference',referenceModelIds:shared.ids,evidence:['Official shared reference and explicit model variation titles']};
   if(kind==='image'&&new Set(source.contexts.filter(c=>c.kind==='reference').map(c=>c.modelId)).size>1)return {...row,role:'reference',reasons:['Shared official reference requires verified placement for each listed model'],referenceModels:source.contexts.filter(c=>c.kind==='reference')};
   const id=identity(file,source,plan);if(!id.model)return {...row,reasons:[id.evidence]};const m=id.model;row.modelId=m.modelId;row.model=m.model;row.group=m.group;row.evidence.push(id.evidence);
   const label=memberLabel(nameOnly(file.originalPath));const proven=officialAliases(m,plan).filter(a=>prefixLength(label,[a])>0);if(proven.length)row.confirmedFilenameAliases=proven;
@@ -55,7 +60,7 @@ export function classifyExtracted(inspection,extraction,plan){
   if(kind==='image'||kind==='documentation')return {...row,reasons:['Embedded reference or documentation purpose requires review']};
   row.role='print';const context=source.contexts.filter(c=>['individual','bundle-archive','category-archive'].includes(c.kind)&&(!c.modelId||c.modelId===m.modelId));const mats=uniq(context.map(c=>c.material));const scaleContext=uniq(context.map(c=>c.scale));const pathScales=scales(file.originalPath);const allScales=uniq([...scaleContext,...pathScales]);
   if(mats.length===1)row.material=mats[0];else row.reasons.push('Material not uniquely confirmed');
-  if(allScales.length===1)row.scale=allScales[0];else row.reasons.push('Scale absent or conflicting');
+  if(allScales.length===1)row.scale=allScales[0];else if(!allScales.length&&statueTitle(m.model)&&directStatue(source,m)){row.scale='Statue';row.evidence.push('Official statue listing without numerical scale');}else row.reasons.push('Scale absent or conflicting');
   const v=variantOf(file.originalPath,kind);const cvs=uniq(context.map(c=>c.variant).filter(x=>x!=='Aggregate'&&!x.includes('(review)')));row.variant=v??(cvs.length===1?cvs[0]:null);
   const pathText=file.originalPath.replace(/[^a-z0-9]/gi,'').toLowerCase();if(/unsupported|nosupport(?:ed|s)?/.test(pathText)&&/supported|readytoslice/.test(pathText.replace(/unsupported|nosupport(?:ed|s)?/g,'')))row.reasons.push('Conflicting support labels in archive path');
   if(!row.variant)row.reasons.push('Print variant not confirmed');
@@ -67,6 +72,9 @@ export function classifyExtracted(inspection,extraction,plan){
   if(plan.bundle===fafnirBundle&&m.modelId==='8536'&&m.model===fafnirOnePiece&&m.group===fafnirModel&&source.id==='ee552a10e5e02ef03de8e97b'&&source.filename==='Fafnir_32mm_OnePiece.zip'&&source.contexts.some(c=>c.kind==='individual'&&c.modelId==='8536'&&c.model===fafnirOnePiece&&c.material==='Resin'&&c.scale==='32 mm'&&c.variant==='Unsupported')&&row.material==='Resin'&&row.scale==='32 mm'&&row.variant==='Unsupported'){
    row.supplierModelId='8536';row.modelId='8456';row.model=fafnirModel;row.modelVariation='One Piece';row.evidence.push('Owner-confirmed Fafnir one-piece variation of the same model (2026-12-05)');
   }
+  if(plan.bundle!==fafnirBundle){const variation=sharedVariation(plan,m.modelId);if(variation?.variation&&(!variation.variation.startsWith('Statue')||row.scale==='Statue')){row.supplierModelId=m.modelId;row.modelId=variation.root.modelId;row.model=variation.root.model;row.group=variation.root.group;row.modelVariation=variation.variation;
+   if(variation.variation.startsWith('Statue')&&directStatue(source,m)){const aliases=officialAliases(variation.root,plan);const extra=aliases.flatMap(a=>[a,'Statue '+a,a+' Statue',a+' One Piece','Statue '+a+' One Piece']);row.confirmedFilenameAliases=[...new Set([...(row.confirmedFilenameAliases??[]),...extra.filter(a=>prefixLength(label,[a])>0)])];}
+   row.evidence.push('Official shared reference and explicit model variation titles');}}
   row.status=row.reasons.length?'review':'classified';return row;
  });
  return {schemaVersion:1,bundle:inspection.bundle,libraryRoot:inspection.libraryRoot,stagingDirectory:inspection.stagingDirectory,extractionDirectory:extraction.extractionDirectory,planHash:inspection.planHash,classifiedAt:new Date().toISOString(),filesVerified:results.length,classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length,results,...(inspection.deferredReferences?.length?{deferredReferences:inspection.deferredReferences}:{}),issues:inspection.issues,coverageVerified:false,publicationPerformed:false};

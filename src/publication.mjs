@@ -1,3 +1,4 @@
+import {fullyAccounted,isMetadataExclusion} from './organisation-policy.mjs';
 import {blockingMissingCoverage} from './reference-defer.mjs';
 import {lstat,realpath,mkdir,open,copyFile,statfs} from 'node:fs/promises';
 import {constants} from 'node:fs';
@@ -18,13 +19,14 @@ async function checkSpace(root,bytes){const s=await statfs(root,{bigint:true});i
 // Build a read-only copy plan from freshly regenerated classification and final review, never renderer-supplied paths.
 export async function preparePublication(report,review,{libraryRoot,downloadRoot,space=checkSpace}={}){
  if(!report||!review||report.bundle!==review.bundle||report.planHash!==review.planHash||!equal(report.libraryRoot,libraryRoot)||!equal(review.libraryRoot,libraryRoot)||report.extractionDirectory!==review.extractionDirectory||report.stagingDirectory!==review.stagingDirectory||report.publicationPerformed!==false||review.publicationPerformed!==false||report.coverageVerified!==false||review.coverageVerified!==false)throw Error('Incompatible publication evidence.');
- if(!Array.isArray(report.results)||report.results.length!==report.filesVerified||report.planned!==report.filesVerified||report.reviewCount!==0||report.excluded!==0||review.planned!==report.planned||review.filesVerified!==report.filesVerified||review.reviewCount!==0||!report.planned)throw Error('Publication trial requires all files planned and classified.');
+ if(!fullyAccounted(report)||review.planned!==report.planned||review.filesVerified!==report.filesVerified||review.reviewCount!==0||!report.planned)throw Error('Publication trial requires all files planned and classified.');
  if(!review.libraryComparison?.complete||review.libraryComparison.issueCount!==0||review.libraryComparison.matches.length||review.crossBundle?.candidates?.length||review.dependencyCounts?.unverified!==0||review.coverage?.fallbackCandidates?.length||blockingMissingCoverage(review.coverage)||review.coverage?.counts?.['downloaded-needs-review'])throw Error('Unresolved file, scan, duplicate or recovery issue blocks publication.');
  const bundleParts=segments(libraryRoot,report.bundlePath);if(bundleParts[0]!=='Loot Studios'||!categories.has(bundleParts[1])||bundleParts.length<3)throw Error('Unsafe supplier bundle destination.');
  await directory(libraryRoot);await directory(downloadRoot);const within=(root,p)=>{const r=relative(root,p);return !r||(!isAbsolute(r)&&r.split(sep).every(safeSegment));};if(within(downloadRoot,libraryRoot)||within(join(libraryRoot,'Loot Studios'),downloadRoot))throw Error('Unsafe storage scope.');
  const baseParts=sourceParts(downloadRoot,report.extractionDirectory);if(!equal(dirname(report.extractionDirectory),report.stagingDirectory))throw Error('Invalid base staging scope.');await parents(downloadRoot,baseParts);
- const seen=new Set(),keys=new Set(),rows=[];
+ const seen=new Set(),keys=new Set(),rows=[],policyExcluded=[];
  for(const r of report.results){
+  if(isMetadataExclusion(r)){const key=r.fileKey??r.extractedName,sourceDirectory=r.sourceExtractionDirectory??report.extractionDirectory;if(keys.has(key)||!/^[a-f0-9]{24}$/.test(r.sourceId)||!/^[a-f0-9]{64}$/.test(r.sourceSHA256)||!/^[a-f0-9]{64}$/.test(r.sha256)||!Number.isSafeInteger(r.bytes)||r.bytes<1||!/^\d{6}\.db$/.test(r.extractedName)||![r.extractedName,'base:'+r.extractedName,'recovery:'+r.extractedName].includes(key)||((key.startsWith('recovery:'))===equal(sourceDirectory,report.extractionDirectory)))throw Error('Invalid excluded metadata identity.');keys.add(key);const e={fileKey:key,sourceDirectory,extractedName:r.extractedName,sourceId:r.sourceId,sourceSHA256:r.sourceSHA256,originalPath:r.originalPath,bytes:r.bytes,sha256:r.sha256,role:'windows-metadata'};await verifySource(downloadRoot,e);policyExcluded.push(e);continue;}
   if(r.destinationStatus!=='planned'||r.status!=='classified'||!/^\d{6}\.[a-z0-9]{1,12}$/.test(r.extractedName)||!Number.isSafeInteger(r.bytes)||r.bytes<1||!/^[a-f0-9]{64}$/.test(r.sha256))throw Error('Invalid planned file.');
   const targetParts=segments(libraryRoot,r.proposedPath);if(targetParts.length<=bundleParts.length||!bundleParts.every((s,i)=>equal(s,targetParts[i]))||r.proposedPath.length>247||basename(r.proposedPath)!==r.finalName)throw Error('File outside planned bundle destination.');
   const key=r.fileKey??r.extractedName,sourceDirectory=r.sourceExtractionDirectory??report.extractionDirectory;
@@ -36,7 +38,7 @@ export async function preparePublication(report,review,{libraryRoot,downloadRoot
   await verifySource(downloadRoot,row);const existing=await inspectExistingPath(libraryRoot,targetParts,row);if(!['absent','identical'].includes(existing.status))throw Error('Destination conflict: '+r.proposedPath);rows.push({...row,action:existing.status==='identical'?'reuse-identical':'copy-new'});
  }
  const bytes=rows.reduce((n,r)=>n+(r.action==='copy-new'?r.bytes:0),0);if(!Number.isSafeInteger(bytes))throw Error('Invalid publication size.');await space(libraryRoot,bytes);
- const plan={schemaVersion:1,bundle:report.bundle,planHash:report.planHash,libraryRoot,downloadRoot,bundlePath:report.bundlePath,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,rows,bytesToCopy:bytes,coverageVerified:false,publicationPerformed:false,inventoryUpdated:false,cleanupPerformed:false,status:'organised-pending-coverage',outstanding:{coverage:review.coverage,crossBundle:review.crossBundle,issues:review.issues,dependencies:review.dependencies,duplicateGroups:review.duplicateGroups}};
+ const plan={schemaVersion:1,bundle:report.bundle,planHash:report.planHash,libraryRoot,downloadRoot,bundlePath:report.bundlePath,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,rows,bytesToCopy:bytes,coverageVerified:false,publicationPerformed:false,inventoryUpdated:false,cleanupPerformed:false,status:'organised-pending-coverage',outstanding:{coverage:review.coverage,crossBundle:review.crossBundle,issues:review.issues,dependencies:review.dependencies,duplicateGroups:review.duplicateGroups,...(policyExcluded.length?{policyExcluded}:{})}};
  return {...plan,approvalToken:hash(plan)};
 }
 // Explicitly approved trial only. Journal is synced before and after each copy.
@@ -44,6 +46,7 @@ export async function preparePublication(report,review,{libraryRoot,downloadRoot
 export async function publishVerified(plan,approvalToken,{space=checkSpace,progress=()=>{}}={}){
  const {approvalToken:token,...body}=plan;if(token!==approvalToken||hash(body)!==token||plan.publicationPerformed!==false||plan.coverageVerified!==false)throw Error('Publication plan approval mismatch.');
  const {libraryRoot,downloadRoot}=plan;await directory(libraryRoot);await directory(downloadRoot);await parents(downloadRoot,sourceParts(downloadRoot,plan.extractionDirectory));
+ for(const r of plan.outstanding.policyExcluded??[])await verifySource(downloadRoot,r);
  for(const r of plan.rows){await verifySource(downloadRoot,r);const e=await inspectExistingPath(libraryRoot,r.targetParts,r);if(e.status!==(r.action==='copy-new'?'absent':'identical'))throw Error('Destination changed after approval: '+r.proposedPath);}
  await space(libraryRoot,plan.bytesToCopy);
  const receiptPath=join(plan.extractionDirectory,'publication-'+randomUUID()+'.jsonl');const journal=await open(receiptPath,'wx');const append=async record=>{await journal.writeFile(JSON.stringify(record)+'\n');await journal.sync();};const results=[];

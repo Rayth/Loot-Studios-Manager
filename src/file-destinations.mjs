@@ -25,6 +25,7 @@ function printName(r,bundle,model){
  // Preserve hollow/solid distinctions even when supplied in the filename.
  rest=rest.replace(/\s+(Hollow|Solid)\b/gi,' - $1');
  if(bundle===fafnir&&r.modelId==='8456'&&r.supplierModelId==='8536'&&r.modelVariation==='One Piece'){rest=rest.replace(/\bone[ -]*piece\b/gi,'').trim();rest='One Piece'+(rest?' - '+rest:'');}
+ if(bundle!==fafnir&&r.modelVariation&&r.supplierModelId&&r.evidence?.includes('Official shared reference and explicit model variation titles')){rest=rest.replace(/^(?:statue[ -]*)?(?:one[ -]*piece[ -]*|nocut[ -]*)?/i,'').trim();rest=r.modelVariation+(rest?' - '+rest:'');}
  return component(model+(rest?' - '+rest:'')+ext);
 }
 export function planFileDestinations(report,record){
@@ -42,7 +43,7 @@ export function planFileDestinations(report,record){
    if(r.role==='reference'){
     const ext=path.extname(r.originalPath);if(!/^\.(png|jpg|jpeg|webp|tif|tiff)$/i.test(ext))throw Error('Invalid reference extension');filename=component(model+ext);
    }else if(r.role==='print'){
-    if(!materials.has(r.material)||!/^([1-9]\d* mm|Epic Scale|Bust)$/.test(r.scale??'')||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
+    if(!materials.has(r.material)||!/^([1-9]\d* mm|Epic Scale|Bust|Statue)$/.test(r.scale??'')||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
     target=path.join(modelPath,r.material,r.scale,r.variant);filename=printName(r,report.bundle,model);
     if(['Lychee','Chitubox','3MF'].includes(r.variant))row.publicationChecks.push('Verify slicer dependencies and safe renaming before publication');
    }else throw Error('Supplementary scope requires review');

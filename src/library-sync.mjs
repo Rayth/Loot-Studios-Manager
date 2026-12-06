@@ -25,7 +25,7 @@ export function snapshotFingerprint(data){return data?createHash('sha256').updat
 export function savedPlanContext(data,raw){const url=bundleUrl(raw);const record=data?.rows?.find(r=>r.url===url);if(!record)throw new Error('Bundle not in saved catalogue. Scan for new bundles first.');return {record,fingerprint:snapshotFingerprint(data)};}
 export function savedBundleRows(data,legacy,ready){return (data?.rows??[]).map(r=>{
  const old=legacy.get(r.url);const status=old?.legacyStatus??r.legacyStatus;let state='pending';
- if(status==='excluded'||r.legacyStatus==='excluded')state='excluded';else if(status==='completed')state='completed';else if(status==='partially-completed')state='recovery';else if(r.legacyStatus&&r.legacyStatus!=='pending')state='held';else if(r.metadataReviewRequired||!r.category||!r.releaseDate)state='review';else if(old||r.metadataSource==='legacy-inventory'){try{if(!old||old.legacyStatus!=='pending')throw Error();ready(r.url,old);}catch{state='held';}}
+ if(status==='excluded'||r.legacyStatus==='excluded'&&!old?.exclusionManaged)state='excluded';else if(status==='completed')state='completed';else if(status==='partially-completed')state='recovery';else if(r.legacyStatus&&r.legacyStatus!=='pending'&&!old?.exclusionManaged)state='held';else if(r.metadataReviewRequired||!r.category||!r.releaseDate)state='review';else if(old||r.metadataSource==='legacy-inventory'){try{if(!old||old.legacyStatus!=='pending')throw Error();ready(r.url,old);}catch{state='held';}}
  return {...r,legacyStatus:status??null,state};
  });}
 

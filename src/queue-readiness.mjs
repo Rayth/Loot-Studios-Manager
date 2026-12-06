@@ -18,12 +18,13 @@ export function queueReadiness(snapshot,settings,evidence){
  for(const [u,i] of inv)add(key(i.bundle_path),u);
  const rows=[];
  for(const [url,r] of owned){const i=inv.get(url),q=queue.get(url),d={url,title:r.title,category:r.category,releaseDate:r.releaseDate,state:'held',reasons:[],savedPath:i?.bundle_path??null,proposedPath:null};rows.push(d);
-  if(i?.status==='excluded'||r.legacyStatus==='excluded'){d.state='excluded';continue;}
+  const savedStatus=i?.desktop_exclusion_managed===true?i.status:r.legacyStatus;
+  if(i?.status==='excluded'||savedStatus==='excluded'){d.state='excluded';continue;}
   if(i?.status==='partially-completed'&&i.desktop_coverage_review_required===true&&!recovery.has(url)){d.state='held';d.recoveryRetry=typeof i.desktop_publication_record==='string';d.reasons.push('Published files verified; supplier coverage review outstanding.');continue;}
   if(i?.status==='partially-completed'||recovery.has(url)){d.state='recovery';const rec=recovery.get(url);d.reasons.push(...(rec?.completion?.reasons?.length?rec.completion.reasons:[rec?.reason||'Published bundle requires recovery verification.']));continue;}
   if(i?.status==='completed'){d.state='completed';continue;}
   if(!i){d.reasons.push('No committed inventory entry; initialize or reconcile before routine processing.');continue;}
-  if(r.legacyStatus!=null&&r.legacyStatus!=='pending'||i.status!=='pending'||!q||q.status!=='pending'||q.queue_state!=='ready'||i.queue_state&&i.queue_state!=='ready')d.reasons.push('Inventory and queue do not confirm pending/ready status.');
+  if(savedStatus!=null&&savedStatus!=='pending'||i.status!=='pending'||!q||q.status!=='pending'||q.queue_state!=='ready'||i.queue_state&&i.queue_state!=='ready')d.reasons.push('Inventory and queue do not confirm pending/ready status.');
   if(missing.has(url))d.reasons.push('Existing missing-content entries require recovery review.');
   if(q&&(['bundle','category','release_date','bundle_path','id','manifest'].some(k=>i[k]!==q[k])||i.id!==url.split('/').at(-2)||i.manifest!==i.id+'-manifest.json'))d.reasons.push('Inventory and queue identity or destination mismatch.');
   if(r.metadataReviewRequired||!r.title||r.title!==i.bundle||r.category!==i.category||r.releaseDate!==i.release_date)d.reasons.push('Saved catalogue and inventory classification do not agree.');

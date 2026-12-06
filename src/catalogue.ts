@@ -1,6 +1,5 @@
 import { win32 as path } from 'node:path';
 export const categories = ['Fantasy','Sci-Fi','Freebies','Loot Rewards','Bonus Bundles','Welcome Packs','Special Projects'] as const;
-const excluded = 'https://app.lootstudios.com/bundle/welcome-pack-fantasy/';
 const journey = ['fafnir-corruption-incarnate','kragudur-clan','monsters-journey-to-nidavellir','torzadur-clan','wodengar-clan'];
 const directSpecial = ['3d-printing-hero-exclusive-bundle','epic-fantasy-chess'];
 type Obj = Record<string, unknown>;
@@ -49,7 +48,7 @@ export function reconcile(root:string,inventory:unknown,queue:unknown,missing:un
   const outstanding=arr(missingObj.items,'items').map(v=>obj(v,'missing item'));
   const decisions:Decision[]=inv.map(r=>{
     const q=byUrl.get(r.url);const d:Decision={url:r.url,bundle:r.bundle,category:effectiveCategory(r),release_date:r.release_date,state:'held',savedPath:r.bundle_path,proposedPath:null,reasons:[],reviewFlags:[]};
-    if(r.url===excluded||r.status==='excluded'){d.state='excluded';return d;}
+    if(r.status==='excluded'){d.state='excluded';return d;}
     if(r.status==='completed'){d.state='completed';return d;}
     if(r.status==='partially-completed'||recovery.has(r.url)){d.state='recovery';return d;}
     if(r.status!=='pending'){d.reasons.push('Unrecognised or non-ready inventory status: '+r.status);return d;}

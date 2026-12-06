@@ -12,7 +12,7 @@ export function legacyRecords(doc){
  if(!Array.isArray(doc?.bundles))throw new Error('Existing inventory format is unsupported.');
  const records=new Map();
  for(const r of doc.bundles){const url=bundleUrl(r.url);if(records.has(url))throw new Error('Duplicate URL in existing inventory.');
-  records.set(url,{url,title:text(r.bundle),category:allowedCategories.has(r.category)?r.category:null,releaseDate:/^\d{4}-(0[1-9]|1[0-2])$/.test(r.release_date)?r.release_date:null,legacyStatus:statusSet.has(r.status)?r.status:null});}
+  records.set(url,{url,title:text(r.bundle),category:allowedCategories.has(r.category)?r.category:null,releaseDate:/^\d{4}-(0[1-9]|1[0-2])$/.test(r.release_date)?r.release_date:null,legacyStatus:statusSet.has(r.status)?r.status:null,...(r.desktop_exclusion_managed===true?{exclusionManaged:true}:{})});}
  return records;
 }
 export function buildSnapshot(scan,legacy,now=new Date().toISOString(),previous=null){

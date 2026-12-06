@@ -230,7 +230,7 @@ async function syncCatalogue(){
  });
 }
 
-function savedContext(raw){const settings=loadSettings();if(!settings)throw new Error('Save library storage settings first.');const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot);return {...savedPlanContext(snapshot,raw),settings,snapshot};}
+function savedContext(raw){const settings=loadSettings();if(!settings)throw new Error('Save library storage settings first.');const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot);const context=savedPlanContext(snapshot,raw);if(context.record.legacyStatus==='excluded'){const i=legacyQueueEvidence(settings).inv.bundles.find(r=>bundleUrl(r.url)===context.record.url);if(i?.desktop_exclusion_managed===true&&i.status!=='excluded')context.record={...context.record,legacyStatus:'pending'};}return {...context,settings,snapshot};}
 async function previewBundle(raw){const url=bundleUrl(raw),{record}=savedContext(url);if(record.legacyStatus==='excluded'||localInventory().records.get(url)?.legacyStatus==='excluded')throw new Error('This bundle is excluded.');return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,bundleScript(url));if(!data.error)break;await delay(800);}if(data.error)throw new Error(data.error);await navigate(b,SUPPLIER_HOME);notice='Bundle metadata preview finished. No downloads.';return data;});}
 async function previewDownloadPlan(raw){
  const url=bundleUrl(raw),{settings,record,fingerprint}=savedContext(url);
@@ -368,11 +368,22 @@ async function previewCleanup(mode='preview'){
  if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');notice='Cleanup preview verified; no files deleted.';return result;
  }finally{busy=false;sendState();}
 }
+async function changeBundleExclusion(raw,exclude){
+ const settings=loadSettings(),url=bundleUrl(raw);if(!settings||busy||activeBatch||typeof exclude!=='boolean')throw Error('Idle application and saved storage settings required.');
+ const queue=previewRoutineQueue(),row=queue.rows.find(r=>r.url===url);if(row?.state!==(exclude?'ready':'excluded'))throw Error('Only pending bundles can be excluded or excluded bundles included.');
+ busy=true;sendState();try{
+ const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot),options={exclusionAction:{url,exclude}};
+ const p=await prepareDestinationTransaction(snapshot,settings,options);
+ const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',exclude?'Exclude':'Include'],defaultId:0,cancelId:0,message:(exclude?'Exclude ':'Include ')+row.title+'?',detail:exclude?'Remove this bundle from the local processing queue. Existing files and staging are retained.':'Restore this bundle to the pending queue after verifying its destination. No downloads or directory moves. Close other library managers and legacy scripts first.'});if(choice.response!==1)return {cancelled:true};
+ if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==snapshotFingerprint(snapshot))throw Error('Settings or catalogue changed.');
+ const result=await applyDestinationTransaction(snapshot,settings,p.previewSHA256,options);reviewedPlan=null;notice=row.title+(exclude?' excluded.':' included in pending queue.');return {status:exclude?'excluded':'pending',transactionVerified:result.transactionVerified};
+ }finally{busy=false;sendState();}
+}
 async function destinationReconciliation(apply=false,resume=false){
  const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');busy=true;sendState();try{
  const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot);if(!snapshot)throw Error('Saved catalogue required.');const active=existsSync(activeTransactionPath(settings.libraryRoot));if(!resume&&active)throw Error('Resume the active management transaction first.');if(resume&&!existsSync(join(activeTransactionPath(settings.libraryRoot),'destination-ready.json')))throw Error('No prepared destination transaction; use the appropriate management recovery action.');
  const report=resume?null:await prepareDestinationTransaction(snapshot,settings);if(!apply)return report;if(report&&!report.changes.length)throw Error('No eligible destination changes.');
- const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel',resume?'Resume destination transaction':'Apply metadata updates'],defaultId:0,cancelId:0,message:resume?'Resume interrupted destination reconciliation?':'Apply pending destination metadata updates?',detail:resume?'Only exact before/after document hashes accepted. No directory moves or downloads. Close legacy scripts first.':`${report.changes.length} pending entries. No existing directories or manifests will be moved. Backups retained. Close legacy scripts first.\n${report.changes.map(c=>c.title+': '+c.after+(c.categoryAfter?' (category: '+c.categoryAfter+')':'')).join('\n')}\nApproval: ${report.previewSHA256}`});if(choice.response!==1)return {cancelled:true};
+ const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel',resume?'Resume destination transaction':'Apply metadata updates'],defaultId:0,cancelId:0,message:resume?'Resume interrupted metadata transaction?':'Apply pending destination metadata updates?',detail:resume?'Only exact before/after document hashes accepted. No directory moves or downloads. Close legacy scripts first.':`${report.changes.length} pending entries. No existing directories or manifests will be moved. Backups retained. Close legacy scripts first.\n${report.changes.map(c=>c.title+': '+c.after+(c.categoryAfter?' (category: '+c.categoryAfter+')':'')).join('\n')}\nApproval: ${report.previewSHA256}`});if(choice.response!==1)return {cancelled:true};
  if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||JSON.stringify(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==JSON.stringify(snapshot))throw Error('Settings or catalogue changed.');const result=resume?await resumeDestinationTransaction(snapshot,settings):await applyDestinationTransaction(snapshot,settings,report.previewSHA256);reviewedPlan=null;notice='Destination management transaction verified; no directories moved.';return result;
  }finally{busy=false;sendState();}
 }
@@ -629,6 +640,7 @@ async function start(){
  handle('catalogue:queue-preview',previewRoutineQueue);
  handle('catalogue:process-queue',limit=>processQueue(limit));
  handle('catalogue:process-saved',processSavedBundle);
+ handle('catalogue:change-exclusion',changeBundleExclusion);
  handle('catalogue:queue-pause',()=>{if(activeBatch){activeBatch.paused=true;sendState();}return {paused:!!activeBatch?.paused};});
  handle('catalogue:queue-resume',()=>{if(activeBatch){activeBatch.paused=false;sendState();}return {resumed:!!activeBatch};});
  handle('catalogue:destination-reconciliation',()=>destinationReconciliation(false));

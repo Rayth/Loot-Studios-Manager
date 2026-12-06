@@ -52,10 +52,11 @@ export async function resumeManagementReconciliation(options,catalogue){
 // Metadata-only destination transactions share the existing persistent reservation.
 // The missing-content register is a read-only guard, not a write target.
 import {previewDestinationReconciliation,destinationDocuments} from './destination-reconciliation.mjs';
+import {exclusionProposal} from './bundle-exclusion.mjs';
 const destinationNames=names.slice(0,2);
 async function destinationInputs(root){const mg=join(root,'Loot Studios','_Management');const raw={};for(const name of names)raw[name]=await bytes(join(mg,name));return raw;}
 function decodeDestinationInputs(raw){const parse=name=>JSON.parse(raw[name].toString('utf8').replace(/^\uFEFF/,''));return {inv:parse(names[0]),q:parse(names[1]),missing:parse(names[2])};}
-async function destinationProposal(snapshot,settings,raw,options){const evidence=decodeDestinationInputs(raw);const {previewSHA256:ignored,...proposal}=await previewDestinationReconciliation(snapshot,settings,evidence,options);const bound={...proposal,inputHashes:names.map(name=>({name,sha256:hash(raw[name])}))};const preview={...bound,previewSHA256:hash(JSON.stringify(bound))};const next=destinationDocuments(evidence,preview.changes);return {preview,next};}
+async function destinationProposal(snapshot,settings,raw,options){const evidence=decodeDestinationInputs(raw);let proposal,next;if(options.exclusionAction){({proposal,next}=await exclusionProposal(snapshot,settings,evidence,options.exclusionAction,options));}else{const {previewSHA256:ignored,...p}=await previewDestinationReconciliation(snapshot,settings,evidence,options);proposal=p;next=destinationDocuments(evidence,p.changes);}const bound={...proposal,inputHashes:names.map(name=>({name,sha256:hash(raw[name])}))};const preview={...bound,previewSHA256:hash(JSON.stringify(bound))};return {preview,next};}
 export async function prepareDestinationTransaction(snapshot,settings,options={}){const raw=await destinationInputs(options.storageRoot??settings.libraryRoot);return (await destinationProposal(snapshot,settings,raw,options)).preview;}
 export async function applyDestinationTransaction(snapshot,settings,approvedPreviewSHA256,options={}){
  const root=options.storageRoot??settings.libraryRoot,raw=await destinationInputs(root),{preview,next}=await destinationProposal(snapshot,settings,raw,options);
@@ -63,14 +64,15 @@ export async function applyDestinationTransaction(snapshot,settings,approvedPrev
  await roots(root,true);const active=activeTransactionPath(root);try{await mkdir(active);}catch(e){if(e.code==='EEXIST')throw Error('An active management transaction exists. Resume it first.');throw e;}
  const current=await destinationInputs(root);if(names.some(n=>!current[n].equals(raw[n])))throw Error('Management inputs changed; reservation retained for inspection.');
  const files=[];for(const [i,name] of names.entries()){await durable(join(active,name+'.before'),raw[name]);const after=i<2?Buffer.from(json(i===0?next.inv:next.q)):raw[name];if(i<2)await durable(join(active,name+'.after'),after);files.push({name,before:hash(raw[name]),after:hash(after)});}
- const descriptor={schemaVersion:1,type:'destination-reconciliation',id:randomUUID(),libraryRoot:settings.libraryRoot,previewSHA256:approvedPreviewSHA256,files};await durable(join(active,'destination-ready.json'),json(descriptor));
+ const descriptor={schemaVersion:1,type:options.exclusionAction?'bundle-exclusion':'destination-reconciliation',...(options.exclusionAction?{exclusionAction:options.exclusionAction}:{}),id:randomUUID(),libraryRoot:settings.libraryRoot,previewSHA256:approvedPreviewSHA256,files};await durable(join(active,'destination-ready.json'),json(descriptor));
  return resumeDestinationTransaction(snapshot,settings,options);
 }
 export async function resumeDestinationTransaction(snapshot,settings,options={}){
  const root=options.storageRoot??settings.libraryRoot;await roots(root);const active=activeTransactionPath(root);await directory(active);const d=JSON.parse((await bytes(join(active,'destination-ready.json'))).toString('utf8'));
- if(d.schemaVersion!==1||d.type!=='destination-reconciliation'||d.libraryRoot!==settings.libraryRoot||! /^[a-f0-9-]{36}$/.test(d.id)||!validHash(d.previewSHA256)||!Array.isArray(d.files)||d.files.length!==3||d.files.some((f,i)=>f.name!==names[i]||!validHash(f.before)||!validHash(f.after))||d.files[2].before!==d.files[2].after)throw Error('Invalid destination transaction; manual review required.');
+ if(d.schemaVersion!==1||!['destination-reconciliation','bundle-exclusion'].includes(d.type)||d.libraryRoot!==settings.libraryRoot||! /^[a-f0-9-]{36}$/.test(d.id)||!validHash(d.previewSHA256)||!Array.isArray(d.files)||d.files.length!==3||d.files.some((f,i)=>f.name!==names[i]||!validHash(f.before)||!validHash(f.after))||d.files[2].before!==d.files[2].after)throw Error('Invalid destination transaction; manual review required.');
  const raw={};for(const f of d.files){raw[f.name]=await bytes(join(active,f.name+'.before'));if(hash(raw[f.name])!==f.before)throw Error('Destination transaction backup mismatch.');}
- const {preview,next}=await destinationProposal(snapshot,settings,raw,options);if(preview.previewSHA256!==d.previewSHA256||!preview.changes.length)throw Error('Destination proposal changed; transaction retained.');
+ if(d.type==='bundle-exclusion'&&(!d.exclusionAction||typeof d.exclusionAction.exclude!=='boolean'))throw Error('Invalid exclusion transaction.');
+ const {preview,next}=await destinationProposal(snapshot,settings,raw,{...options,exclusionAction:d.type==='bundle-exclusion'?d.exclusionAction:undefined});if(preview.previewSHA256!==d.previewSHA256||!preview.changes.length)throw Error('Destination proposal changed; transaction retained.');
  const mg=join(root,'Loot Studios','_Management'),rows=[];for(const [i,f] of d.files.entries()){const p=join(mg,f.name),b=i<2?await bytes(join(active,f.name+'.after')):raw[f.name];if(hash(b)!==f.after||i<2&&!b.equals(Buffer.from(json(i===0?next.inv:next.q))))throw Error('Destination proposed document mismatch.');rows.push({...f,p,b});}
  for(const r of rows)await targetState(r.p,r.before,r.after);
  for(const r of rows.slice(0,2).reverse()){await targetState(rows[2].p,rows[2].before,rows[2].after);await atomicWrite(r.p,r.b,r.before,r.after);await options.afterWrite?.(r.name);}

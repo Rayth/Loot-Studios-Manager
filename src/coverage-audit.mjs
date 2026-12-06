@@ -6,7 +6,13 @@ const equal=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():
 const uniq=a=>[...new Set(a)];
 const matchesVariant=(expected,actual)=>expected===actual||expected==='Presupported'&&['Presupported Solid','Presupported Hollow','Presupported'].includes(actual)||expected==='Slicer (review)'&&['Lychee','Chitubox'].includes(actual);
 // Generic supplier SLICER links are projects, never supported STL meshes.
-const matchesContextVariant=(ctx,actual)=>ctx.field==='slicer'?(ctx.variant==='Lychee'||ctx.variant==='Chitubox'?actual===ctx.variant:['Lychee','Chitubox'].includes(actual)):matchesVariant(ctx.variant,actual);
+const concreteVariants=new Set(['Unsupported','Presupported','Presupported Solid','Presupported Hollow','Ready to Slice','Lychee','Chitubox','3MF']);
+// A model's own All archive may also be the category/bundle All archive.
+// Aggregate is a delivery scope, never a physical print variant. Accept only
+// a classified concrete variant from that exact source. Separate advertised
+// individual variants still receive their own independent coverage checks.
+// Do not infer an untested aggregate from a different archive.
+const matchesContextVariant=(ctx,r,source)=>ctx.variant==='Aggregate'?ctx.field==='all'&&r.sourceId===source.id&&concreteVariants.has(r.variant):ctx.field==='slicer'?(ctx.variant==='Lychee'||ctx.variant==='Chitubox'?r.variant===ctx.variant:['Lychee','Chitubox'].includes(r.variant)):matchesVariant(ctx.variant,r.variant);
 // Null supplier scale is not a wildcard. For direct, classified individual
 // members only, accept an explicit scale corroborated by both the official
 // archive filename and the member path. Never use this to infer bulk coverage
@@ -26,7 +32,7 @@ export function auditCandidates(plan,report){
  const rows=plan.rows.flatMap(c=>c.contexts.filter(x=>['individual','reference','supplement'].includes(x.kind)).map(ctx=>{
   const direct=report.results.filter(r=>r.sourceId===c.id);
   const aggregateIds=plan.rows.filter(r=>r.selection==='selected'&&r.proposedCoverage.includes(c.id)).map(r=>r.id);
-  const matching=classified.filter(r=>ctx.kind==='individual'?r.role==='print'&&(r.supplierModelId??r.modelId)===ctx.modelId&&r.material===ctx.material&&matchesScale(ctx,r,c)&&matchesContextVariant(ctx,r.variant)&&(r.sourceId===c.id||aggregateIds.includes(r.sourceId)):ctx.kind==='reference'?r.role==='reference'&&(r.modelId===ctx.modelId||r.referenceModelIds?.includes(ctx.modelId))&&r.sourceId===c.id:r.sourceId===c.id&&r.role==='supplement');
+  const matching=classified.filter(r=>ctx.kind==='individual'?r.role==='print'&&(r.supplierModelId??r.modelId)===ctx.modelId&&r.material===ctx.material&&matchesScale(ctx,r,c)&&matchesContextVariant(ctx,r,c)&&(r.sourceId===c.id||aggregateIds.includes(r.sourceId)):ctx.kind==='reference'?r.role==='reference'&&(r.modelId===ctx.modelId||r.referenceModelIds?.includes(ctx.modelId))&&r.sourceId===c.id:r.sourceId===c.id&&r.role==='supplement');
   const status=matching.some(r=>r.sourceId===c.id)?'direct-evidence':direct.length?'downloaded-needs-review':matching.length?'bulk-variant-present':ctx.kind==='individual'?'fallback-needed':'missing-or-unclassified';
   const deferred=report.deferredReferences?.find(d=>d.id===c.id&&d.filename===c.filename&&d.contexts.some(x=>JSON.stringify(x)===JSON.stringify(ctx)));
   const referenceNotFound=status==='missing-or-unclassified'&&ctx.kind==='reference'?deferred?.evidence:null;

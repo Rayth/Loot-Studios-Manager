@@ -41,7 +41,7 @@ export function assertQueueSelection(report,token,url){if(!report||report.previe
 // Dashboard and routine queue share the same decision rather than deriving a second readiness state.
 export function dashboardQueueRows(rows,report,error=null){
  const decisions=new Map((report?.rows??[]).map(r=>[r.url,r]));
- return rows.map(r=>{const d=decisions.get(r.url);if(d)return {...r,state:d.state==='ready'?'pending':d.state,queueReasons:d.reasons,queueEligibilityVerified:true};
+ return rows.map(r=>{const d=decisions.get(r.url);if(d)return {...r,state:d.state==='ready'?'pending':d.state,queueReasons:d.reasons,queueEligibilityVerified:true,...(d.processingReview?{processingReview:true,reviewEvidencePath:d.reviewEvidencePath}:{})};
   return ['pending','held','review'].includes(r.state)?{...r,state:'held',queueEligibilityVerified:false,queueReasons:[error||'Routine queue eligibility unavailable.']}:r;
  });
 }

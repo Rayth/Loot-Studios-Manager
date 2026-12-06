@@ -1,0 +1,1373 @@
+{
+  "plan": {
+    "bundle": "https://app.lootstudios.com/bundle/pip-the-chickenfolk-fighter/",
+    "modelCount": 1,
+    "counts": {
+      "candidates": 9,
+      "selected": 3,
+      "fallback": 6,
+      "alternative": 0
+    },
+    "rows": [
+      {
+        "id": "fed009a8d7d9d079af8ebe9b",
+        "filename": "All_PipChickenfolkFighter_32mm.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          },
+          {
+            "kind": "category-archive",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          },
+          {
+            "kind": "bundle-archive",
+            "group": null,
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": [
+          "fed009a8d7d9d079af8ebe9b",
+          "d7b965b2659b46bae78f203f",
+          "dcce74de4e101f0bcf1d36c8",
+          "b1de45f99f0beb80ae66005c"
+        ]
+      },
+      {
+        "id": "5e35ea79548bc8c081dc4582",
+        "filename": "All_PipChickenfolkFighter_75mm.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          },
+          {
+            "kind": "category-archive",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          },
+          {
+            "kind": "bundle-archive",
+            "group": null,
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": [
+          "5e35ea79548bc8c081dc4582",
+          "d22520612f202adabdf77321",
+          "74bc446117547e153b832e14",
+          "fd5e2ce86839de5a95aa1bc9"
+        ]
+      },
+      {
+        "id": "6bfa4324aa6e6a1c39748ce7",
+        "filename": "LC2412A51-render-resin.png",
+        "host": "assets.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "reference",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": []
+      },
+      {
+        "id": "dcce74de4e101f0bcf1d36c8",
+        "filename": "PipChickenfolkFighter_32mm_LYCHEE.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Lychee",
+            "field": "slicer"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "d7b965b2659b46bae78f203f",
+        "filename": "PipChickenfolkFighter_32mm_ReadyToSlice.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Ready to Slice",
+            "field": "solid"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "b1de45f99f0beb80ae66005c",
+        "filename": "PipChickenfolkFighter_32mm_UnSupported.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "74bc446117547e153b832e14",
+        "filename": "PipChickenfolkFighter_75mm_LYCHEE.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Lychee",
+            "field": "slicer"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "d22520612f202adabdf77321",
+        "filename": "PipChickenfolkFighter_75mm_ReadyToSlice.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Ready to Slice",
+            "field": "hollow"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      },
+      {
+        "id": "fd5e2ce86839de5a95aa1bc9",
+        "filename": "PipChickenfolkFighter_75mm_UnSupported.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          }
+        ],
+        "selection": "fallback",
+        "proposedCoverage": []
+      }
+    ],
+    "issues": [
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_32mm_ReadyToSlice.zip",
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_32mm_LYCHEE.zip",
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_75mm_ReadyToSlice.zip",
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_75mm_LYCHEE.zip",
+      "Confirm supplementary content on the supplier page; no direct supplementary archive or PDF identified.",
+      "Proposed archive coverage is unconfirmed until extraction and verification. No transfer or publication is authorised."
+    ],
+    "previewOnly": true
+  },
+  "destinations": {
+    "schemaVersion": 1,
+    "bundle": "https://app.lootstudios.com/bundle/pip-the-chickenfolk-fighter/",
+    "libraryRoot": "E:\\STL",
+    "stagingDirectory": "E:\\STL\\_Downloads\\stl-trial-DKV4Oq",
+    "extractionDirectory": "E:\\STL\\_Downloads\\stl-trial-DKV4Oq\\extracted-KyLSvp",
+    "planHash": "9f807e3a3b8a52853155c2c87235d51eeca8bfa5201c8078a9a92f7c7934635d",
+    "bundlePath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter",
+    "plannedAt": "2026-12-06T18:48:25.689Z",
+    "filesVerified": 22,
+    "planned": 22,
+    "reviewCount": 0,
+    "excluded": 0,
+    "dependencyChecks": 7,
+    "results": [
+      {
+        "sourceId": "fed009a8d7d9d079af8ebe9b",
+        "sourceFilename": "All_PipChickenfolkFighter_32mm.zip",
+        "sourceSHA256": "4049147f34665aa4b2617f736b389b72520f349054d7cd5a67a56306ba3a9a74",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_LYCHEE/PipChickenfolkFighter_32mm_Base_Supported.lys",
+        "extractedName": "000001.lys",
+        "kind": "Lychee",
+        "bytes": 3270707,
+        "sha256": "d42ee6898d08644d1e80b38401605b71756645f4ad1440d0a9fa2753d17da9c1",
+        "crc32": "C4EB3908",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "C4EB3908",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Lychee",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Base.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Lychee\\Pip the Chickenfolk Fighter - Base.lys",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [
+          "Verify slicer dependencies and safe renaming before publication"
+        ],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "fed009a8d7d9d079af8ebe9b",
+        "sourceFilename": "All_PipChickenfolkFighter_32mm.zip",
+        "sourceSHA256": "4049147f34665aa4b2617f736b389b72520f349054d7cd5a67a56306ba3a9a74",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_LYCHEE/PipChickenfolkFighter_32mm_Body_Supported.lys",
+        "extractedName": "000002.lys",
+        "kind": "Lychee",
+        "bytes": 5440704,
+        "sha256": "dfc125ad08d79148cb58bfc7334cad550ab95ed4fd111a13818ee5543a24b3bf",
+        "crc32": "25BCD658",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "25BCD658",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Lychee",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Body.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Lychee\\Pip the Chickenfolk Fighter - Body.lys",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [
+          "Verify slicer dependencies and safe renaming before publication"
+        ],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "fed009a8d7d9d079af8ebe9b",
+        "sourceFilename": "All_PipChickenfolkFighter_32mm.zip",
+        "sourceSHA256": "4049147f34665aa4b2617f736b389b72520f349054d7cd5a67a56306ba3a9a74",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_LYCHEE/PipChickenfolkFighter_32mm_Tail_Supported.lys",
+        "extractedName": "000003.lys",
+        "kind": "Lychee",
+        "bytes": 5668172,
+        "sha256": "2c3ea6cd6044c443b01757d26dfa515a8f8743a99ca8915415d7b7912131dfc7",
+        "crc32": "7CC9238A",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "7CC9238A",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Lychee",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Tail.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Lychee\\Pip the Chickenfolk Fighter - Tail.lys",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [
+          "Verify slicer dependencies and safe renaming before publication"
+        ],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "fed009a8d7d9d079af8ebe9b",
+        "sourceFilename": "All_PipChickenfolkFighter_32mm.zip",
+        "sourceSHA256": "4049147f34665aa4b2617f736b389b72520f349054d7cd5a67a56306ba3a9a74",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_ReadyToSlice/PipChickenfolkFighter_32mm_Base_Supported.stl",
+        "extractedName": "000004.stl",
+        "kind": "printable",
+        "bytes": 9910684,
+        "sha256": "8d36041857a0a0e8cca63ef163bf85219b6522940015fe118ccccf4b6de714c7",
+        "crc32": "0C843807",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "0C843807",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Ready to Slice",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Base.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Ready to Slice\\Pip the Chickenfolk Fighter - Base.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "fed009a8d7d9d079af8ebe9b",
+        "sourceFilename": "All_PipChickenfolkFighter_32mm.zip",
+        "sourceSHA256": "4049147f34665aa4b2617f736b389b72520f349054d7cd5a67a56306ba3a9a74",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_ReadyToSlice/PipChickenfolkFighter_32mm_Body_Supported.stl",
+        "extractedName": "000005.stl",
+        "kind": "printable",
+        "bytes": 16540184,
+        "sha256": "0c15232137023b8ae7085a4fa333863d0a90717587c4046ad789ba9b54fd070f",
+        "crc32": "83A5C3BF",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "83A5C3BF",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Ready to Slice",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Body.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Ready to Slice\\Pip the Chickenfolk Fighter - Body.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "fed009a8d7d9d079af8ebe9b",
+        "sourceFilename": "All_PipChickenfolkFighter_32mm.zip",
+        "sourceSHA256": "4049147f34665aa4b2617f736b389b72520f349054d7cd5a67a56306ba3a9a74",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_ReadyToSlice/PipChickenfolkFighter_32mm_Tail_Supported.stl",
+        "extractedName": "000006.stl",
+        "kind": "printable",
+        "bytes": 15772384,
+        "sha256": "e790b17dfc6c7fd94e19d4c77f963edf212c0c5f08069ce564f2eda8e5ed50f4",
+        "crc32": "A2EA84F4",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "A2EA84F4",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Ready to Slice",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Tail.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Ready to Slice\\Pip the Chickenfolk Fighter - Tail.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "fed009a8d7d9d079af8ebe9b",
+        "sourceFilename": "All_PipChickenfolkFighter_32mm.zip",
+        "sourceSHA256": "4049147f34665aa4b2617f736b389b72520f349054d7cd5a67a56306ba3a9a74",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_UnSupported/PipChickenfolkFighter_32mm_Base.stl",
+        "extractedName": "000007.stl",
+        "kind": "printable",
+        "bytes": 7584284,
+        "sha256": "e7dc09321e04ec8c42d9419aff84d8c22043a642672e0cd4d034fc087832b8bf",
+        "crc32": "D154E3ED",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "D154E3ED",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Unsupported",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Base.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Unsupported\\Pip the Chickenfolk Fighter - Base.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "fed009a8d7d9d079af8ebe9b",
+        "sourceFilename": "All_PipChickenfolkFighter_32mm.zip",
+        "sourceSHA256": "4049147f34665aa4b2617f736b389b72520f349054d7cd5a67a56306ba3a9a74",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_UnSupported/PipChickenfolkFighter_32mm_Body.stl",
+        "extractedName": "000008.stl",
+        "kind": "printable",
+        "bytes": 12742584,
+        "sha256": "8ff9fa64d1ab365ee0b857ca99a5ed2a4da24dd401271049ac9fa51e3b72029f",
+        "crc32": "533CC77E",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "533CC77E",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Unsupported",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Body.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Unsupported\\Pip the Chickenfolk Fighter - Body.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "fed009a8d7d9d079af8ebe9b",
+        "sourceFilename": "All_PipChickenfolkFighter_32mm.zip",
+        "sourceSHA256": "4049147f34665aa4b2617f736b389b72520f349054d7cd5a67a56306ba3a9a74",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_UnSupported/PipChickenfolkFighter_32mm_Tail.stl",
+        "extractedName": "000009.stl",
+        "kind": "printable",
+        "bytes": 13391584,
+        "sha256": "eb26856c6524433658a38d861474912674f54326ba126530112a55ac65de1827",
+        "crc32": "995FC335",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "995FC335",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "32 mm",
+        "variant": "Unsupported",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Tail.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Unsupported\\Pip the Chickenfolk Fighter - Tail.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_LYCHEE/PipChickenfolkFighter_75mm_Base_Supported.lys",
+        "extractedName": "000010.lys",
+        "kind": "Lychee",
+        "bytes": 4550480,
+        "sha256": "a1f44af06377f97b8c8d5be23fe634f066bc7bd0946e1448f9271896daef431a",
+        "crc32": "E9276929",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "E9276929",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Lychee",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Base.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Lychee\\Pip the Chickenfolk Fighter - Base.lys",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [
+          "Verify slicer dependencies and safe renaming before publication"
+        ],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_LYCHEE/PipChickenfolkFighter_75mm_Body_Supported.lys",
+        "extractedName": "000011.lys",
+        "kind": "Lychee",
+        "bytes": 7856809,
+        "sha256": "7f2adee27fc095c7a91f704bcd20e24675e1385911641d4f92d4afbb83c52725",
+        "crc32": "124352AC",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "124352AC",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Lychee",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Body.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Lychee\\Pip the Chickenfolk Fighter - Body.lys",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [
+          "Verify slicer dependencies and safe renaming before publication"
+        ],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_LYCHEE/PipChickenfolkFighter_75mm_Sword_Supported.lys",
+        "extractedName": "000012.lys",
+        "kind": "Lychee",
+        "bytes": 1952737,
+        "sha256": "ec0800451f8ea4790ffbf583a54c6e6e5cdcbc355fef585806ff84b5b63a9bd0",
+        "crc32": "D772AB8A",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "D772AB8A",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Lychee",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Sword.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Lychee\\Pip the Chickenfolk Fighter - Sword.lys",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [
+          "Verify slicer dependencies and safe renaming before publication"
+        ],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_LYCHEE/PipChickenfolkFighter_75mm_Tail_Supported.lys",
+        "extractedName": "000013.lys",
+        "kind": "Lychee",
+        "bytes": 6149586,
+        "sha256": "a11572e63f72af47d4092d31824f784b62d8816593f56dfdcea0227b50165c01",
+        "crc32": "989D9D5E",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "989D9D5E",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Lychee",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Tail.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Lychee\\Pip the Chickenfolk Fighter - Tail.lys",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [
+          "Verify slicer dependencies and safe renaming before publication"
+        ],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_ReadyToSlice/PipChickenfolkFighter_75mm_Base_Supported_Hollow.stl",
+        "extractedName": "000014.stl",
+        "kind": "printable",
+        "bytes": 13640184,
+        "sha256": "b830b519244688427a17ebd4603b4671f08f52e05af7ba73c12a85c018d2a5af",
+        "crc32": "A624E117",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "A624E117",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Ready to Slice",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Base - Hollow.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Ready to Slice\\Pip the Chickenfolk Fighter - Base - Hollow.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_ReadyToSlice/PipChickenfolkFighter_75mm_Body_Supported_Hollow.stl",
+        "extractedName": "000015.stl",
+        "kind": "printable",
+        "bytes": 21677484,
+        "sha256": "17dcc06976e38478e7a41165d4cfb466a29c900f0268daf21d4b718e8d00763a",
+        "crc32": "087D33DD",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "087D33DD",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Ready to Slice",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Body - Hollow.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Ready to Slice\\Pip the Chickenfolk Fighter - Body - Hollow.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_ReadyToSlice/PipChickenfolkFighter_75mm_Sword_Supported.stl",
+        "extractedName": "000016.stl",
+        "kind": "printable",
+        "bytes": 4667884,
+        "sha256": "c942fbe4884ea99cb1a02682f2e9391c97603015ea9799aeec5197d8e2f70b97",
+        "crc32": "9843637C",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "9843637C",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Ready to Slice",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Sword.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Ready to Slice\\Pip the Chickenfolk Fighter - Sword.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_ReadyToSlice/PipChickenfolkFighter_75mm_Tail_Supported.stl",
+        "extractedName": "000017.stl",
+        "kind": "printable",
+        "bytes": 20622784,
+        "sha256": "5e3ca53710f4ff72846145cdb731269b5bfd31020118ef07dbf208406e538921",
+        "crc32": "F5EB2A16",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "F5EB2A16",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Ready to Slice",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Tail.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Ready to Slice\\Pip the Chickenfolk Fighter - Tail.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_UnSupported/PipChickenfolkFighter_75mm_Base.stl",
+        "extractedName": "000018.stl",
+        "kind": "printable",
+        "bytes": 7584284,
+        "sha256": "d1eba7ab00a27a460d3cddc3d1f56b45c53ac81ec5b834292dc403443178db21",
+        "crc32": "AA601B5D",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "AA601B5D",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Unsupported",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Base.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Unsupported\\Pip the Chickenfolk Fighter - Base.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_UnSupported/PipChickenfolkFighter_75mm_Body.stl",
+        "extractedName": "000019.stl",
+        "kind": "printable",
+        "bytes": 11886484,
+        "sha256": "665615c17a2bd2f5220446d1a70a31461bf939a1c327a1b94e218472c366453e",
+        "crc32": "02B67737",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "02B67737",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Unsupported",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Body.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Unsupported\\Pip the Chickenfolk Fighter - Body.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_UnSupported/PipChickenfolkFighter_75mm_Sword.stl",
+        "extractedName": "000020.stl",
+        "kind": "printable",
+        "bytes": 3501484,
+        "sha256": "47affa27120a202aec873149a7f9459b102435afbe89a48f9f99cd766de3fb5d",
+        "crc32": "36219458",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "36219458",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Unsupported",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Sword.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Unsupported\\Pip the Chickenfolk Fighter - Sword.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "5e35ea79548bc8c081dc4582",
+        "sourceFilename": "All_PipChickenfolkFighter_75mm.zip",
+        "sourceSHA256": "5e09598511a4bf5b5270e81f576d2aef618457e226ab031b4488a2ef676934a4",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_UnSupported/PipChickenfolkFighter_75mm_Tail.stl",
+        "extractedName": "000021.stl",
+        "kind": "printable",
+        "bytes": 13391584,
+        "sha256": "d1665965865c5b861082ed26ac0da00632b56f716892adfed1a3bc96a39fc738",
+        "crc32": "2E789D65",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "2E789D65",
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": "Resin",
+        "scale": "75 mm",
+        "variant": "Unsupported",
+        "role": "print",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "confirmedFilenameAliases": [
+          "PipChickenfolkFighter"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter - Tail.stl",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Unsupported\\Pip the Chickenfolk Fighter - Tail.stl",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      },
+      {
+        "sourceId": "6bfa4324aa6e6a1c39748ce7",
+        "sourceFilename": "LC2412A51-render-resin.png",
+        "sourceSHA256": "b21c3fbbe4186f8d0c5c306446319b114474efe6aea31a9c1ddfff6c78165d47",
+        "originalPath": "LC2412A51-render-resin.png",
+        "extractedName": "000022.png",
+        "kind": "image",
+        "bytes": 419409,
+        "sha256": "b21c3fbbe4186f8d0c5c306446319b114474efe6aea31a9c1ddfff6c78165d47",
+        "crc32": "D194C6A9",
+        "archiveCRCVerified": false,
+        "expectedCRC32": null,
+        "modelId": "854323",
+        "model": "Pip, the Chickenfolk Fighter",
+        "group": "Pip, the Chickenfolk Fighter",
+        "material": null,
+        "scale": null,
+        "variant": null,
+        "role": "reference",
+        "status": "classified",
+        "reasons": [],
+        "evidence": [
+          "Individual supplier download context"
+        ],
+        "finalName": "Pip the Chickenfolk Fighter.png",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Pip the Chickenfolk Fighter.png",
+        "destinationStatus": "planned",
+        "destinationReasons": [],
+        "publicationChecks": [],
+        "modelPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter"
+      }
+    ],
+    "issues": [
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_32mm_ReadyToSlice.zip",
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_32mm_LYCHEE.zip",
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_75mm_ReadyToSlice.zip",
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_75mm_LYCHEE.zip",
+      "Confirm supplementary content on the supplier page; no direct supplementary archive or PDF identified."
+    ],
+    "coverageVerified": false,
+    "existingDestinationChecked": false,
+    "publicationPerformed": false,
+    "previewOnly": true,
+    "layout": {
+      "schemaVersion": 1,
+      "type": "single-model",
+      "bundle": "https://app.lootstudios.com/bundle/pip-the-chickenfolk-fighter/",
+      "planHash": "9f807e3a3b8a52853155c2c87235d51eeca8bfa5201c8078a9a92f7c7934635d",
+      "previousBundlePath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter",
+      "bundlePath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter",
+      "modelId": "854323",
+      "model": "Pip, the Chickenfolk Fighter",
+      "officialModelIds": [
+        "854323"
+      ]
+    }
+  },
+  "finalReview": {
+    "schemaVersion": 1,
+    "bundle": "https://app.lootstudios.com/bundle/pip-the-chickenfolk-fighter/",
+    "libraryRoot": "E:\\STL",
+    "stagingDirectory": "E:\\STL\\_Downloads\\stl-trial-DKV4Oq",
+    "extractionDirectory": "E:\\STL\\_Downloads\\stl-trial-DKV4Oq\\extracted-KyLSvp",
+    "planHash": "9f807e3a3b8a52853155c2c87235d51eeca8bfa5201c8078a9a92f7c7934635d",
+    "reviewedAt": "2026-12-06T18:48:33.492Z",
+    "filesVerified": 22,
+    "planned": 22,
+    "reviewCount": 0,
+    "dependencies": [
+      {
+        "fileKey": "000001.lys",
+        "sha256": "d42ee6898d08644d1e80b38401605b71756645f4ad1440d0a9fa2753d17da9c1",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_LYCHEE/PipChickenfolkFighter_32mm_Base_Supported.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Lychee\\Pip the Chickenfolk Fighter - Base.lys",
+        "status": "self-contained-by-format",
+        "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+        "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+        "functionalTested": false
+      },
+      {
+        "fileKey": "000002.lys",
+        "sha256": "dfc125ad08d79148cb58bfc7334cad550ab95ed4fd111a13818ee5543a24b3bf",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_LYCHEE/PipChickenfolkFighter_32mm_Body_Supported.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Lychee\\Pip the Chickenfolk Fighter - Body.lys",
+        "status": "self-contained-by-format",
+        "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+        "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+        "functionalTested": false
+      },
+      {
+        "fileKey": "000003.lys",
+        "sha256": "2c3ea6cd6044c443b01757d26dfa515a8f8743a99ca8915415d7b7912131dfc7",
+        "originalPath": "All_PipChickenfolkFighter_32mm/PipChickenfolkFighter_32mm_LYCHEE/PipChickenfolkFighter_32mm_Tail_Supported.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\32 mm\\Lychee\\Pip the Chickenfolk Fighter - Tail.lys",
+        "status": "self-contained-by-format",
+        "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+        "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+        "functionalTested": false
+      },
+      {
+        "fileKey": "000010.lys",
+        "sha256": "a1f44af06377f97b8c8d5be23fe634f066bc7bd0946e1448f9271896daef431a",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_LYCHEE/PipChickenfolkFighter_75mm_Base_Supported.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Lychee\\Pip the Chickenfolk Fighter - Base.lys",
+        "status": "self-contained-by-format",
+        "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+        "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+        "functionalTested": false
+      },
+      {
+        "fileKey": "000011.lys",
+        "sha256": "7f2adee27fc095c7a91f704bcd20e24675e1385911641d4f92d4afbb83c52725",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_LYCHEE/PipChickenfolkFighter_75mm_Body_Supported.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Lychee\\Pip the Chickenfolk Fighter - Body.lys",
+        "status": "self-contained-by-format",
+        "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+        "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+        "functionalTested": false
+      },
+      {
+        "fileKey": "000012.lys",
+        "sha256": "ec0800451f8ea4790ffbf583a54c6e6e5cdcbc355fef585806ff84b5b63a9bd0",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_LYCHEE/PipChickenfolkFighter_75mm_Sword_Supported.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Lychee\\Pip the Chickenfolk Fighter - Sword.lys",
+        "status": "self-contained-by-format",
+        "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+        "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+        "functionalTested": false
+      },
+      {
+        "fileKey": "000013.lys",
+        "sha256": "a11572e63f72af47d4092d31824f784b62d8816593f56dfdcea0227b50165c01",
+        "originalPath": "All_PipChickenfolkFighter_75mm/PipChickenfolkFighter_75mm_LYCHEE/PipChickenfolkFighter_75mm_Tail_Supported.lys",
+        "proposedPath": "E:\\STL\\Loot Studios\\Loot Rewards\\2024\\12 Pip the Chickenfolk Fighter\\Resin\\75 mm\\Lychee\\Pip the Chickenfolk Fighter - Tail.lys",
+        "status": "self-contained-by-format",
+        "basis": "Official Lychee Export Scene documentation: LYS contains objects and preparation data.",
+        "source": "https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/",
+        "functionalTested": false
+      }
+    ],
+    "dependencyCounts": {
+      "selfContainedByFormat": 7,
+      "unverified": 0,
+      "functionallyTested": 0
+    },
+    "duplicateGroups": [],
+    "libraryComparison": {
+      "entries": 14963,
+      "files": 9707,
+      "hashed": 2,
+      "hashedBytes": 19273868,
+      "matches": [],
+      "issues": [],
+      "issueCount": 0,
+      "complete": true,
+      "scope": "Existing recognised supplier category directories only; current bundle excluded."
+    },
+    "crossBundle": {
+      "required": false,
+      "legacyInventoryAvailable": true,
+      "candidates": [],
+      "complete": false,
+      "note": "Cross-bundle equality is not established by this audit."
+    },
+    "coverage": {
+      "rows": [
+        {
+          "id": "fed009a8d7d9d079af8ebe9b",
+          "filename": "All_PipChickenfolkFighter_32mm.zip",
+          "selection": "selected",
+          "context": {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          },
+          "status": "downloaded-needs-review",
+          "matchingFiles": [],
+          "note": "Review source content or missing delivery."
+        },
+        {
+          "id": "5e35ea79548bc8c081dc4582",
+          "filename": "All_PipChickenfolkFighter_75mm.zip",
+          "selection": "selected",
+          "context": {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          },
+          "status": "downloaded-needs-review",
+          "matchingFiles": [],
+          "note": "Review source content or missing delivery."
+        },
+        {
+          "id": "6bfa4324aa6e6a1c39748ce7",
+          "filename": "LC2412A51-render-resin.png",
+          "selection": "selected",
+          "context": {
+            "kind": "reference",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter"
+          },
+          "status": "direct-evidence",
+          "matchingFiles": [
+            "000022.png"
+          ],
+          "note": "Classified source content present; dependencies and complete component scope not established."
+        },
+        {
+          "id": "dcce74de4e101f0bcf1d36c8",
+          "filename": "PipChickenfolkFighter_32mm_LYCHEE.zip",
+          "selection": "fallback",
+          "context": {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Lychee",
+            "field": "slicer"
+          },
+          "status": "bulk-variant-present",
+          "matchingFiles": [
+            "000001.lys",
+            "000002.lys",
+            "000003.lys"
+          ],
+          "note": "Variant present; individual archive equivalence and component coverage not verified."
+        },
+        {
+          "id": "d7b965b2659b46bae78f203f",
+          "filename": "PipChickenfolkFighter_32mm_ReadyToSlice.zip",
+          "selection": "fallback",
+          "context": {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Ready to Slice",
+            "field": "solid"
+          },
+          "status": "bulk-variant-present",
+          "matchingFiles": [
+            "000004.stl",
+            "000005.stl",
+            "000006.stl"
+          ],
+          "note": "Variant present; individual archive equivalence and component coverage not verified."
+        },
+        {
+          "id": "b1de45f99f0beb80ae66005c",
+          "filename": "PipChickenfolkFighter_32mm_UnSupported.zip",
+          "selection": "fallback",
+          "context": {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          },
+          "status": "bulk-variant-present",
+          "matchingFiles": [
+            "000007.stl",
+            "000008.stl",
+            "000009.stl"
+          ],
+          "note": "Variant present; individual archive equivalence and component coverage not verified."
+        },
+        {
+          "id": "74bc446117547e153b832e14",
+          "filename": "PipChickenfolkFighter_75mm_LYCHEE.zip",
+          "selection": "fallback",
+          "context": {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Lychee",
+            "field": "slicer"
+          },
+          "status": "bulk-variant-present",
+          "matchingFiles": [
+            "000010.lys",
+            "000011.lys",
+            "000012.lys",
+            "000013.lys"
+          ],
+          "note": "Variant present; individual archive equivalence and component coverage not verified."
+        },
+        {
+          "id": "d22520612f202adabdf77321",
+          "filename": "PipChickenfolkFighter_75mm_ReadyToSlice.zip",
+          "selection": "fallback",
+          "context": {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Ready to Slice",
+            "field": "hollow"
+          },
+          "status": "bulk-variant-present",
+          "matchingFiles": [
+            "000014.stl",
+            "000015.stl",
+            "000016.stl",
+            "000017.stl"
+          ],
+          "note": "Variant present; individual archive equivalence and component coverage not verified."
+        },
+        {
+          "id": "fd5e2ce86839de5a95aa1bc9",
+          "filename": "PipChickenfolkFighter_75mm_UnSupported.zip",
+          "selection": "fallback",
+          "context": {
+            "kind": "individual",
+            "modelId": "854323",
+            "model": "Pip, the Chickenfolk Fighter",
+            "group": "Pip, the Chickenfolk Fighter",
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Unsupported",
+            "field": "unsupported"
+          },
+          "status": "bulk-variant-present",
+          "matchingFiles": [
+            "000018.stl",
+            "000019.stl",
+            "000020.stl",
+            "000021.stl"
+          ],
+          "note": "Variant present; individual archive equivalence and component coverage not verified."
+        }
+      ],
+      "counts": {
+        "direct-evidence": 1,
+        "bulk-variant-present": 6,
+        "downloaded-needs-review": 2,
+        "fallback-needed": 0,
+        "missing-or-unclassified": 0
+      },
+      "fallbackCandidates": [],
+      "untestedAlternatives": []
+    },
+    "existingDestinationCounts": {
+      "absent": 22,
+      "identical": 0,
+      "different": 0,
+      "path-conflict": 0,
+      "unsafe-or-unreadable": 0
+    },
+    "issues": [
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_32mm_ReadyToSlice.zip",
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_32mm_LYCHEE.zip",
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_75mm_ReadyToSlice.zip",
+      "Inspect archive contents and dependencies: PipChickenfolkFighter_75mm_LYCHEE.zip",
+      "Confirm supplementary content on the supplier page; no direct supplementary archive or PDF identified."
+    ],
+    "coverageVerified": false,
+    "publicationPerformed": false,
+    "previewOnly": true
+  },
+  "completionComparison": {
+    "schemaVersion": 1,
+    "bundle": "https://app.lootstudios.com/bundle/pip-the-chickenfolk-fighter/",
+    "candidateIds": [],
+    "supplementary": {
+      "bundle": "https://app.lootstudios.com/bundle/pip-the-chickenfolk-fighter/",
+      "planHash": "9f807e3a3b8a52853155c2c87235d51eeca8bfa5201c8078a9a92f7c7934635d",
+      "complete": true,
+      "basis": "Fully loaded bundle page: supplementary download links and controls inspected; no unsupported viewer control may be ignored.",
+      "advertisedSupplementIds": [],
+      "controlCount": 0,
+      "soleReferenceSources": [],
+      "unresolved": []
+    },
+    "status": "no-additional-archives"
+  }
+}

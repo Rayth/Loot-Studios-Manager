@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "observations": [
+    {
+      "bundle": "https://app.lootstudios.com/bundle/kragudur-clan/",
+      "planHash": "d7784653181ddd11ae7b3822ae9aba1aca2ab4ba923dec222afbf9d04cb809d9",
+      "checkedAt": "2026-12-06",
+      "basis": "Owner confirmed all six official reference images absent on the supplier page and manually downloaded the advertised Objects archive.",
+      "unavailableReferences": [
+        {
+          "id": "80ad83854fcd5dbeee5584c8",
+          "filename": "JN2210CC01-render-resin.png",
+          "modelId": "9094",
+          "model": "Crystallized Kragudür"
+        },
+        {
+          "id": "47f12e062732d24bbc7fbbcb",
+          "filename": "JN2210CC05-render-resin.png",
+          "modelId": "9099",
+          "model": "Kragudür Warlock"
+        },
+        {
+          "id": "b43b7a2c3def1432d7a88923",
+          "filename": "JN2210CC06-render-resin.png",
+          "modelId": "9100",
+          "model": "Translucent Crystal, Kragudür Princess"
+        },
+        {
+          "id": "cd4f5014ecf5e1966b7bc986",
+          "filename": "JN2210CC07-render-resin.png",
+          "modelId": "9102",
+          "model": "Kragudür Lurker"
+        },
+        {
+          "id": "73d5d23010c14857fe6bd8d8",
+          "filename": "JN2210CC08-render-resin.png",
+          "modelId": "9105",
+          "model": "Crystal Claus’, Sadist Kragudür"
+        }
+      ],
+      "unadvertisedReferences": [
+        {
+          "modelId": "233301",
+          "model": "Corrupted Kragudur"
+        }
+      ],
+      "emptyAggregates": [
+        {
+          "id": "6fab0b35e931c6227fff682e",
+          "filename": "KragudurClan_Objects_32mm_supported_Hollow.zip",
+          "contexts": [
+            {
+              "kind": "category-archive",
+              "group": "Objects",
+              "material": "Resin",
+              "scale": "32 mm",
+              "variant": "Presupported Hollow",
+              "field": "hollow"
+            }
+          ],
+          "bytes": 220,
+          "sha256": "d368911ff542b79699594545d134f4fee002f45a7f6f1bd05cc6d150f00e265b",
+          "zipBase64": "UEsDBAoAAAAAAKCWilUAAAAAAAAAAAAAAAArAAAAS3JhZ3VkdXJDbGFuX09iamVjdHNfMzJtbV9zdXBwb3J0ZWRfSG9sbG93L1BLAQIfAAoAAAAAAKCWilUAAAAAAAAAAAAAAAArACQAAAAAAAAAEAAAAAAAAABLcmFndWR1ckNsYW5fT2JqZWN0c18zMm1tX3N1cHBvcnRlZF9Ib2xsb3cvCgAgAAAAAAABABgAjcP4xeEM2QGGX8X44QzZAY3D+MXhDNkBUEsFBgAAAAABAAEAfQAAAEkAAAAAAA==",
+          "basis": "Owner-supplied official download; ZIP inspection found one directory and no file members."
+        }
+      ]
+    }
+  ]
+}

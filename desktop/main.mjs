@@ -1,3 +1,4 @@
+import {createStatePublisher,reassessmentSummary} from '../src/ui-progress.mjs';
 import {readProcessingReviews,applyProcessingReviews,writeReviewCheckpoint} from '../src/processing-review.mjs';
 import {targetedIncrementalScope,prepareIncrementalPublication} from '../src/incremental-recovery.mjs';
 import {stageRetainedCandidates,recheckLegacyComparisons} from '../src/retained-candidates.mjs';
@@ -47,14 +48,15 @@ mkdirSync(settingsDirectory(),{recursive:true});
 app.setPath('userData',settingsDirectory());
 if(!app.requestSingleInstanceLock()) { app.quit(); } else {
  app.on('second-instance',()=>{if(dashboard){dashboard.show();dashboard.focus();}});
- app.on('before-quit',()=>{quitting=true;trialController?.abort();clearInterval(authTimer);});
+ app.on('before-quit',()=>{quitting=true;statePublisher.dispose();trialController?.abort();clearInterval(authTimer);});
  app.on('window-all-closed',()=>app.quit());
  app.whenReady().then(start).catch(e=>{dialog.showErrorBox('Startup failed',e.message);app.quit();});
 }
 function assertDashboard(event){if(!dashboard||event.sender!==dashboard.webContents||event.senderFrame?.url!==pathToFileURL(uiFile).href||event.senderFrame!==dashboard.webContents.mainFrame)throw new Error('Untrusted IPC sender.');}
 function handle(channel,fn){ipcMain.handle(channel,async(event,...args)=>{assertDashboard(event);if(activeBatch&&!['browser:state','catalogue:cancel-trial','catalogue:queue-pause','catalogue:queue-resume'].includes(channel))throw Error('Queue processing is active. Pause or stop it before using other tools.');return fn(...args);});}
 function browserState(){return {created:!!browser&&!browser.isDestroyed(),visible:!!browser&&!browser.isDestroyed()&&browser.isVisible(),loading:!!browser&&!browser.isDestroyed()&&browser.webContents.isLoading(),page:browser&&!browser.isDestroyed()?publicPage(browser.webContents.getURL()):'Not opened',notice,busy:busy||!!activeBatch,auth,batch:activeBatch?{paused:activeBatch.paused,stopping:activeBatch.stopped,index:activeBatch.index,total:activeBatch.total,title:activeBatch.title}:null};}
-function sendState(){if(dashboard&&!dashboard.isDestroyed()&&!dashboard.webContents.isDestroyed())dashboard.webContents.send('browser:state',browserState());}
+const statePublisher=createStatePublisher(browserState,state=>{if(!quitting&&dashboard&&!dashboard.isDestroyed()&&!dashboard.webContents.isDestroyed())dashboard.webContents.send('browser:state',state);});
+function sendState(){if(!quitting&&dashboard&&!dashboard.isDestroyed()&&!dashboard.webContents.isDestroyed())statePublisher.publish();}
 function resetAuth(){generation++;auth='checking';authSince=Date.now();sendState();}
 function setAuth(next){if(next==='sign-in-required'||next==='error')reviewedPlan=null;if(auth!==next){auth=next;sendState();}}
 async function checkAuth(){
@@ -601,7 +603,7 @@ async function processSavedBundle(raw){
      result.stage='incremental-cleanup';const cleanup=await prepareCleanupExecution(result.managementRecord.recordPath,options);guard();result.cleanup=await applyCleanupExecution(result.managementRecord.recordPath,options,cleanup.approvalToken);result.cleanupPerformed=result.cleanup.cleanupVerified===true;result.bytesRemoved=result.cleanup.bytesRemoved;result.stage='routine-finished';result.status=result.bundleCompleted&&result.cleanupPerformed?'completed':'needs-review';
     }catch(e){result.status='needs-review';result.error=String(e.message||e).replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/g,'$1 [redacted]');}finally{trialController=null;}
    }else result.limitation=baseline.bundleCompleted?'Permanent files verified and supplier catalogue reassessed; changed-catalogue integration is not implemented.':'No eligible retained-STL recovery scope. Other missing-content and changed-catalogue recovery still require further implementation.';
-   writeFileSync(evidencePath,JSON.stringify(result,null,2),{flag:'wx'});notice='Permanent recovery: '+result.status;try{await navigate(b,SUPPLIER_HOME);}catch{/* receipt retained */}return result;
+   writeFileSync(evidencePath,JSON.stringify(result,null,2),{flag:'wx'});notice='Permanent recovery: '+result.status;try{await navigate(b,SUPPLIER_HOME);}catch{/* receipt retained */}return reassessmentSummary(result);
   });}
  }
 

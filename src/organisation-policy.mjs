@@ -5,6 +5,8 @@ export const isWindowsMetadataPath=p=>typeof p==='string'&&p.split('/').at(-1).t
 export const isMetadataExclusion=r=>r?.status==='excluded'&&r.role==='windows-metadata'&&r.destinationStatus==='excluded'&&isWindowsMetadataPath(r.originalPath)&&!r.proposedPath;
 export function fullyAccounted(report){return Array.isArray(report.results)&&report.results.length===report.filesVerified&&report.reviewCount===0&&report.planned+report.excluded===report.filesVerified&&report.results.filter(isMetadataExclusion).length===report.excluded;}
 export const statueTitle=s=>/\bstatue(?:\s+one\s*piece)?$/i.test(s??'');
+// Same explicit scale parser used by classification and the coverage audit.
+export const explicitScaleLabels=s=>[...new Set([...String(s??'').matchAll(/(?:\d+\s*mm|epic[ _-]*scale)/gi)].map(m=>m[0].toLowerCase().startsWith('epic')?'Epic Scale':`${parseInt(m[0])} mm`))];
 // Same official image, same official group, one exact root title and only
 // explicit Statue/One Piece suffixes. Never merge unrelated shared images,
 // accessories, busts, or fuzzy matches. Supplier IDs remain distinct.

@@ -1,7 +1,6 @@
-import {isWindowsMetadataPath,statueTitle,sharedVariation} from './organisation-policy.mjs';
+import {isWindowsMetadataPath,statueTitle,sharedVariation,explicitScaleLabels} from './organisation-policy.mjs';
 import {officialAliases,memberLabel,prefixLength,aliasKey} from './model-aliases.mjs';
 import {memberKind} from './archive-inspection.mjs';
-const scales=s=>[...new Set([...String(s).matchAll(/(?:\d+\s*mm|epic[ _-]*scale)/gi)].map(m=>m[0].toLowerCase().startsWith('epic')?'Epic Scale':`${parseInt(m[0])} mm`))];
 const uniq=a=>[...new Set(a.filter(Boolean))];
 const nameOnly=p=>p.split('/').at(-1);
 export const variantOf=(p,kind)=>{
@@ -58,7 +57,7 @@ export function classifyExtracted(inspection,extraction,plan){
   const label=memberLabel(nameOnly(file.originalPath));const proven=officialAliases(m,plan).filter(a=>prefixLength(label,[a])>0);if(proven.length)row.confirmedFilenameAliases=proven;
   if(kind==='image'&&source.contexts.some(c=>c.kind==='reference'))return {...row,status:'classified',role:'reference'};
   if(kind==='image'||kind==='documentation')return {...row,reasons:['Embedded reference or documentation purpose requires review']};
-  row.role='print';const context=source.contexts.filter(c=>['individual','bundle-archive','category-archive'].includes(c.kind)&&(!c.modelId||c.modelId===m.modelId));const mats=uniq(context.map(c=>c.material));const scaleContext=uniq(context.map(c=>c.scale));const pathScales=scales(file.originalPath);const allScales=uniq([...scaleContext,...pathScales]);
+  row.role='print';const context=source.contexts.filter(c=>['individual','bundle-archive','category-archive'].includes(c.kind)&&(!c.modelId||c.modelId===m.modelId));const mats=uniq(context.map(c=>c.material));const scaleContext=uniq(context.map(c=>c.scale));const pathScales=explicitScaleLabels(file.originalPath);const allScales=uniq([...scaleContext,...pathScales]);
   if(mats.length===1)row.material=mats[0];else row.reasons.push('Material not uniquely confirmed');
   if(allScales.length===1)row.scale=allScales[0];else if(!allScales.length&&statueTitle(m.model)&&directStatue(source,m)){row.scale='Statue';row.evidence.push('Official statue listing without numerical scale');}else row.reasons.push('Scale absent or conflicting');
   const v=variantOf(file.originalPath,kind);const cvs=uniq(context.map(c=>c.variant).filter(x=>x!=='Aggregate'&&!x.includes('(review)')));row.variant=v??(cvs.length===1?cvs[0]:null);

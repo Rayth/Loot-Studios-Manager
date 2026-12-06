@@ -1,4 +1,4 @@
-import {statueTitle,isMetadataExclusion} from './organisation-policy.mjs';
+import {statueTitle,isMetadataExclusion,explicitScaleLabels} from './organisation-policy.mjs';
 import {lstat,realpath} from 'node:fs/promises';
 import {join,win32} from 'node:path';
 import {fingerprint} from './archive-extraction.mjs';
@@ -7,6 +7,18 @@ const uniq=a=>[...new Set(a)];
 const matchesVariant=(expected,actual)=>expected===actual||expected==='Presupported'&&['Presupported Solid','Presupported Hollow','Presupported'].includes(actual)||expected==='Slicer (review)'&&['Lychee','Chitubox'].includes(actual);
 // Generic supplier SLICER links are projects, never supported STL meshes.
 const matchesContextVariant=(ctx,actual)=>ctx.field==='slicer'?(ctx.variant==='Lychee'||ctx.variant==='Chitubox'?actual===ctx.variant:['Lychee','Chitubox'].includes(actual)):matchesVariant(ctx.variant,actual);
+// Null supplier scale is not a wildcard. For direct, classified individual
+// members only, accept an explicit scale corroborated by both the official
+// archive filename and the member path. Never use this to infer bulk coverage
+// or to override a specified or conflicting scale. Statue retains its existing
+// separately approved rule. This asserts delivery naming, not mesh dimensions.
+function matchesScale(ctx,r,c){
+ if(r.scale===ctx.scale)return true;
+ if(ctx.scale!=null||r.sourceId!==c.id)return false;
+ if(r.scale==='Statue'&&statueTitle(ctx.model))return true;
+ const archive=explicitScaleLabels(c.filename),member=explicitScaleLabels(r.originalPath);
+ return archive.length===1&&member.length===1&&archive[0]===r.scale&&member[0]===r.scale&&r.sourceFilename===c.filename;
+}
 // Presence of a class is not proof of archive equivalence or completeness.
 export function auditCandidates(plan,report){
  if(plan.bundle!==report.bundle||!Array.isArray(plan.rows)||!Array.isArray(report.results))throw Error('Coverage evidence belongs to another bundle.');
@@ -14,7 +26,7 @@ export function auditCandidates(plan,report){
  const rows=plan.rows.flatMap(c=>c.contexts.filter(x=>['individual','reference','supplement'].includes(x.kind)).map(ctx=>{
   const direct=report.results.filter(r=>r.sourceId===c.id);
   const aggregateIds=plan.rows.filter(r=>r.selection==='selected'&&r.proposedCoverage.includes(c.id)).map(r=>r.id);
-  const matching=classified.filter(r=>ctx.kind==='individual'?r.role==='print'&&(r.supplierModelId??r.modelId)===ctx.modelId&&r.material===ctx.material&&(r.scale===ctx.scale||ctx.scale==null&&r.scale==='Statue'&&statueTitle(ctx.model)&&r.sourceId===c.id)&&matchesContextVariant(ctx,r.variant)&&(r.sourceId===c.id||aggregateIds.includes(r.sourceId)):ctx.kind==='reference'?r.role==='reference'&&(r.modelId===ctx.modelId||r.referenceModelIds?.includes(ctx.modelId))&&r.sourceId===c.id:r.sourceId===c.id&&r.role==='supplement');
+  const matching=classified.filter(r=>ctx.kind==='individual'?r.role==='print'&&(r.supplierModelId??r.modelId)===ctx.modelId&&r.material===ctx.material&&matchesScale(ctx,r,c)&&matchesContextVariant(ctx,r.variant)&&(r.sourceId===c.id||aggregateIds.includes(r.sourceId)):ctx.kind==='reference'?r.role==='reference'&&(r.modelId===ctx.modelId||r.referenceModelIds?.includes(ctx.modelId))&&r.sourceId===c.id:r.sourceId===c.id&&r.role==='supplement');
   const status=matching.some(r=>r.sourceId===c.id)?'direct-evidence':direct.length?'downloaded-needs-review':matching.length?'bulk-variant-present':ctx.kind==='individual'?'fallback-needed':'missing-or-unclassified';
   const deferred=report.deferredReferences?.find(d=>d.id===c.id&&d.filename===c.filename&&d.contexts.some(x=>JSON.stringify(x)===JSON.stringify(ctx)));
   const referenceNotFound=status==='missing-or-unclassified'&&ctx.kind==='reference'?deferred?.evidence:null;

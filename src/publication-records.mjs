@@ -1,3 +1,4 @@
+import {accountedSourceRows} from './organisation-policy.mjs';
 import {verifiedCompletion} from './coverage-completion.mjs';
 import {lstat,realpath,readFile,mkdir,open,link,unlink} from 'node:fs/promises';
 import {join,relative,isAbsolute,sep,basename,dirname} from 'node:path';
@@ -21,6 +22,7 @@ export async function readPublicationJournal(receiptPath,{libraryRoot,downloadRo
  const raw=await boundedFile(receiptPath);if(!raw.endsWith('\n'))throw Error('Incomplete publication journal.');const events=raw.trimEnd().split('\n').map(s=>JSON.parse(s));const first=events[0],last=events.at(-1),plan=first?.plan,result=last?.result;
  if(first?.event!=='approved-plan'||last?.event!=='publication-verified'||!plan||!result||plan.schemaVersion!==1||result.schemaVersion!==1)throw Error('Completed publication journal required.');
  const {approvalToken,...body}=plan;if(!sha(approvalToken)||hash(body)!==approvalToken||result.approvalToken!==approvalToken||!sha(plan.planHash)||!eq(plan.libraryRoot,libraryRoot)||!eq(plan.downloadRoot,downloadRoot)||!eq(plan.extractionDirectory,dirname(receiptPath))||!eq(plan.stagingDirectory,dirname(plan.extractionDirectory))||!eq(result.receiptPath,receiptPath)||!eq(result.libraryRoot,libraryRoot)||!eq(result.bundlePath,plan.bundlePath)||result.bundle!==plan.bundle||bundleUrl(plan.bundle)!==plan.bundle||result.planHash!==plan.planHash)throw Error('Journal approval or storage binding mismatch.');
+ accountedSourceRows(plan);
  const complete=verifiedCompletion(plan.outstanding?.completion,plan.bundle,plan.planHash,plan.rows);
  if(plan.status!==(complete?'organised-coverage-verified':'organised-pending-coverage')||result.status!==plan.status||plan.publicationPerformed!==false||plan.coverageVerified!==complete||plan.inventoryUpdated!==false||plan.cleanupPerformed!==false||result.publicationPerformed!==true||result.publicationVerified!==true||result.coverageVerified!==complete||result.bundleCompleted!==false||result.inventoryUpdated!==false||result.cleanupPerformed!==false||!same(plan.outstanding,result.outstanding))throw Error('Unexpected publication status or outstanding evidence.');
  if(!Array.isArray(plan.rows)||!plan.rows.length||!Array.isArray(result.results)||result.filesVerified!==plan.rows.length||result.results.length!==plan.rows.length||events.length!==2+2*plan.rows.length)throw Error('Journal file count mismatch.');

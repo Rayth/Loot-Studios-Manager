@@ -1,3 +1,4 @@
+import {sameDuplicatePlacement} from './organisation-policy.mjs';
 import {memberLabel} from './model-aliases.mjs';
 import {win32 as path} from 'node:path';
 import {safeName,destination} from './catalogue.ts';
@@ -20,7 +21,7 @@ function printName(r,bundle,model){
  // Compare only a leading complete alias, allowing spaces, punctuation and compressed words.
  const tokens=raw.split(/[\s-]+/).filter(Boolean);let used=0;
  for(let i=1;i<=tokens.length;i++)if(aliases.some(a=>compact(a)===compact(tokens.slice(0,i).join(' '))))used=i;
- if(!used)throw Error('Filename model alias not confirmed for readable name');
+ if(!used){const proof=r.classificationComparisonEvidence;if(!proof||proof.type!=='verified-individual-archive-member'||proof.sourceId!==r.sourceId||proof.originalPath!==r.originalPath||proof.sha256!==r.sha256||proof.bytes!==r.bytes||proof.matchingModelId!==(r.supplierModelId??r.modelId)||proof.material!==r.material||proof.scale!==r.scale||proof.variant!==r.variant||!proof.matches?.length)throw Error('Filename model alias not confirmed for readable name');}
  let rest=tokens.slice(used).join(' ').replace(/\b(LArm|RArm|LHand|RHand|LWing|RWing|Holow)\b/g,x=>({LArm:'Left Arm',RArm:'Right Arm',LHand:'Left Hand',RHand:'Right Hand',LWing:'Left Wing',RWing:'Right Wing',Holow:'Hollow'})[x]).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\bBase([ABC])\b/g,'Base $1').trim();
  // Preserve hollow/solid distinctions even when supplied in the filename.
  rest=rest.replace(/\s+(Hollow|Solid)\b/gi,' - $1');
@@ -59,7 +60,13 @@ export function planFileDestinations(report,record){
  });
  const files=new Map(),models=new Map();for(const r of results.filter(r=>r.destinationStatus==='planned')){const key=r.proposedPath.toLowerCase();const list=files.get(key)??[];list.push(r);files.set(key,list);const mk=r.modelPath.toLowerCase();const group=models.get(mk)??[];group.push(r);models.set(mk,group);}
  function flag(r,reason){r.destinationStatus='review';r.destinationReasons.push(reason);}
- for(const list of files.values())if(list.length>1)for(const r of list)flag(r,'Case-insensitive destination collision; compare hashes and dependencies before resolving');
+ for(const list of files.values())if(list.length>1){
+  // Prefer an already planned placement when re-planning after comparison.
+  const prior=list.filter(r=>report.results.find(x=>(x.fileKey??x.extractedName)===(r.fileKey??r.extractedName))?.destinationStatus==='planned');
+  const canonical=prior.length===1?prior[0]:list[0];
+  if((report.resolveRedundantMembers===true||list.some(r=>r.duplicateOf))&&list.every(r=>r===canonical||sameDuplicatePlacement(r,canonical))){for(const r of list)if(r!==canonical){r.destinationStatus='excluded';r.duplicateOf=canonical.fileKey??canonical.extractedName;r.publicationChecks=[];r.destinationReasons=['Byte-identical redundant source member; retain provenance and verify permanent target before cleanup'];}}
+  else for(const r of list)flag(r,'Case-insensitive destination collision; compare hashes and dependencies before resolving');
+ }
  for(const list of models.values())if(new Set(list.map(r=>r.modelId)).size>1)for(const r of list)flag(r,'Different official models share destination folder');
  return {schemaVersion:1,bundle:report.bundle,libraryRoot:report.libraryRoot,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,planHash:report.planHash,bundlePath,plannedAt:new Date().toISOString(),filesVerified:report.filesVerified,planned:results.filter(r=>r.destinationStatus==='planned').length,reviewCount:results.filter(r=>r.destinationStatus==='review').length,excluded:results.filter(r=>r.destinationStatus==='excluded').length,dependencyChecks:results.filter(r=>r.publicationChecks.length).length,results,...(report.deferredReferences?.length?{deferredReferences:report.deferredReferences}:{}),issues:report.issues,coverageVerified:false,existingDestinationChecked:false,publicationPerformed:false,previewOnly:true};
 }

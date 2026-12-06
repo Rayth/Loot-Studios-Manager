@@ -1,4 +1,4 @@
-import {fullyAccounted,isMetadataExclusion} from './organisation-policy.mjs';
+import {fullyAccounted,isAccountedExclusion} from './organisation-policy.mjs';
 import {blockingMissingCoverage} from './reference-defer.mjs';
 // Controlled handoff from fresh, in-process routine review to the existing
 // publication, management and cleanup primitives. Completion requires proof.
@@ -29,7 +29,7 @@ export async function finishRoutineReview(report,{signal,guardPending,guardRecor
    if(!['confirmed-single-bundle','confirmed-queue-item'].includes(authorization.mode)||authorization.bundle!==report.bundle||authorization.planHash!==report.planHash||authorization.libraryRoot!==d.libraryRoot||authorization.bundlePath!==d.bundlePath||!authorization.downloadRoot)fail('Automatic routine authorization does not match reviewed bundle.');
    result.completionAuthorization={mode:authorization.mode,bundle:authorization.bundle,planHash:authorization.planHash,libraryRoot:authorization.libraryRoot,bundlePath:authorization.bundlePath,downloadRoot:authorization.downloadRoot};
   }
-  total=d.results.filter(r=>!isMetadataExclusion(r)).reduce((n,r)=>n+r.bytes,0);if(!Number.isSafeInteger(total)||total<1)fail('Invalid reviewed byte count.');
+  total=d.results.filter(r=>!isAccountedExclusion(r,d.results)).reduce((n,r)=>n+r.bytes,0);if(!Number.isSafeInteger(total)||total<1)fail('Invalid reviewed byte count.');
   await boundary('publication-preview',guardPending);const p=await prepare(d,f);complete=p.coverageVerified===true;
   if(!await confirm('publication',p,guardPending))return result;
   result.publication=await publish(p);bound(result.publication,'publicationVerified');result.publicationPerformed=true;

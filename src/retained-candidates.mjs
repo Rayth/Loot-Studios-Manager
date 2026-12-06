@@ -26,3 +26,30 @@ export async function stageRetainedCandidates(target,options){
  const cp={schemaVersion:1,bundle:target.bundle,startedAt:new Date().toISOString(),stagingDirectory:directory,libraryRoot:roots.libraryRoot,planHash:hash(target),selected:selected.length,coverageVerified:false,publicationPerformed:false,issues:target.issues,results};await writeFile(join(directory,'recovery-checkpoint.json'),JSON.stringify(cp,null,2)+'\n',{flag:'wx'});
  return {directory,reused:false,transferred:0,copied:results.length,sourceDirectories:[...new Set(sources.map(s=>s.dir))]};
 }
+
+// Reuse every compatible diagnostic comparison from the earlier catalogue.
+// Match the actual comparison plan hash (not merely its source IDs). Preserve
+// all diagnostic archives; this operation only validates them.
+export async function recheckLegacyComparisons(plan,options){
+ const {classificationComparisonPlan}=await import('./classification-comparison.mjs');
+ const {findExtractionReports,classifyRecoveryTrial,extractRecoveryTrial}=await import('./download-recovery.mjs');
+ const roots=await safeTrialRoots(options.downloadRoot,options.libraryRoot),members=new Map(),planHashes=[],directories=[];
+ const seen=new Set();
+ for(const entry of await readdir(roots.downloadRoot,{withFileTypes:true})){
+  if(!entry.isDirectory()||!/^stl-trial-[A-Za-z0-9]+$/.test(entry.name))continue;
+  const directory=join(roots.downloadRoot,entry.name);let cp;try{cp=await checkpoint(directory,roots);}catch{continue;}
+  if(cp.bundle!==plan.bundle||!cp.results.length||cp.selected>128)continue;
+  const ids=cp.results.map(r=>r.id).sort();let target;
+  try{target=classificationComparisonPlan(plan,{bundle:plan.bundle,basePlanHash:hash(plan),candidateIds:ids,status:'ready',maxCandidates:128});}catch{continue;}
+  if(hash(target)!==cp.planHash)continue;
+  if(seen.has(cp.planHash))throw Error('Multiple compatible legacy comparison trials; retain for review.');seen.add(cp.planHash);
+  if(cp.results.some(r=>r.status!=='verified-transfer'))throw Error('Legacy comparison trial is incomplete; retain for review.');
+  options.guard?.();
+  const found=await findExtractionReports(target,directory,options);if(found.length>1)throw Error('Multiple legacy comparison extractions; retain for review.');
+  const extraction=found.length?found[0].directory:(await extractRecoveryTrial(target,directory,options)).extractionDirectory;
+  const checked=await classifyRecoveryTrial(target,directory,extraction,options);options.guard?.();
+  for(const m of checked.results){const k=JSON.stringify([m.sourceId,m.originalPath]),old=members.get(k);if(old&&(old.sha256!==m.sha256||old.bytes!==m.bytes))throw Error('Conflicting legacy comparison member fingerprints.');if(!old)members.set(k,m);}
+  planHashes.push(cp.planHash);directories.push(extraction);
+ }
+ return {members:[...members.values()],planHashes,directories};
+}

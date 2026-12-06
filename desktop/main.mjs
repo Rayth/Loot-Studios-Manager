@@ -1,6 +1,7 @@
 import {readProcessingReviews,applyProcessingReviews,writeReviewCheckpoint} from '../src/processing-review.mjs';
 import {targetedIncrementalScope,prepareIncrementalPublication} from '../src/incremental-recovery.mjs';
-import {stageRetainedCandidates} from '../src/retained-candidates.mjs';
+import {stageRetainedCandidates,recheckLegacyComparisons} from '../src/retained-candidates.mjs';
+import {prepareCoverageOnlyPublication} from '../src/legacy-coverage-recovery.mjs';
 import {integrateAlternateMembers} from '../src/alternate-members.mjs';
 import {singleModelLayout,verifyNewLayout} from '../src/single-model-layout.mjs';
 import {auditFileDestinations} from '../src/coverage-audit.mjs';
@@ -576,21 +577,30 @@ async function processSavedBundle(raw){
    const runId=randomUUID(),runDirectory=join(settingsDirectory(),'Queue Runs',runId);mkdirSync(runDirectory,{recursive:true});const evidencePath=join(runDirectory,'reassessment.json');
    const result={schemaVersion:1,status:'permanent-catalogue-reassessed',bundle:url,baseline,assessment,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,bundleCompleted:baseline.bundleCompleted,evidencePath};
    const scope=targetedIncrementalScope(plan,baseline,supplementary);
-   if(scope){
+   if(scope||!baseline.bundleCompleted&&!baseline.outstanding?.completion){
     trialController=new AbortController();const options={...settings,catalogue:record,expectedBundlePath:baseline.bundlePath,sevenZip:win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe'),progress:r=>{notice='Incremental recovery: '+(r.member??r.filename??r.proposedPath??r.path??'verifying');sendState();}};
     const guard=()=>{if(quitting||trialController.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Incremental recovery stopped or session changed; retained evidence is safe.');};
     try{
-     guard();result.stage='retained-archive-reuse';result.recovery=await stageRetainedCandidates(scope.target,options);guard();
-     const dir=result.recovery.directory,dirs=await findExtractionReports(scope.target,dir,options);if(dirs.length>1)throw Error('Ambiguous targeted extraction.');const extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extractRecoveryTrial(scope.target,dir,options);result.extraction=extraction;guard();
-     const checked=await classifyRecoveryTrial(scope.target,dir,extraction.extractionDirectory,options);guard();
+     guard();let checked=null,comparison=null;
+     if(scope){
+      result.stage='retained-archive-reuse';result.recovery=await stageRetainedCandidates(scope.target,options);guard();
+      const dir=result.recovery.directory,dirs=await findExtractionReports(scope.target,dir,options);if(dirs.length>1)throw Error('Ambiguous targeted extraction.');const extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extractRecoveryTrial(scope.target,dir,options);result.extraction=extraction;guard();
+      checked=await classifyRecoveryTrial(scope.target,dir,extraction.extractionDirectory,options);guard();
+     }else if(baseline.planHash===assessment.planHash){
+      result.stage='legacy-coverage-reassessment';comparison=await recheckLegacyComparisons(plan,{...options,guard});guard();
+      result.recovery={transferred:0,copied:0,comparisonPlanHashes:comparison.planHashes,comparisonDirectories:comparison.directories,comparisonMembers:comparison.members.length};
+     }else throw Error('Supplier catalogue changed; incremental change recovery requires review.');
      await navigate(b,url);let latest;for(let i=0;i<12;i++){latest=await evalPage(b,planScript(url));if(!latest?.error||latest.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!latest||latest.error||JSON.stringify(buildDownloadPlan(latest,url))!==JSON.stringify(plan))throw Error('Supplier catalogue changed.');supplementary=supplementaryObservation(latest,plan);guard();
-     result.stage='incremental-preview';const p=await prepareIncrementalPublication(plan,baseline,checked,record,supplementary,options);guard();
+     result.stage='incremental-preview';let p;
+     if(scope)p=await prepareIncrementalPublication(plan,baseline,checked,record,supplementary,options);
+     else{const rechecked=await prepareCoverageOnlyPublication(plan,baseline,supplementary,comparison,options);result.coverageAssessment=rechecked.assessment;if(!rechecked.publicationPlan)throw Error(rechecked.assessment.reasons.join('; ')||'Legacy coverage remains unresolved.');p=rechecked.publicationPlan;}
+     guard();
      result.stage='incremental-publication';result.publication=await publishVerified(p,p.approvalToken,options);result.publicationPerformed=true;guard();
      const journal=await readPublicationJournal(result.publication.receiptPath,options);result.managementRecord=await recordPublication(result.publication.receiptPath,{...options,expectedJournalSHA256:journal.journalSHA256});guard();
-     result.stage='incremental-management';const preview=await previewManagementReconciliation(result.managementRecord.recordPath,options,record);guard();result.managementTransaction=await applyManagementReconciliation(result.managementRecord.recordPath,options,record,preview.previewSHA256);result.managementUpdated=result.managementTransaction.transactionVerified===true;result.bundleCompleted=result.managementTransaction.bundleCompleted===true;result.filesVerified=result.managementTransaction.filesVerified;result.newFiles=p.rows.length-baseline.filesVerified;guard();
+     result.stage='incremental-management';const preview=await previewManagementReconciliation(result.managementRecord.recordPath,options,record);guard();result.managementTransaction=await applyManagementReconciliation(result.managementRecord.recordPath,options,record,preview.previewSHA256);result.managementUpdated=result.managementTransaction.transactionVerified===true;result.bundleCompleted=result.managementTransaction.bundleCompleted===true;result.coverageVerified=result.managementTransaction.coverageVerified===true;result.filesVerified=result.managementTransaction.filesVerified;result.newFiles=p.rows.length-baseline.filesVerified;guard();
      result.stage='incremental-cleanup';const cleanup=await prepareCleanupExecution(result.managementRecord.recordPath,options);guard();result.cleanup=await applyCleanupExecution(result.managementRecord.recordPath,options,cleanup.approvalToken);result.cleanupPerformed=result.cleanup.cleanupVerified===true;result.bytesRemoved=result.cleanup.bytesRemoved;result.stage='routine-finished';result.status=result.bundleCompleted&&result.cleanupPerformed?'completed':'needs-review';
     }catch(e){result.status='needs-review';result.error=String(e.message||e).replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/g,'$1 [redacted]');}finally{trialController=null;}
-   }else result.limitation='No eligible retained-STL recovery scope. Other missing-content and changed-catalogue recovery still require further implementation.';
+   }else result.limitation=baseline.bundleCompleted?'Permanent files verified and supplier catalogue reassessed; changed-catalogue integration is not implemented.':'No eligible retained-STL recovery scope. Other missing-content and changed-catalogue recovery still require further implementation.';
    writeFileSync(evidencePath,JSON.stringify(result,null,2),{flag:'wx'});notice='Permanent recovery: '+result.status;try{await navigate(b,SUPPLIER_HOME);}catch{/* receipt retained */}return result;
   });}
  }

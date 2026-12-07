@@ -16,7 +16,7 @@ import {auditFileDestinations} from '../src/coverage-audit.mjs';
 import {completionTargets,completionComparisonPlan,assessCompletion,supplementaryObservation,reassessPermanentCatalogue} from '../src/coverage-completion.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {queueTargets,chooseAutomaticTrial,runQueue} from '../src/queue-runner.mjs';
-import {reviewClassificationRows,validateClassificationDecisions,loadClassificationDecisions,saveClassificationDecisions} from '../src/manual-classification.mjs';
+import {reviewClassificationRows,recoveryReviewDetails,validateClassificationDecisions,loadClassificationDecisions,saveClassificationDecisions} from '../src/manual-classification.mjs';
 import {prepareRoutineSuccessor} from '../src/routine-replay.mjs';
 import {routineCoverage,safeRoutineSubset} from '../src/routine-partial.mjs';
 import {finishRoutineReview} from '../src/routine-completion.mjs';
@@ -551,7 +551,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
     const completion=routineCoverage(fresh.plan,{...original,results:[...subset.results,...subset.withheld.map(r=>({...r,destinationStatus:'review'}))],planned:subset.planned},result.finalReview,result.supplementaryObservation);
     if(!completion.complete||completion.optionalRecovery.some(r=>r.originalPath))subset.retainedComparisonScopes=[...new Set([...subset.retainedComparisonScopes,...original.results.map(r=>r.sourceExtractionDirectory??original.extractionDirectory)])];
     result.finalReview.completion=completion;
-    result.reviewReasons=[...completion.reasons,...completion.optionalRecovery.map(x=>x.reason)];
+    result.reviewReasons=[...new Set([...completion.reasons,...completion.missingContent.map(x=>x.originalPath?x.originalPath+': '+x.reason:x.filename?x.filename+': '+x.reason:x.reason),...completion.optionalRecovery.map(x=>x.originalPath?x.originalPath+': '+x.reason:x.filename?x.filename+': '+x.reason:x.reason)])];
    }
   }catch(e){result.status='held';result.stage='partial-publication-preview';result.error=e.message;}
  }
@@ -597,9 +597,9 @@ async function processQueue(limit,selected=null,routineReplay=null){
 function classificationReviewEvidence(raw){
  const url=bundleUrl(raw),settings=loadSettings();if(!settings||busy||activeBatch)throw Error('Finish the current operation first.');const row=previewRoutineQueue().rows.find(r=>r.url===url);if(!row||!['review','recovery','held'].includes(row.state))throw Error('Bundle has no unresolved classification review.');
  const candidate=readProcessingReviews(join(settingsDirectory(),'Queue Runs'),settings).get(url);if(!candidate)throw Error('No saved classification review. Retry the bundle first.');
- const r=JSON.parse(readFileSync(candidate.evidencePath,'utf8')).report;const dest=r?.fullDestinations??r?.destinations;if(!dest||r.bundle!==url||dest.libraryRoot!==settings.libraryRoot||dest.planHash!==createHash('sha256').update(JSON.stringify(r.plan)).digest('hex'))throw Error('Classification review evidence mismatch.');return {settings,url,plan:r.plan,dest};
+ const r=JSON.parse(readFileSync(candidate.evidencePath,'utf8')).report;const dest=r?.fullDestinations??r?.destinations;if(!dest||r.bundle!==url||dest.libraryRoot!==settings.libraryRoot||dest.planHash!==createHash('sha256').update(JSON.stringify(r.plan)).digest('hex'))throw Error('Classification review evidence mismatch.');return {settings,url,plan:r.plan,dest,report:r};
 }
-function getClassificationReview(raw){const {plan,dest}=classificationReviewEvidence(raw);return reviewClassificationRows(plan,dest);}
+function getClassificationReview(raw){const {plan,dest,report}=classificationReviewEvidence(raw);return {files:reviewClassificationRows(plan,dest),...recoveryReviewDetails(report)};}
 function setClassificationReview(raw,requests){const {settings,url,plan,dest}=classificationReviewEvidence(raw);const decisions=validateClassificationDecisions(plan,dest,requests);saveClassificationDecisions(settingsDirectory(),url,settings.libraryRoot,decisions);return {saved:decisions.length};}
 async function recoverOptionalContent(url){
  const settings=loadSettings(),entry=legacyQueueEvidence(settings).inv.bundles.find(e=>bundleUrl(e.url)===url&&e.status==='completed');

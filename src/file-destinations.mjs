@@ -46,7 +46,10 @@ export function planFileDestinations(report,record){
    const modelPath=path.join(bundlePath,...(group?[group]:[]),model);
    let target=modelPath,filename;
    if(r.role==='supplement'&&r.modelId==='@bundle-cover'&&r.model==='Bundle Cover'&&r.evidence?.includes('Official My Loots card cover')){const ext=path.extname(r.originalPath).toLowerCase();if(!/\.(png|jpe?g|webp)$/i.test(ext))throw Error('Invalid bundle cover format');target=bundlePath;filename='Bundle Cover'+ext;}else if(r.role==='supplement'&&r.modelId==='@bundle-supplement'&&r.evidence?.includes('Official supplementary PDF delivery')){if(!/\.pdf$/i.test(r.originalPath))throw Error('Invalid supplementary file format');target=path.join(bundlePath,'Supplementary');filename=component(path.basename(r.originalPath));}else if(r.role==='reference'){
-    const ext=path.extname(r.originalPath);if(!/^\.(png|jpg|jpeg|webp|tif|tiff)$/i.test(ext))throw Error('Invalid reference extension');filename=component(model+ext);
+    const ext=path.extname(r.originalPath);if(!/^\.(png|jpg|jpeg|webp|tif|tiff)$/i.test(ext))throw Error('Invalid reference extension');// A material-specific embedded render is separate from the official primary image.
+    // Use a stable content suffix only when several distinct FDM renders exist.
+    const distinct=r.referenceLabel==='FDM'&&report.results.some(x=>x!==r&&x.role==='reference'&&x.modelId===r.modelId&&x.referenceLabel==='FDM'&&x.sha256!==r.sha256);
+    filename=component(model+(r.referenceLabel==='FDM'?' - FDM'+(distinct?' - '+r.sha256.slice(0,12):''):'')+ext);
    }else if(r.role==='print'){
     if(!materials.has(r.material)||!/^([1-9]\d* mm|Epic Scale|Bust|Statue)$/.test(r.scale??'')||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
     target=path.join(modelPath,r.material,r.scale,r.variant);filename=printName(r,report.bundle,model);
@@ -64,7 +67,8 @@ export function planFileDestinations(report,record){
   // Prefer an already planned placement when re-planning after comparison.
   const prior=list.filter(r=>report.results.find(x=>(x.fileKey??x.extractedName)===(r.fileKey??r.extractedName))?.destinationStatus==='planned');
   const independentlyDelivered=list.filter(r=>!r.mixedMaterialEvidence&&list.some(x=>x.mixedMaterialEvidence?.sourceId===r.sourceId));
-  const canonical=independentlyDelivered.length===1?independentlyDelivered[0]:prior.length===1?prior[0]:list[0];
+  const directAsset=list.filter(r=>!r.embeddedAssetEvidence&&['reference','supplement'].includes(r.role)&&!r.referenceLabel);
+  const canonical=directAsset.length===1?directAsset[0]:independentlyDelivered.length===1?independentlyDelivered[0]:prior.length===1?prior[0]:list[0];
   if((report.resolveRedundantMembers===true||list.some(r=>r.duplicateOf))&&list.every(r=>r===canonical||sameDuplicatePlacement(r,canonical))){for(const r of list)if(r!==canonical){r.destinationStatus='excluded';r.duplicateOf=canonical.fileKey??canonical.extractedName;r.publicationChecks=[];r.destinationReasons=['Byte-identical redundant source member; retain provenance and verify permanent target before cleanup'];}}
   else for(const r of list)flag(r,'Case-insensitive destination collision; compare hashes and dependencies before resolving');
  }

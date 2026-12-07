@@ -1,4 +1,4 @@
-# Loot Studios Library Manager — 1.0.0 Release Candidate 1
+# Loot Studios Library Manager — 1.0.0 Release Candidate 2
 
 Independent Windows desktop application for downloading, verifying and organising bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios. The visual Library browser is reserved for a future release; this release candidate covers library management and downloads.
 
@@ -14,14 +14,14 @@ Independent Windows desktop application for downloading, verifying and organisin
 Extract this source ZIP into a dedicated application source directory, **outside the model library**. Close any running development or installed application. In PowerShell in the extracted directory:
 
 ```powershell
-npm install
+npm install --include=dev
 npm test
 npm run dist:win
 ```
 
-The expected installer is `release\Loot-Studios-Library-Manager-1.0.0-rc.1-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
+The expected installer is `release\Loot-Studios-Library-Manager-1.0.0-rc.2-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
 
-This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR is disabled in RC1 to retain the existing runtime layout and direct TypeScript module loading. The app's existing per-user data path and supplier session partition are intentionally unchanged.
+This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR is disabled in RC2 to retain the existing runtime layout and direct TypeScript module loading. The app's existing per-user data path and supplier session partition are intentionally unchanged.
 
 ## Using the application
 
@@ -32,13 +32,20 @@ This package is source, not a prebuilt installer. The build is unsigned unless a
 5. Verified safe files are published independently. Review/Recovery retains unresolved model files or variants; resolve classifications using the official model, material, scale, variant and filename alias, then retry. Missing images, covers and supplementary items remain optional recovery records. Completed bundles can have optional recovery entries. Update on a completed bundle downloads bulk model archives first, checks their contents and targets gaps; existing verified reference images are retained. Alternative archives are only unnecessary when their coverage is established.
 6. Verified redundant staging can be cleaned automatically. Unique, ambiguous or unverified content is retained. Standalone freebies/rewards may be superseded only when a completed regular bundle has verified replacement coverage. Use Advanced Diagnostics only when investigating issues; reports remain available on disk regardless of visibility.
 
+## RC2 recovery fixes
+
+- Verified FDM 3MF projects use the same format-level self-contained policy as LYS; the original package bytes are preserved. This is not a slicer import or functional test.
+- Exact embedded copies of verified official images and PDFs are deduplicated using verified size, SHA-256 and placement. Corroborated distinct FDM renders are retained alongside the primary reference image. Unidentified assets are retained for optional recovery.
+- Review shows withheld files and their actual reasons, independently of editable classification decisions.
+- To recover a partially published RC1 bundle, keep its staging and permanent data, install RC2 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
+
 ## Data and uninstall
 
 The library contains organised models, covers, supplementary files, management records and staging (unless a separate staging folder was configured). Application settings, supplier session and logs are in `%APPDATA%\STL Library Manager`. The default installer is configured to preserve per-user app data on uninstall. The separate model library is never an uninstall target; do not choose it as the application installation directory. Back up important data before installer tests. Uninstalling the executable is not a library reset. For sign-out use Disconnect; do not share login cookies, signed URLs or private logs.
 
 ## Release-candidate acceptance
 
-- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.0-rc.1`.
+- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.0-rc.2`.
 - Confirm previous settings, saved catalogue and session persist. Test a new library only after backing up or selecting a separate root. Confirm a complete bundle download and safe partial publication/recovery on Windows.
 - Confirm advanced diagnostics hidden by default for new installs, normal scan and download statuses, Update, Review, and safe cleanup.
 - Close and reopen. Uninstall via Windows Settings, verify the selected library and its management records remain intact, then reinstall and verify retained preferences and library state.

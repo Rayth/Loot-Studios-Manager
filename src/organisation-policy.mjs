@@ -7,7 +7,15 @@ export const isMetadataExclusion=r=>r?.status==='excluded'&&r.role==='windows-me
 // identity, basename, complete verified fingerprints and self-contained format.
 // The full provenance is retained and independently checked during cleanup.
 const rowKey=r=>r.fileKey??r.extractedName;
-export function sameDuplicatePlacement(a,b){return a!==b&&a.role==='print'&&b.role==='print'&&!!a.modelId&&!!a.material&&!!a.scale&&!!a.variant&&typeof a.proposedPath==='string'&&a.proposedPath===b.proposedPath&&['modelId','supplierModelId','modelVariation','model','group','material','scale','variant','bytes','sha256'].every(k=>a[k]===b[k])&&Number.isSafeInteger(a.bytes)&&a.bytes>0&&/^[a-f0-9]{64}$/.test(a.sha256??'')&&[a,b].every(r=>/^[a-f0-9]{24}$/.test(r.sourceId??'')&&/^[a-f0-9]{64}$/.test(r.sourceSHA256??'')&&/^\d{6}\.(stl|lys)$/i.test(r.extractedName??'')&&/\.(stl|lys)$/i.test(r.originalPath??''))&&a.originalPath.split('/').at(-1)===b.originalPath.split('/').at(-1)&&rowKey(a)!==rowKey(b)&&(a.sourceId!==b.sourceId||a.originalPath!==b.originalPath);}
+export function sameDuplicatePlacement(a,b){
+ const common=a!==b&&a.role===b.role&&!!a.modelId&&typeof a.proposedPath==='string'&&a.proposedPath===b.proposedPath&&['modelId','supplierModelId','modelVariation','model','group','material','scale','variant','bytes','sha256'].every(k=>a[k]===b[k])&&Number.isSafeInteger(a.bytes)&&a.bytes>0&&/^[a-f0-9]{64}$/.test(a.sha256??'')&&[a,b].every(r=>/^[a-f0-9]{24}$/.test(r.sourceId??'')&&/^[a-f0-9]{64}$/.test(r.sourceSHA256??''))&&rowKey(a)!==rowKey(b)&&(a.sourceId!==b.sourceId||a.originalPath!==b.originalPath);
+ if(!common)return false;
+ const extensions=ext=>[a,b].every(r=>new RegExp('^\\d{6}\\.('+ext+')$','i').test(r.extractedName??'')&&new RegExp('\\.('+ext+')$','i').test(r.originalPath??''));
+ if(a.role==='print')return !!a.material&&!!a.scale&&!!a.variant&&extensions('stl|lys')&&a.originalPath.split('/').at(-1)===b.originalPath.split('/').at(-1);
+ if(a.role==='reference')return extensions('png|jpg|jpeg|webp')&&a.originalPath.split('.').at(-1).toLowerCase()===b.originalPath.split('.').at(-1).toLowerCase();
+ if(a.role==='supplement')return a.modelId==='@bundle-supplement'&&extensions('pdf')&&a.originalPath.split('/').at(-1).toLowerCase()===b.originalPath.split('/').at(-1).toLowerCase();
+ return false;
+}
 export function isDuplicateExclusion(r,rows){return r?.status==='classified'&&r.destinationStatus==='excluded'&&typeof r.duplicateOf==='string'&&rows.filter(b=>b.destinationStatus==='planned'&&rowKey(b)===r.duplicateOf&&sameDuplicatePlacement(r,b)).length===1;}
 export const isAccountedExclusion=(r,rows)=>isMetadataExclusion(r)||isDuplicateExclusion(r,rows);
 export function fullyAccounted(report){return Array.isArray(report.results)&&report.results.length===report.filesVerified&&report.reviewCount===0&&report.planned+report.excluded===report.filesVerified&&report.results.filter(r=>isAccountedExclusion(r,report.results)).length===report.excluded;}

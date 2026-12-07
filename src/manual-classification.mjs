@@ -27,3 +27,16 @@ export function applyClassificationDecisions(plan,report,decisions=[]){const res
 function location(root,bundle,libraryRoot){return join(root,'classification-'+hash([libraryRoot,bundle])+'.json');}
 export function loadClassificationDecisions(root,bundle,libraryRoot){const p=location(root,bundle,libraryRoot);if(!existsSync(p))return [];const d=JSON.parse(readFileSync(p,'utf8'));if(d.bundle!==bundle||d.libraryRoot!==libraryRoot||!Array.isArray(d.decisions))throw Error('Classification record identity mismatch.');return d.decisions;}
 export function saveClassificationDecisions(root,bundle,libraryRoot,decisions){const p=location(root,bundle,libraryRoot),map=new Map(loadClassificationDecisions(root,bundle,libraryRoot).map(d=>[d.key,d]));for(const d of decisions)map.set(d.key,d);const tmp=p+'.'+randomUUID()+'.tmp';writeFileSync(tmp,JSON.stringify({schemaVersion:1,bundle,libraryRoot,decisions:[...map.values()]},null,2),{flag:'wx'});renameSync(tmp,p);return map.size;}
+
+// Recovery details are read-only and distinct from editable classification rows.
+// Older RC1 receipts did not retain explicit withholding reasons.
+export function recoveryReviewDetails(report){
+ const dest=report.fullDestinations??report.destinations;
+ const blocked=new Map((report.finalReview?.dependencies??[]).filter(r=>r.status!=='self-contained-by-format').map(r=>[r.fileKey,'Slicer dependency verification: '+(r.basis??'Unverified slicer format or dependencies')]));
+ for(const x of report.audit?.existingDestinations??[])if(!['absent','identical'].includes(x.status))blocked.set(x.fileKey??x.extractedName,'Destination conflict: '+x.status);
+ for(const m of report.finalReview?.libraryComparison?.matches??[])for(const r of m.matchingFiles??[])blocked.set(r.fileKey,'Cross-bundle identical file requires review');
+ for(const m of report.finalReview?.crossBundle?.candidates??[])for(const r of dest?.results??[])if(r.modelId===m.modelId)blocked.set(r.fileKey??r.extractedName,'Cross-bundle model identity requires review');
+ const withheld=report.destinations?.withheld??dest?.results?.filter(r=>r.destinationStatus==='review'||blocked.has(r.fileKey??r.extractedName)).map(r=>({...r,withheldReason:blocked.get(r.fileKey??r.extractedName)}))??[];
+ const completion=report.finalReview?.completion;
+ return {withheld:withheld.map(r=>({filename:r.originalPath,source:r.sourceFilename,reason:r.withheldReason||[...new Set([...(r.reasons??[]),...(r.destinationReasons??[])].filter(x=>x!=='File classification requires review'))].join('; ')||(r.publicationChecks?.length?'Slicer dependency verification withheld in this run; retry to recheck.':'Unresolved file placement'),kind:r.kind,model:r.model,material:r.material,scale:r.scale,variant:r.variant})),missingContent:(completion?.missingContent??[]).filter(r=>!r.originalPath),optionalRecovery:(completion?.optionalRecovery??[]).filter(r=>!r.originalPath)};
+}

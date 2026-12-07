@@ -93,5 +93,26 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false}={})
   const x=match[0];mixedMaterialResolved=true;
   return {...r,modelId:x.modelId,model:x.model,group:x.group,material:x.material,scale:x.scale,variant:x.variant,role:'print',status:'classified',reasons:[],confirmedFilenameAliases:x.confirmedFilenameAliases,evidence:[...(x.evidence??[]),'Verified identical individual FDM member in mixed-material aggregate'],mixedMaterialEvidence:{sourceId:d.id,originalPath:x.originalPath,bytes:x.bytes,sha256:x.sha256}};
  });
- return {schemaVersion:1,bundle:inspection.bundle,libraryRoot:inspection.libraryRoot,stagingDirectory:inspection.stagingDirectory,extractionDirectory:extraction.extractionDirectory,planHash:inspection.planHash,classifiedAt:new Date().toISOString(),filesVerified:results.length,...(mixedMaterialResolved?{resolveRedundantMembers:true}:{}),classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length,results,...(inspection.deferredReferences?.length?{deferredReferences:inspection.deferredReferences}:{}),issues:inspection.issues,coverageVerified:false,publicationPerformed:false};
+ // Routine embedded assets: reuse only exact verified official deliveries, or
+ // a model-named render in an independently corroborated individual folder.
+ // Never infer the identity of arbitrary images or documentation.
+ let embeddedResolved=false;
+ if(routine){
+  const originals=results;
+  const fingerprint=(a,b)=>a.bytes===b.bytes&&a.sha256===b.sha256&&Number.isSafeInteger(a.bytes)&&a.bytes>0&&/^[a-f0-9]{64}$/.test(a.sha256??'');
+  results=originals.map(r=>{
+   const source=sources.get(r.sourceId);
+   if(r.status!=='review'||!['image','documentation'].includes(r.kind)||!source?.contexts.every(c=>['individual','bundle-archive','category-archive'].includes(c.kind)))return r;
+   const leaf=nameOnly(r.originalPath);
+   const matching=originals.filter(x=>x.sourceId!==r.sourceId&&x.status==='classified'&&fingerprint(r,x)&&(r.kind==='documentation'&&x.modelId==='@bundle-supplement'&&x.role==='supplement'&&leaf.toLowerCase()===nameOnly(x.originalPath).toLowerCase()||r.kind==='image'&&x.role==='reference'&&r.modelId&&x.modelId===r.modelId&&leaf.split('.').at(-1).toLowerCase()===nameOnly(x.originalPath).split('.').at(-1).toLowerCase()));
+   if(matching.length===1){const x=matching[0];embeddedResolved=true;return {...r,modelId:x.modelId,model:x.model,group:x.group,role:x.role,material:x.material,scale:x.scale,variant:x.variant,status:'classified',reasons:[],evidence:[...x.evidence,'Byte-identical embedded copy of verified official asset'],embeddedAssetEvidence:{sourceId:x.sourceId,sha256:x.sha256}};}
+   if(r.kind!=='image'||!r.modelId||!r.confirmedFilenameAliases?.some(a=>aliasKey(a)===aliasKey(memberLabel(leaf))))return r;
+   const folders=r.originalPath.split('/').slice(0,-1);const parent=folders.join('/');
+   const delivery=plan.rows.filter(x=>folders.some(f=>aliasKey(f)===aliasKey(x.filename.replace(/\.[^.]+$/,'')))&&x.contexts.some(c=>c.kind==='individual'&&c.modelId===r.modelId&&c.material==='FDM')&&(x.id===source.id||source.proposedCoverage?.includes(x.id)||plan.rows.find(p=>p.id===source.id)?.proposedCoverage?.includes(x.id)));
+   const sibling=originals.some(x=>x.sourceId===r.sourceId&&x.status==='classified'&&x.role==='print'&&x.modelId===r.modelId&&x.material==='FDM'&&x.originalPath.split('/').slice(0,-1).join('/')===parent);
+   if(delivery.length!==1||!sibling)return r;
+   embeddedResolved=true;return {...r,role:'reference',status:'classified',reasons:[],referenceLabel:'FDM',evidence:[...r.evidence,'Model-named FDM reference in corroborated official delivery folder']};
+  });
+ }
+ return {schemaVersion:1,bundle:inspection.bundle,libraryRoot:inspection.libraryRoot,stagingDirectory:inspection.stagingDirectory,extractionDirectory:extraction.extractionDirectory,planHash:inspection.planHash,classifiedAt:new Date().toISOString(),filesVerified:results.length,...((mixedMaterialResolved||embeddedResolved)?{resolveRedundantMembers:true}:{}),classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length,results,...(inspection.deferredReferences?.length?{deferredReferences:inspection.deferredReferences}:{}),issues:inspection.issues,coverageVerified:false,publicationPerformed:false};
 }

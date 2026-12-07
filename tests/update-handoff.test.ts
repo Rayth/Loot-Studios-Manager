@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {awaitRoutineConnection} from '../src/auth-status.mjs';
+const read=(name:string)=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
+const main=read('desktop/main.mjs'),renderer=read('desktop/renderer.js');
+// Exercise the actual IPC handler with simulated ownership refresh and an empty completed-bundle scope.
+function handoff({initial='checking',after='connected',saved=true,stop=false,changeSettings=false}={}){
+ const settings={libraryRoot:'E:\\STL'},events:string[]=[];let probes=0;
+ const source=main.slice(main.indexOf('async function checkSupplierUpdates(){'),main.indexOf('async function savedSupplierUpdates()'));
+ const ctx:any={AbortController,auth:'connected',busy:false,activeBatch:null,quitting:false,trialController:null,notice:'',loadSettings:()=>changeSettings&&probes?{libraryRoot:'F:\\STL'}:settings,existsSync:()=>false,activeTransactionPath:()=>'',settingsDirectory:()=>'',sendState:()=>{},awaitRoutineConnection,delay:async()=>{},checkAuth:async()=>{probes++;events.push('probe');if(stop)ctx.trialController.abort();ctx.auth=after;},syncCatalogue:async()=>{events.push('ownership');ctx.auth=initial;return {saved,newCount:0};},withSupplier:async(fn:any)=>{assert.equal(ctx.auth,'connected');assert.ok(ctx.trialController);events.push('update');return fn({hide(){}});},loadSnapshot:()=>({rows:[]}),snapshotFingerprint:()=>'',loadUpdateReport:async()=>null,legacyQueueEvidence:()=>({inv:{bundles:[]}}),summarizeUpdateReport:(r:any)=>r,saveUpdateReport:async()=>{events.push('saved');},navigate:async()=>{},SUPPLIER_HOME:'https://app.lootstudios.com/my-loots/'};
+ const run=runInNewContext(source+'\ncheckSupplierUpdates',ctx);return {run,ctx,events};
+}
+test('supplier update waits for a positive authentication probe after ownership refresh',async()=>{const f=handoff();const result=await f.run();assert.equal(result.complete,true);assert.deepEqual(f.events,['ownership','probe','update','saved']);assert.equal(f.ctx.trialController,null);});
+test('supplier update proceeds directly if the existing probe has already connected',async()=>{const f=handoff({initial:'connected'});await f.run();assert.deepEqual(f.events,['ownership','update','saved']);});
+test('supplier update refuses real login failure, challenge or connection error',async()=>{for(const after of ['sign-in-required','unverified','error']){const f=handoff({after});await assert.rejects(f.run(),/could not be verified after ownership refresh/);assert.deepEqual(f.events,['ownership','probe']);assert.equal(f.ctx.trialController,null);}});
+test('supplier update honours cancellation during authentication handoff',async()=>{const f=handoff({stop:true});await assert.rejects(f.run(),/stopped/);assert.deepEqual(f.events,['ownership','probe']);assert.equal(f.ctx.trialController,null);});
+test('supplier update does not continue from an incomplete ownership refresh',async()=>{const f=handoff({saved:false});await assert.rejects(f.run(),/refresh incomplete/);assert.deepEqual(f.events,['ownership']);assert.equal(f.ctx.trialController,null);});
+test('supplier update stops if settings change during handoff',async()=>{const f=handoff({changeSettings:true});await assert.rejects(f.run(),/settings changed/);assert.deepEqual(f.events,['ownership','probe']);});
+function renderNotice(updateRunning:boolean){const writes:Record<string,string>={};const nodes:Record<string,any>={};const source=renderer.slice(renderer.indexOf('function browserState(s){'),renderer.indexOf('let advancedEnabled='));const ctx={lastBrowserState:null,lastAuth:'connected',lastNotice:'',messages:{connected:['Connected','Signed in']},show:(id:string,text:string)=>{writes[id]=text;},$: (id:string)=>nodes[id]??={dataset:{}},log:()=>{},working:true,trialRunning:false,updateRunning,buttons:()=>{}};const run=runInNewContext(source+'\nbrowserState',ctx);run({created:true,visible:false,loading:false,auth:'connected',notice:'Catalogue loading stalled. Retrying with browser-input scrolling; login is retained.'});return writes;}
+test('update progress is written only to update status, not normal scan status',()=>{const w=renderNotice(true);assert.match(w.updateStatus,/Catalogue loading stalled/);assert.equal(w.scanStatus,undefined);});
+test('ordinary catalogue progress still reaches its own status area',()=>{const w=renderNotice(false);assert.match(w.scanStatus,/Catalogue loading stalled/);assert.equal(w.updateStatus,undefined);});
+test('starting an update clears stale ordinary scan text',()=>{assert.match(renderer,/on\('checkUpdates'.*?show\('scanStatus',''\);show\('updateStatus'/);assert.match(renderer,/async function stageUpdate.*?show\('scanStatus',''\);try\{show\('updateStatus'/);});

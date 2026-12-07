@@ -645,11 +645,18 @@ async function processSavedBundle(raw){
 }
 async function checkSupplierUpdates(){
  const settings=loadSettings();if(!settings||busy||activeBatch)throw Error('Save storage settings and wait for the current operation.');
- const preflight=new AbortController();trialController=preflight;let synced;try{synced=await syncCatalogue();}finally{trialController=null;}if(preflight.signal.aborted)throw Error('Update check stopped after ownership refresh.');if(!synced.saved)throw Error(synced.warning||'Owned catalogue refresh incomplete. No update scan performed.');
- return withSupplier(async b=>{
+ // Retain one cancellation scope across ownership refresh, authentication handoff and update scan.
+ const controller=new AbortController();trialController=controller;
+ try{
+  const synced=await syncCatalogue();
+  if(controller.signal.aborted)throw Error('Update check stopped after ownership refresh.');
+  if(!synced.saved)throw Error(synced.warning||'Owned catalogue refresh incomplete. No update scan performed.');
+  if(auth==='checking'){notice='Waiting for Loot Studios session verification after ownership refresh.';sendState();}
+  await awaitRoutineConnection({state:()=>({auth,busy,quitting:quitting||controller.signal.aborted}),probe:checkAuth,wait:delay,purpose:'supplier-update'});
+  if(controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update check stopped or settings changed after ownership refresh.');
+  return await withSupplier(async b=>{
   const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot),fp=snapshotFingerprint(snapshot),previous=await loadUpdateReport(settingsDirectory(),settings.libraryRoot),inventory=legacyQueueEvidence(settings).inv;
   const targets=snapshot.rows.filter(r=>inventory.bundles.some(e=>bundleUrl(e.url)===r.url&&e.status==='completed'));
-  const controller=new AbortController();trialController=controller;
   const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==fp||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update check stopped or settings changed.');};
   const report={schemaVersion:1,libraryRoot:settings.libraryRoot,checkedAt:new Date().toISOString(),newCount:synced.newCount??0,rows:[],complete:false};
   try{b.hide();for(const r of targets){guard();notice=`Checking supplier updates ${report.rows.length+1}/${targets.length}: ${r.title}`;sendState();let row={...(previous?.rows?.find(x=>x.url===r.url)??{}),url:r.url,title:r.title,status:'needs-review'};delete row.error;delete row.change;delete row.remote;delete row.capture;
@@ -670,8 +677,9 @@ async function checkSupplierUpdates(){
    }catch(e){guard();row.status='needs-review';row.error=updateError(e);}
    report.rows.push(row);
   }report.complete=true;return summarizeUpdateReport(report);
-  }finally{trialController=null;if(!report.complete){const seen=new Set(report.rows.map(r=>r.url));for(const r of targets.filter(x=>!seen.has(x.url)))report.rows.push({...(previous?.rows?.find(x=>x.url===r.url)??{}),url:r.url,title:r.title,status:'needs-review',error:'Not checked in this scan.'});}await saveUpdateReport(settingsDirectory(),settings.libraryRoot,report);try{await navigate(b,SUPPLIER_HOME);}catch{}notice=report.complete?'Supplier update scan finished. No permanent files changed.':'Supplier update scan interrupted; partial observations saved.';}
+  }finally{if(!report.complete){const seen=new Set(report.rows.map(r=>r.url));for(const r of targets.filter(x=>!seen.has(x.url)))report.rows.push({...(previous?.rows?.find(x=>x.url===r.url)??{}),url:r.url,title:r.title,status:'needs-review',error:'Not checked in this scan.'});}await saveUpdateReport(settingsDirectory(),settings.libraryRoot,report);try{await navigate(b,SUPPLIER_HOME);}catch{}notice=report.complete?'Supplier update scan finished. No permanent files changed.':'Supplier update scan interrupted; partial observations saved.';}
  });
+ }finally{if(trialController===controller)trialController=null;sendState();}
 }
 async function savedSupplierUpdates(){const s=loadSettings();return s?summarizeUpdateReport(await loadUpdateReport(settingsDirectory(),s.libraryRoot)):null;}
 async function stageSupplierUpdate(raw,deep=false){

@@ -39,21 +39,26 @@ export function classifyAuth(raw,evidence={}) {
   return 'checking';
 }
 
-// A routine plan returns to My Loots, which resets the connection state.
-// Wait for the normal authenticated-page probe, never infer login from a plan.
-export async function awaitRoutineConnection({state,probe,wait,attempts=30,interval=400}) {
-  for(let i=0;i<=attempts;i++) {
+// A supplier navigation can reset connection state before the next operation.
+// Wait for positive evidence; never infer login from a successful preceding scan.
+export async function awaitRoutineConnection({state,probe,wait,attempts=30,interval=400,purpose='routine'}) {
+  const update=purpose==='supplier-update';
+  const changed=update?'Supplier update check stopped or another operation started during authentication handoff.':'Supplier operation changed during routine handoff.';
+  const unverified=update?'Loot Studios session could not be verified after ownership refresh. Open the supplier browser to check your sign-in, then retry Check for Updates.':'Loot Studios session could not be verified after plan generation. Open the supplier browser to check your sign-in, then preview the routine queue again.';
+  const timedOut=update?'Loot Studios authentication check did not finish after ownership refresh. Check the connection and retry Check for Updates.':'Loot Studios authentication check did not finish after plan generation. Check the connection and preview the routine queue again.';
+  const verified=()=>{
     const current=state();
-    if(current.busy||current.quitting)throw Error('Supplier operation changed during routine handoff.');
-    if(current.auth==='connected')return;
-    if(current.auth!=='checking')throw Error('Loot Studios session could not be verified after plan generation. Open the supplier browser to check your sign-in, then preview the routine queue again.');
+    if(current.busy||current.quitting)throw Error(changed);
+    if(current.auth==='connected')return true;
+    if(current.auth!=='checking')throw Error(unverified);
+    return false;
+  };
+  for(let i=0;i<=attempts;i++) {
+    if(verified())return;
     if(i===attempts)break;
     await probe();
-    const checked=state();
-    if(checked.busy||checked.quitting)throw Error('Supplier operation changed during routine handoff.');
-    if(checked.auth==='connected')return;
-    if(checked.auth!=='checking')throw Error('Loot Studios session could not be verified after plan generation. Open the supplier browser to check your sign-in, then preview the routine queue again.');
+    if(verified())return;
     await wait(interval);
   }
-  throw Error('Loot Studios authentication check did not finish after plan generation. Check the connection and preview the routine queue again.');
+  throw Error(timedOut);
 }

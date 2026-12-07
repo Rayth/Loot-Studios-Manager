@@ -52,3 +52,10 @@ test('approved categories cannot hide missing dates or overwrite conflicting sav
  assert.equal(e.rows[1].category,'Special Projects');assert.equal(e.rows[1].legacyStatus,'completed');assert.equal(e.rows[1].metadataReviewRequired,true);
  assert.ok(e.rows[1].classification.reasons.includes('Supplier category differs from saved category'));
 });
+test('WordPress listing cover survives verified card evidence, enrichment and saved catalogue rescan',()=>{
+ const {scan,data}=fixture();const cover='https://app.lootstudios.com/wp-content/uploads/2026/07/Banner_Capa_Bundle_Tidal_1280x720_2.jpg';
+ scan.cardDates=cardDateEvidence({cards:[{url:a,releaseLabels:['August, 2026'],coverURL:cover},{url:b,releaseLabels:['August, 2026']}]},[a,b]);
+ const enriched=enrichCatalogue(data,scan,evidence([['Subscription','Fantasy'],['Freebie']]),root);
+ assert.equal(enriched.rows[0].coverURL,cover);assert.equal(enrichmentSummary(enriched).coversConfirmed,1);
+ const next=buildSnapshot(scan,new Map(),'next',enriched);assert.equal(next.rows[0].coverURL,cover);
+});

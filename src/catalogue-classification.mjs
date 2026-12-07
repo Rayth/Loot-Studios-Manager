@@ -1,6 +1,8 @@
 import { bundleUrl, classificationFilters } from './supplier-catalogue.mjs';
 import { classifyRow, releaseMonth } from './classification.mjs';
 import { destinationRule } from './destination-rules.mjs';
+import { approvedCoverURL } from './bundle-cover-url.mjs';
+export { approvedCoverURL } from './bundle-cover-url.mjs';
 
 const unique=a=>[...new Set(a)];
 const exactMonth=s=>typeof s==='string'&&/^[A-Za-z]+,?\s+20\d{2}$/.test(s.trim())?releaseMonth(s.replace(',', '')):null;
@@ -16,7 +18,6 @@ export function cardReleaseMonth(card){
  const dates=unique(values.filter(Boolean));
  return values.some(v=>!v)||dates.length!==1?null:dates[0];
 }
-export function approvedCoverURL(raw){try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname==='assets.loot-studios.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&/\.(png|jpe?g|webp)$/i.test(u.pathname)?u.href:null;}catch{return null;}}
 export function cardDateEvidence(raw,urls){
  const expected=new Set(urls.map(bundleUrl));const seen=new Set();const rows=[];
  if(!Array.isArray(raw?.cards))return {complete:false,rows:[],confirmed:0};

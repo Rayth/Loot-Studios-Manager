@@ -1,6 +1,7 @@
+import { approvedCoverURL } from './bundle-cover-url.mjs';
 // Read-only diagnostic for the observed My Loots card structure. No request
 // interception, credentials, storage inspection, or raw HTML is returned.
-export function inspectCatalogueMetadata(){
+export function inspectCatalogueMetadata(approveCover=approvedCoverURL){
  const origin='https://app.lootstudios.com';
  if(location.origin!==origin||!/^\/my-loots\/?$/.test(location.pathname))return {error:'Not on My Loots.'};
  if(/just a moment|attention required|access denied|verify you are human/i.test(document.title)||document.querySelector('#challenge-form,#cf-challenge-running,iframe[src*="challenges.cloudflare.com"],input[type="password"]'))return {error:'Supplier page not verified.'};
@@ -28,16 +29,21 @@ export function inspectCatalogueMetadata(){
   }
   const releaseLabels=elements.filter(e=>classes(e).includes('bndDate')&&visible(e)).map(text).filter(t=>/^[A-Za-z]+,?\s+20\d{2}$/.test(t));
   const coverURLs=new Set();for(const node of card.querySelectorAll('.listingItemImage.bundle-image')){
-   const candidates=[...node.querySelectorAll('img')].map(img=>img.currentSrc||img.src);
-   if(node.tagName==='IMG')candidates.push(node.currentSrc||node.src);
-   const bg=getComputedStyle(node).backgroundImage??'';for(const match of bg.matchAll(/url\(["']?([^"')]+)["']?\)/g))candidates.push(match[1]);
-   for(const raw of candidates)try{const u=new URL(raw,origin);if(u.protocol==='https:'&&u.hostname==='assets.loot-studios.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&/\.(png|jpe?g|webp)$/i.test(u.pathname))coverURLs.add(u.href);}catch{}
+   const images=[...node.querySelectorAll('img')];if(node.tagName==='IMG')images.unshift(node);
+   for(const img of images){
+    // currentSrc represents the actually selected responsive resource. If a
+    // lazy-loaded placeholder is not an official image, try the declared URL.
+    const candidates=[img.currentSrc,img.getAttribute?.('data-src'),img.getAttribute?.('data-lazy-src'),img.src,img.getAttribute?.('src')];
+    const cover=candidates.map(raw=>approveCover(raw,origin)).find(Boolean);if(cover)coverURLs.add(cover);
+   }
+   // Some older cards use a CSS background rather than an img element.
+   if(!images.length||!coverURLs.size){const bg=getComputedStyle(node).backgroundImage??'';for(const match of bg.matchAll(/url\(["']?([^"')]+)["']?\)/g)){const cover=approveCover(match[1],origin);if(cover)coverURLs.add(cover);}}
   }
   cards.push({url:urls[0],classes:classes(card),labels,attributes,dateFragments,releaseLabels,...(coverURLs.size===1?{coverURL:[...coverURLs][0]}:{})});
  }
  return {cardCount:cards.length,filterControls,cards};
 }
-export const catalogueMetadataScript=()=>`(${inspectCatalogueMetadata.toString()})()`;
+export const catalogueMetadataScript=()=>`(${inspectCatalogueMetadata.toString()})(${approvedCoverURL.toString()})`;
 // Choose representative card diagnostics using existing categories only as
 // sample-selection labels, not as evidence of a supplier classification.
 export function catalogueMetadataReport(evidence,verifiedUrls,legacy){

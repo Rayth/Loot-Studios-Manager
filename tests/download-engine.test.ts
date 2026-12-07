@@ -18,3 +18,16 @@ test('disk space failure does not create a file',()=>fixture(async dir=>{const r
 test('report has no signed URLs and no publication claim',()=>fixture(async dir=>{const report=await runTrial(data(),dir,opts);assert.equal(report.verified,1);assert.equal(report.coverageVerified,false);assert.equal(report.publicationPerformed,false);assert.ok(!(await readFile(join(dir,'trial-report.json'),'utf8')).includes('PRIVATE'));}));
 test('cancelled trial does not start transfers',()=>fixture(async dir=>{const c=new AbortController();c.abort();const report=await runTrial(data(),dir,{...opts,signal:c.signal});assert.equal(report.notAttempted,1);assert.equal(report.verified,0);}));
 test('PDF and PNG envelope checks reject HTML and truncated files',()=>fixture(async dir=>{const file=join(dir,'x.part');await writeFile(file,'<html>not a PDF</html>');await assert.rejects(validateFile(file,'.pdf'));await assert.rejects(validateFile(file,'.png'));await writeFile(file,'%PDF-1.4\nexample\n%%EOF\n');assert.equal(await validateFile(file,'.pdf'),'PDF envelope checked');const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');await writeFile(file,png);assert.equal(await validateFile(file,'.png'),'PNG envelope checked');}));
+test('live WordPress cover URL is planned, privately mapped and transferred with verification',()=>fixture(async dir=>{
+ const cover='https://app.lootstudios.com/wp-content/uploads/2026/07/Banner_Capa_Bundle_Tidal_1280x720_2.jpg';
+ const p=privatePlan({...raw,bundle_cover:cover},url),r=p.plan.rows.find(r=>r.contexts[0].asset==='bundle-cover');assert.ok(r);assert.equal(r.host,'app.lootstudios.com');assert.equal(p.urls.get(r.id),cover);assert.equal(r.selection,'selected');
+ const jpeg=Buffer.from([255,216,255,224,0,16,74,70,73,70,0,1,1,0,0,1,0,1,0,0,255,217]);
+ const result=await transfer(r,p.urls.get(r.id),dir,{checkSpace:async()=>{},fetcher:async u=>{assert.equal(u,cover);return new Response(jpeg,{headers:{'content-type':'image/jpeg','content-length':String(jpeg.length)}});}});
+ assert.equal(result.status,'verified-transfer');assert.equal(result.sha256,createHash('sha256').update(jpeg).digest('hex'));
+}));
+test('app-origin allowlist is limited to unsigned uploads image paths; ordinary archives stay restricted',()=>{
+ for(const bad of ['https://app.lootstudios.com/wp-admin/image.jpg','https://app.lootstudios.com/wp-content/uploads/file.zip','https://app.lootstudios.com/wp-content/uploads/image.jpg?token=PRIVATE','https://app.lootstudios.com/wp-content/uploads/a%2fb.jpg','https://app.lootstudios.com/wp-content/uploads/../image.jpg','https://app.lootstudios.com.evil.example/wp-content/uploads/image.jpg']){
+  assert.throws(()=>approvedUrl(bad));assert.throws(()=>privatePlan({...raw,bundle_cover:bad},url));
+ }
+ const badArchive=structuredClone(raw);badArchive.groups[0].items[0].links[0].unsupported='https://app.lootstudios.com/wp-content/uploads/hero.zip';assert.throws(()=>privatePlan(badArchive,url));
+});

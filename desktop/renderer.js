@@ -1,5 +1,6 @@
 const api=window.stlManager,$=id=>document.getElementById(id);
 const show=(id,message)=>{$(id).textContent=message;};
+api.appVersion().then(version=>show('appVersion','v'+version)).catch(()=>show('appVersion','Version unavailable'));
 let routineQueue=null,operationProgressTarget=null,auditRunning=false;
 let logRenderPending=false;
 function renderLog(){if($('activityPage').hidden||logRenderPending)return;logRenderPending=true;requestAnimationFrame(()=>{logRenderPending=false;if($('activityPage').hidden)return;$('console').textContent=logLines.join('\n');if($('autoScroll').checked)$('console').scrollTop=$('console').scrollHeight;});}

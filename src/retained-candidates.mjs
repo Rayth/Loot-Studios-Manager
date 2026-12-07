@@ -27,6 +27,31 @@ export async function stageRetainedCandidates(target,options){
  return {directory,reused:false,transferred:0,copied:results.length,sourceDirectories:[...new Set(sources.map(s=>s.dir))]};
 }
 
+// For a newly authorised routine plan with no compatible checkpoint, seed a
+// separate trial with matching verified delivery identities. Never rebind an
+// incompatible old report, carry failed/partial evidence over, or overwrite
+// its archives. Fresh classification uses only the new plan and its contexts.
+export async function seedRoutineTrial(target,options){
+ const roots=await safeTrialRoots(options.downloadRoot,options.libraryRoot),selected=target.rows.filter(r=>r.selection==='selected');
+ if(target.recoveryScope||target.comparisonScope||target.completionScope||target.updateScope||!selected.length||new Set(selected.map(r=>r.id)).size!==selected.length)throw Error('Invalid routine staging scope.');
+ const eligible=[];const {diagnosticTrialCleaned}=await import('./diagnostic-cleanup.mjs');
+ for(const e of await readdir(roots.downloadRoot,{withFileTypes:true})){
+  options.guard?.();if(!e.isDirectory()||!/^stl-trial-[A-Za-z0-9]+$/.test(e.name))continue;const dir=join(roots.downloadRoot,e.name);
+  try{const cp=await checkpoint(dir,roots);if(cp.bundle===target.bundle&&!(await diagnosticTrialCleaned(dir,cp)))eligible.push({dir,cp});}catch{/* Unknown or cleaned trials remain untouched. */}
+ }
+ const sources=[];
+ for(const row of selected){options.guard?.();const candidates=[];for(const {dir,cp} of eligible){const r=cp.results.find(x=>x.id===row.id&&x.filename===row.filename&&x.stagedName===stagedName(row)&&x.status==='verified-transfer');if(!r)continue;try{options.progress?.({filename:row.filename});const v=await reuseVerified(row,r,dir,options);if(v)candidates.push({dir,record:v});}catch{/* Invalid bytes are never reused. */}}
+  // If retained copies disagree, obtain the currently advertised delivery
+  // instead of arbitrarily choosing an older version.
+  if(candidates.length&&new Set(candidates.map(c=>c.record.sha256)).size===1)sources.push({row,...candidates[0]});
+ }
+ if(!sources.length)return null;
+ options.guard?.();const directory=await createTrialDirectory(roots.downloadRoot,roots.libraryRoot),results=[];
+ for(const s of sources){options.guard?.();options.progress?.({filename:s.row.filename});await copyFile(join(s.dir,stagedName(s.row)),join(directory,stagedName(s.row)),constants.COPYFILE_EXCL);const verified=await reuseVerified(s.row,s.record,directory,options);if(!verified)throw Error('Copied routine archive failed verification.');results.push({...verified,retainedFrom:s.dir});}
+ options.guard?.();const cp={schemaVersion:1,bundle:target.bundle,startedAt:new Date().toISOString(),stagingDirectory:directory,libraryRoot:roots.libraryRoot,planHash:hash(target),selected:selected.length,coverageVerified:false,publicationPerformed:false,issues:target.issues,results};await writeFile(join(directory,'recovery-checkpoint.json'),JSON.stringify(cp,null,2)+'\n',{flag:'wx'});
+ return {directory,verified:results.length,selected:selected.length,legacy:false,seeded:true};
+}
+
 // Reuse every compatible diagnostic comparison from the earlier catalogue.
 // Match the actual comparison plan hash (not merely its source IDs). Preserve
 // all diagnostic archives; this operation only validates them.

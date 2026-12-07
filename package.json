@@ -1,6 +1,6 @@
 {
   "name": "stl-library-manager",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -65,5 +65,8 @@
       "runAfterFinish": true
     },
     "publish": null
+  },
+  "author": {
+    "name": "STL Library Manager maintainers"
   }
 }

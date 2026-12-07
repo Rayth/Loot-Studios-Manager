@@ -1,0 +1,29 @@
+# Loot Studios Library Manager 1.0.0
+
+Stable source release — 7 December 2026
+
+Independent Windows x64 desktop manager for model bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios.
+
+## Included
+
+- Owned bundle discovery, persistent catalogue, exclusions, queue and automatic plan refresh.
+- Bulk-first downloads with integrity checks, targeted recovery, SHA-256 verification and organised permanent storage.
+- Independent publication of safe files; unresolved required content remains in Recovery. Missing optional images, covers and supplementary assets are separately tracked.
+- In-app classification decisions for verified files, reuse of compatible staging and prior permanent placements, guarded transactions and cleanup.
+- Content-aware bundle updates and verified redundant freebie/reward supersession; no automatic deletion of unique or unverified content.
+- FDM 3MF and Resin workflows, hash-based redundant asset handling, preservation of distinct FDM references, actual withholding reasons in Review.
+- Custom Windows icon and per-user NSIS installer preserving application data and the separately configured model library.
+
+## Changes from RC2
+
+The accepted RC2 processing engine, desktop runtime, icons, application ID, data paths, dependency ranges and installer behaviour are unchanged. The version is now 1.0.0, with neutral independent-project author metadata and stable-release documentation. The release packaging tests assert the stable version and metadata.
+
+## Acceptance and limitations
+
+RC2 passed the user's reported live Windows acceptance. The stable source is separately regression-tested; its Windows installer must be built and smoke-tested locally. Node.js 24+ is required for building from source, not for running the installed application. 7-Zip is required separately.
+
+The app is unsigned; the project attribution is not a verified publisher. ASAR remains disabled to preserve the accepted runtime layout. The known development-tool advisories are not resolved by this release. No forced dependency downgrade or untested override is included. Verify the installed package contents, audit the actual build dependencies and establish a trusted signing process before broad distribution. Format-level 3MF verification does not prove a functional slicer import. Supplier-specific content can remain in recovery; a full catalogue download is not claimed. The visual Library browser is planned for a later version.
+
+## Upgrade
+
+Keep all existing library, application data and staging. Close the running application, extract this source over the source directory (not the model library), retain the accepted lockfile, install development dependencies, run tests and build the Windows installer. Install into the existing application installation directory. See README.md for commands and acceptance checks.

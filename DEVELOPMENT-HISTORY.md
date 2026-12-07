@@ -596,3 +596,7 @@ Alternative category/bundle archives are not mandatory transfers if their advert
 ## v1.0.0 Release Candidate 2
 
 Fix the verified Izat’al & Bahamut Breath Weapon Head RC1 regression. The supplied evidence replays as 87 verified members, 73 placements, 14 accounted redundant members, no required recovery and one optional supplementary inspection. Recovery preserves the 67 prior placements and adds four FDM 3MF packages and two distinct FDM images. Format-level dependency policy is not a functional slicer test. Known routine reports and publication journals remain intact during diagnostic cleanup. All 595 automated tests passed; Windows installer rebuild and live supplier acceptance remain pending. No dependency or installer configuration changes.
+
+## v1.0.0 Stable
+
+RC2 live Windows acceptance was reported successful by the user on 7 December 2026. Stable release preparation freezes the accepted RC2 engine and desktop runtime; only package version, neutral project author metadata, release packaging test expectations and documentation change. The ASAR review retains the accepted unpacked layout because direct TypeScript imports and file URL/preload handling require packaged runtime acceptance before a layout change. No dependency version changes or forced audit fixes. No code signing credentials are supplied. Final Windows installer build and smoke test are pending.

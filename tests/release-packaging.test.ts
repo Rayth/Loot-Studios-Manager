@@ -4,8 +4,8 @@ import {readFileSync,existsSync} from 'node:fs';
 const read=(path:string)=>readFileSync(new URL('../'+path,import.meta.url));
 const pkg=JSON.parse(read('package.json').toString());
 const main=read('desktop/main.mjs').toString();
-test('release candidate installer is isolated from user library and preserves app data',()=>{
- assert.match(pkg.version,/^1\.0\.0-rc\.\d+$/);
+test('stable release installer is isolated from user library and preserves app data',()=>{
+ assert.equal(pkg.version,'1.0.0');
  assert.equal(pkg.build.nsis.deleteAppDataOnUninstall,false);
  assert.equal(pkg.build.nsis.perMachine,false);
  assert.equal(pkg.build.publish,null);
@@ -29,4 +29,14 @@ test('application icon is a valid multiresolution Windows icon and is wired to w
  assert.equal([...main.matchAll(/new BrowserWindow\(\{icon:applicationIcon/g)].length,2);
  assert.match(main,/new Notification\(\{icon:applicationIcon/);
  assert.ok(main.includes(`app.setAppUserModelId('${pkg.build.appId}')`));
+});
+
+test('stable release identifies the independent project without adding runtime dependencies or publication credentials',()=>{
+ assert.equal(pkg.author.name,'STL Library Manager maintainers');
+ assert.equal(pkg.private,true);
+ assert.deepEqual(Object.keys(pkg.dependencies??{}),[]);
+ assert.equal(pkg.build.publish,null);
+ assert.equal(pkg.build.appId,'org.stllibrarymanager.desktop');
+ assert.equal(pkg.build.win.artifactName,'Loot-Studios-Library-Manager-${version}-Windows-${arch}-Setup.${ext}');
+ assert.equal(pkg.build.npmRebuild,false);
 });

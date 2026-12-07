@@ -605,3 +605,7 @@ RC2 live Windows acceptance was reported successful by the user on 7 December 20
 ## 1.0.1 — Legacy aggregate-only recovery
 
 Uten Ironhearth live report: zero individual catalogue models, 25 verified STL/LYS members and one cover. Added narrowly scoped archive-evidenced single-model classification, local stable model ID, aggregate completion policy, existing-cover successor regression, and optional reference recovery. Existing modern catalogue classification and integrity gates retained.
+
+## 1.0.2 — Unscaled model and prop delivery
+
+Treat verified absent scale as a null scale (not a wildcard), omit the scale path component, and preserve it in inventory and publication metadata. Allow same-material unscaled aggregate coverage, verified exact redundant FDM copies, and no-scale review choices. Preserve conflicting-scale safeguards. Regression scenario derived from the user-provided 36 filename list; synthetic catalogue and fingerprints, not actual supplier downloads.

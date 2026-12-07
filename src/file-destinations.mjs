@@ -52,8 +52,8 @@ export function planFileDestinations(report,record){
     const distinct=r.referenceLabel==='FDM'&&report.results.some(x=>x!==r&&x.role==='reference'&&x.modelId===r.modelId&&x.referenceLabel==='FDM'&&x.sha256!==r.sha256);
     filename=component(model+(r.referenceLabel==='FDM'?' - FDM'+(distinct?' - '+r.sha256.slice(0,12):''):'')+ext);
    }else if(r.role==='print'){
-    if(!materials.has(r.material)||!/^([1-9]\d* mm|Epic Scale|Bust|Statue)$/.test(r.scale??'')||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
-    target=path.join(modelPath,r.material,r.scale,r.variant);filename=printName(r,report.bundle,model);
+    if(!materials.has(r.material)||(r.scale!==null&&!/^([1-9]\d* mm|Epic Scale|Bust|Statue)$/.test(r.scale??''))||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
+    target=path.join(modelPath,r.material,...(r.scale===null?[]:[r.scale]),r.variant);filename=printName(r,report.bundle,model);
     if(['Lychee','Chitubox','3MF'].includes(r.variant))row.publicationChecks.push('Verify slicer dependencies and safe renaming before publication');
    }else throw Error('Supplementary scope requires review');
    const proposed=path.join(target,filename);if(proposed.length>247)throw Error('Proposed path exceeds 247-character limit');

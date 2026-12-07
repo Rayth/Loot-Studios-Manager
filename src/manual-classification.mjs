@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs';
 import {join,win32} from 'node:path';
 import {memberLabel,prefixLength} from './model-aliases.mjs';
+import {explicitScaleLabels} from './organisation-policy.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const variants=['Unsupported','Presupported','Presupported Solid','Presupported Hollow','Ready to Slice','Lychee','Chitubox','3MF'];
 const fingerprint=r=>hash([r.sourceId,r.sourceSHA256,r.originalPath,r.bytes,r.sha256]);
@@ -12,7 +13,7 @@ export function classificationChoices(plan,r){
  const scopes=source.contexts.filter(c=>['individual','category-archive','bundle-archive'].includes(c.kind));
  const all=plan.rows.flatMap(s=>s.contexts.filter(c=>c.kind==='individual'));
  const entries=all.filter(c=>scopes.some(s=>s.kind==='individual'?s.modelId===c.modelId:s.kind==='category-archive'?s.group===c.group:true));
- const choices=[];for(const c of entries){if(!['Resin','FDM'].includes(c.material)||!/^([1-9]\d* mm|Epic Scale|Bust|Statue)$/.test(c.scale??''))continue;
+ const choices=[];for(const c of entries){if(c.scale===null&&(explicitScaleLabels(r.originalPath).length||explicitScaleLabels(source.filename).length))continue;if(!['Resin','FDM'].includes(c.material)||(c.scale!==null&&!/^([1-9]\d* mm|Epic Scale|Bust|Statue)$/.test(c.scale??'')))continue;
   const vv=c.variant==='Aggregate'?variants:c.variant==='Slicer (review)'?['Lychee','Chitubox']:c.variant==='Presupported'?['Presupported','Presupported Solid','Presupported Hollow','Lychee','Chitubox']:[c.variant];
   for(const variant of vv){const ext=win32.extname(r.originalPath).toLowerCase();if(!variants.includes(variant)||ext==='.lys'&&variant!=='Lychee'||['.chitu','.chitubox'].includes(ext)&&variant!=='Chitubox'||ext==='.3mf'&&variant!=='3MF'||['.stl','.obj'].includes(ext)&&['Lychee','Chitubox','3MF'].includes(variant))continue;
    if(!scopes.some(s=>(s.kind==='individual'?s.modelId===c.modelId:s.kind==='category-archive'?s.group===c.group:true)&&(!s.material||s.material===c.material||s.kind!=='individual')&&(!s.scale||s.scale===c.scale)&&(!s.variant||s.variant==='Aggregate'||s.variant===variant||s.variant==='Presupported'&&(variant.startsWith('Presupported')||['Lychee','Chitubox'].includes(variant))||s.variant==='Slicer (review)'&&['Lychee','Chitubox'].includes(variant))))continue;

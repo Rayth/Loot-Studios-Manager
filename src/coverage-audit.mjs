@@ -19,7 +19,7 @@ const matchesContextVariant=(ctx,r,source)=>ctx.variant==='Aggregate'?ctx.field=
 // or to override a specified or conflicting scale. Statue retains its existing
 // separately approved rule. This asserts delivery naming, not mesh dimensions.
 function matchesScale(ctx,r,c){
- if(r.scale===ctx.scale)return true;
+ if(r.scale===ctx.scale)return r.scale!==null||(!explicitScaleLabels(c.filename).length&&!explicitScaleLabels(r.originalPath).length&&!explicitScaleLabels(r.sourceFilename).length);
  if(ctx.scale!=null||r.sourceId!==c.id)return false;
  if(r.scale==='Statue'&&statueTitle(ctx.model))return true;
  const archive=explicitScaleLabels(c.filename),member=explicitScaleLabels(r.originalPath);

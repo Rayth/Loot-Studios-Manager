@@ -62,7 +62,7 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false,cata
   if(kind==='image'||kind==='documentation')return {...row,reasons:['Embedded reference or documentation purpose requires review']};
   row.role='print';const context=source.contexts.filter(c=>['individual','bundle-archive','category-archive'].includes(c.kind)&&(!c.modelId||c.modelId===m.modelId));const mats=uniq(context.map(c=>c.material));const scaleContext=uniq(context.map(c=>c.scale));const pathScales=explicitScaleLabels(file.originalPath);const allScales=uniq([...scaleContext,...pathScales]);
   if(mats.length===1)row.material=mats[0];else row.reasons.push('Material not uniquely confirmed');
-  if(allScales.length===1)row.scale=allScales[0];else if(!allScales.length&&statueTitle(m.model)&&directStatue(source,m)){row.scale='Statue';row.evidence.push('Official statue listing without numerical scale');}else row.reasons.push('Scale absent or conflicting');
+  if(allScales.length===1)row.scale=allScales[0];else if(!allScales.length&&statueTitle(m.model)&&directStatue(source,m)){row.scale='Statue';row.evidence.push('Official statue listing without numerical scale');}else if(!allScales.length&&context.length&&context.every(c=>c.scale===null)&&!explicitScaleLabels(source.filename).length&&(!plan.rows.some(s=>s.contexts.some(c=>c.kind==='individual'&&c.modelId===m.modelId&&mats.includes(c.material)&&c.scale!=null))||plan.rows.some(s=>s.contexts.some(c=>c.kind==='individual'&&c.modelId===m.modelId&&mats.includes(c.material)&&c.scale===null)))){row.evidence.push('No scale specified by supplier or archive member');}else row.reasons.push('Scale absent or conflicting');
   const v=variantOf(file.originalPath,kind);const cvs=uniq(context.map(c=>c.variant).filter(x=>x!=='Aggregate'&&!x.includes('(review)')));row.variant=v??(cvs.length===1?cvs[0]:null);
   const pathText=file.originalPath.replace(/[^a-z0-9]/gi,'').toLowerCase();if(/unsupported|nosupport(?:ed|s)?/.test(pathText)&&/supported|readytoslice/.test(pathText.replace(/unsupported|nosupport(?:ed|s)?/g,'')))row.reasons.push('Conflicting support labels in archive path');
   if(!row.variant)row.reasons.push('Print variant not confirmed');
@@ -82,12 +82,12 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false,cata
  // A Resin-labelled aggregate may contain an explicitly named FDM delivery
  // folder. Only a freshly verified, independently selected FDM archive with
  // an identical member (including basename) can establish that exception.
- const fdmSources=plan.rows.filter(r=>r.selection==='selected'&&r.contexts.length===1&&r.contexts[0].kind==='individual'&&r.contexts[0].material==='FDM'&&r.contexts[0].scale&&r.contexts[0].variant==='Unsupported'&&/(?:^|[_ -])FDM\.zip$/i.test(r.filename));
+ const fdmSources=plan.rows.filter(r=>r.selection==='selected'&&r.contexts.length===1&&r.contexts[0].kind==='individual'&&r.contexts[0].material==='FDM'&&r.contexts[0].variant==='Unsupported'&&/(?:^|[_ -])FDM\.zip$/i.test(r.filename));
  let mixedMaterialResolved=false;
  results=results.map(r=>{
-  const bulk=sources.get(r.sourceId);if(!bulk?.contexts?.length||!bulk.contexts.every(c=>['bundle-archive','category-archive'].includes(c.kind)&&c.material==='Resin')||r.kind!=='printable'||! /\.stl$/i.test(r.originalPath))return r;
+  const bulk=sources.get(r.sourceId);if(!bulk?.contexts?.length||!bulk.contexts.every(c=>(['bundle-archive','category-archive'].includes(c.kind)||c.kind==='individual'&&c.variant==='Aggregate'&&c.field==='all')&&c.material==='Resin')||r.kind!=='printable'||! /\.stl$/i.test(r.originalPath))return r;
   const folders=r.originalPath.split('/').slice(0,-1).map(aliasKey);
-  const possible=fdmSources.filter(d=>folders.includes(aliasKey(d.filename.replace(/\.[^.]+$/,'')))&&bulk.contexts.every(c=>(!c.group||c.group===d.contexts[0].group)&&c.scale===d.contexts[0].scale)&&variantOf(r.originalPath,r.kind)==='Unsupported');
+  const possible=fdmSources.filter(d=>folders.includes(aliasKey(d.filename.replace(/\.[^.]+$/,'')))&&bulk.contexts.every(c=>(!c.group||c.group===d.contexts[0].group)&&(!c.modelId||c.modelId===d.contexts[0].modelId)&&c.scale===d.contexts[0].scale)&&(variantOf(r.originalPath,r.kind)==='Unsupported'||d.contexts[0].scale===null&&variantOf(r.originalPath,r.kind)===null&&!/supported|readytoslice/i.test(r.originalPath.replace(/[^a-z0-9]/gi,''))));
   if(possible.length!==1)return r;
   const d=possible[0],c=d.contexts[0];const match=results.filter(x=>x.sourceId===d.id&&x.status==='classified'&&x.role==='print'&&x.modelId===c.modelId&&x.material==='FDM'&&x.scale===c.scale&&x.variant===c.variant&&x.bytes===r.bytes&&x.sha256===r.sha256&&/^[a-f0-9]{64}$/.test(x.sha256??'')&&Number.isSafeInteger(x.bytes)&&x.bytes>0&&nameOnly(x.originalPath)===nameOnly(r.originalPath));
   if(match.length!==1)return {...r,status:'review',reasons:['Explicit FDM delivery folder requires identical individual archive member']};

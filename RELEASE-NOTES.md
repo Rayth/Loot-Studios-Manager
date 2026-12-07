@@ -1,4 +1,4 @@
-# Loot Studios Library Manager 1.0.1
+# Loot Studios Library Manager 1.0.2
 
 Maintenance source release — 7 December 2026
 
@@ -13,6 +13,12 @@ Independent Windows x64 desktop manager for model bundles owned on Loot Studios.
 - Content-aware bundle updates and verified redundant freebie/reward supersession; no automatic deletion of unique or unverified content.
 - FDM 3MF and Resin workflows, hash-based redundant asset handling, preservation of distinct FDM references, actual withholding reasons in Review.
 - Custom Windows icon and per-user NSIS installer preserving application data and the separately configured model library.
+
+## Changes in 1.0.2
+
+- Accept intentionally unspecified scale, including prop deliveries, without creating a scale folder. Preserve conflicting-scale review.
+- Support unscaled bulk coverage, exact duplicate verification, FDM delivery matching, manual resolution, single-model layout validation and inventory records.
+- Regression scenario based on the 36 user-reported prop filenames; archive bytes and catalogue metadata are synthetic, not a live supplier replay.
 
 ## Changes in 1.0.1
 

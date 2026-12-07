@@ -85,7 +85,13 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false,cata
  const fdmSources=plan.rows.filter(r=>r.selection==='selected'&&r.contexts.length===1&&r.contexts[0].kind==='individual'&&r.contexts[0].material==='FDM'&&r.contexts[0].variant==='Unsupported'&&/(?:^|[_ -])FDM\.zip$/i.test(r.filename));
  let mixedMaterialResolved=false;
  results=results.map(r=>{
-  const bulk=sources.get(r.sourceId);if(!bulk?.contexts?.length||!bulk.contexts.every(c=>(['bundle-archive','category-archive'].includes(c.kind)||c.kind==='individual'&&c.variant==='Aggregate'&&c.field==='all')&&c.material==='Resin')||r.kind!=='printable'||! /\.stl$/i.test(r.originalPath))return r;
+  const bulk=sources.get(r.sourceId);
+  // A shared aggregate URL can have both a Resin bundle context and an
+  // unlabelled category context. The latter is not conflicting material
+  // evidence; require an explicit Resin context and only aggregate contexts.
+  // The independent FDM folder, scope, filename and digest checks below still
+  // apply, including when the supplier lists distinct Resin and FDM models.
+  if(!bulk?.contexts?.length||!bulk.contexts.some(c=>c.material==='Resin')||!bulk.contexts.every(c=>(['bundle-archive','category-archive'].includes(c.kind)||c.kind==='individual'&&c.variant==='Aggregate'&&c.field==='all')&&(c.material==='Resin'||c.material===null&&c.kind==='category-archive'&&c.variant==='Aggregate'&&c.field==='all'&&c.group))||r.kind!=='printable'||! /\.stl$/i.test(r.originalPath))return r;
   const folders=r.originalPath.split('/').slice(0,-1).map(aliasKey);
   const possible=fdmSources.filter(d=>folders.includes(aliasKey(d.filename.replace(/\.[^.]+$/,'')))&&bulk.contexts.every(c=>(!c.group||c.group===d.contexts[0].group)&&(!c.modelId||c.modelId===d.contexts[0].modelId)&&c.scale===d.contexts[0].scale)&&(variantOf(r.originalPath,r.kind)==='Unsupported'||d.contexts[0].scale===null&&variantOf(r.originalPath,r.kind)===null&&!/supported|readytoslice/i.test(r.originalPath.replace(/[^a-z0-9]/gi,''))));
   if(possible.length!==1)return r;

@@ -43,7 +43,8 @@ export function planFileDestinations(report,record){
   try{
    if(!r.modelId||!r.model)throw Error('Official model identity required');
    const model=component(r.model),group=r.group&&compact(r.group)!==compact(r.model)?component(r.group):null;
-   const modelPath=path.join(bundlePath,...(group?[group]:[]),model);
+   const legacySingle=r.modelId?.startsWith('legacy-aggregate:')&&r.evidence?.includes('Verified legacy aggregate title, archive and member identity')&&compact(r.model)===compact(record.title)&&!group;
+   const modelPath=legacySingle?bundlePath:path.join(bundlePath,...(group?[group]:[]),model);
    let target=modelPath,filename;
    if(r.role==='supplement'&&r.modelId==='@bundle-cover'&&r.model==='Bundle Cover'&&r.evidence?.includes('Official My Loots card cover')){const ext=path.extname(r.originalPath).toLowerCase();if(!/\.(png|jpe?g|webp)$/i.test(ext))throw Error('Invalid bundle cover format');target=bundlePath;filename='Bundle Cover'+ext;}else if(r.role==='supplement'&&r.modelId==='@bundle-supplement'&&r.evidence?.includes('Official supplementary PDF delivery')){if(!/\.pdf$/i.test(r.originalPath))throw Error('Invalid supplementary file format');target=path.join(bundlePath,'Supplementary');filename=component(path.basename(r.originalPath));}else if(r.role==='reference'){
     const ext=path.extname(r.originalPath);if(!/^\.(png|jpg|jpeg|webp|tif|tiff)$/i.test(ext))throw Error('Invalid reference extension');// A material-specific embedded render is separate from the official primary image.

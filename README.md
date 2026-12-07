@@ -1,4 +1,4 @@
-# Loot Studios Library Manager — 1.0.0
+# Loot Studios Library Manager — 1.0.1
 
 Independent Windows desktop application for downloading, verifying and organising bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios. The visual Library browser is reserved for a future release; this release covers library management and downloads.
 
@@ -19,9 +19,9 @@ npm test
 npm run dist:win
 ```
 
-The expected installer is `release\Loot-Studios-Library-Manager-1.0.0-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
+The expected installer is `release\Loot-Studios-Library-Manager-1.0.1-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
 
-This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR remains disabled for 1.0.0 after packaging review: the accepted RC2 uses direct TypeScript imports, local file-URL IPC sender validation and a disk-based preload/UI layout. ASAR may support these, but switching to it requires a separate packaged Windows compatibility test. Retaining the accepted layout avoids an untested runtime change; ASAR is not a security boundary. The app's existing per-user data path and supplier session partition are intentionally unchanged.
+This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR remains disabled for 1.0.1 after packaging review: the accepted RC2 uses direct TypeScript imports, local file-URL IPC sender validation and a disk-based preload/UI layout. ASAR may support these, but switching to it requires a separate packaged Windows compatibility test. Retaining the accepted layout avoids an untested runtime change; ASAR is not a security boundary. The app's existing per-user data path and supplier session partition are intentionally unchanged.
 
 ## Using the application
 
@@ -34,10 +34,12 @@ This package is source, not a prebuilt installer. The build is unsigned unless a
 
 ## Recovery and verification
 
+- Legacy aggregate-only single-model deliveries can be classified when the verified catalogue title, URL slug, archive stem and member filename independently agree. Every selected aggregate must be accounted for; ambiguous or unrelated files stay in recovery. Missing unadvertised model references are optional.
+
 - Verified FDM 3MF projects use the same format-level self-contained policy as LYS; the original package bytes are preserved. This is not a slicer import or functional test.
 - Exact embedded copies of verified official images and PDFs are deduplicated using verified size, SHA-256 and placement. Corroborated distinct FDM renders are retained alongside the primary reference image. Unidentified assets are retained for optional recovery.
 - Review shows withheld files and their actual reasons, independently of editable classification decisions.
-- To recover a partially published RC1 bundle, keep its staging and permanent data, install 1.0.0 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
+- To recover a partially published RC1 bundle, keep its staging and permanent data, install 1.0.1 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
 
 ## Data and uninstall
 

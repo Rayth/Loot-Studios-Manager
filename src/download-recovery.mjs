@@ -116,10 +116,10 @@ export async function classifyRecoveryTrial(plan,dir,extractionDirectory,options
  const actual=await fingerprint(join(extractionDirectory,r.extractedName));if(actual.bytes!==r.bytes||actual.sha256!==r.sha256||actual.crc32!==r.crc32||e.member.crc32&&actual.crc32!==e.member.crc32||!e.source.members&&actual.sha256!==e.source.sha256)throw Error('Extracted file changed or failed source verification.');
  expected.delete(key);names.add(r.extractedName);bytes+=r.bytes;options.progress?.({filename:r.originalPath});}
  if(expected.size||bytes!==doc.bytesVerified)throw Error('Extraction report totals differ from source.');
- let result=classifyExtracted(inspection,doc,plan,{routine:options.allowPartial===true});if(options.classificationDecisions?.length){const {applyClassificationDecisions}=await import('./manual-classification.mjs');result=applyClassificationDecisions(plan,result,options.classificationDecisions);}await saveJSON(extractionDirectory,'classification-report.json',result);return result;
+ let result=classifyExtracted(inspection,doc,plan,{routine:options.allowPartial===true,catalogue:options.catalogue??null});if(options.classificationDecisions?.length){const {applyClassificationDecisions}=await import('./manual-classification.mjs');result=applyClassificationDecisions(plan,result,options.classificationDecisions);}await saveJSON(extractionDirectory,'classification-report.json',result);return result;
 }
 export async function planRecoveryDestinations(plan,dir,extractionDirectory,record,options={}){
- const report=await classifyRecoveryTrial(plan,dir,extractionDirectory,options);
+ const report=await classifyRecoveryTrial(plan,dir,extractionDirectory,{...options,catalogue:record});
  const {planFileDestinations}=await import('./file-destinations.mjs');
  const result=planFileDestinations(report,record);await saveJSON(extractionDirectory,'destination-plan.json',result);return result;
 }
@@ -131,7 +131,7 @@ export async function auditRecoveryDestinations(plan,dir,extractionDirectory,rec
 
 // Revalidate both separately bound trials before combining their classifications.
 export async function integrateRecoveryTrials(plan,baseAudit,baseDir,baseExtraction,recoveryPlan,recoveryDir,recoveryExtraction,record,options={}){
- let base=await classifyRecoveryTrial(plan,baseDir,baseExtraction,options);
+ let base=await classifyRecoveryTrial(plan,baseDir,baseExtraction,{...options,catalogue:record});
  if(options.resolveBase)base=await options.resolveBase(base);
  const recovered=await classifyRecoveryTrial(recoveryPlan,recoveryDir,recoveryExtraction,options);
  const {integrateClassifications}=await import('./recovered-integration.mjs');

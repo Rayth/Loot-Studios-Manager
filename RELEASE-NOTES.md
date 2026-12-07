@@ -1,6 +1,6 @@
-# Loot Studios Library Manager 1.0.0
+# Loot Studios Library Manager 1.0.1
 
-Stable source release — 7 December 2026
+Maintenance source release — 7 December 2026
 
 Independent Windows x64 desktop manager for model bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios.
 
@@ -14,7 +14,15 @@ Independent Windows x64 desktop manager for model bundles owned on Loot Studios.
 - FDM 3MF and Resin workflows, hash-based redundant asset handling, preservation of distinct FDM references, actual withholding reasons in Review.
 - Custom Windows icon and per-user NSIS installer preserving application data and the separately configured model library.
 
-## Changes from RC2
+## Changes in 1.0.1
+
+- Correctly classify verified legacy aggregate-only single-model archives whose title, slug, archive and member names agree. No synthetic supplier ID is claimed; the model uses a scoped local identity.
+- Complete aggregate-only delivery coverage without requiring nonexistent individual catalogue entries; unmatched and unverified files remain withheld.
+- Preserve a previously published cover and recover model files without changing its destination.
+- Suppress the generic supplementary inspection warning when the inspection is complete and confirms zero controls.
+- Retain the existing ASAR, dependency and installer configuration.
+
+## Changes from RC2 to 1.0.0
 
 The accepted RC2 processing engine, desktop runtime, icons, application ID, data paths, dependency ranges and installer behaviour are unchanged. The version is now 1.0.0, with neutral independent-project author metadata and stable-release documentation. The release packaging tests assert the stable version and metadata.
 

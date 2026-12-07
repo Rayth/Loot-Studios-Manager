@@ -1,6 +1,7 @@
 import {isWindowsMetadataPath,statueTitle,sharedVariation,explicitScaleLabels} from './organisation-policy.mjs';
 import {officialAliases,memberLabel,prefixLength,aliasKey} from './model-aliases.mjs';
 import {memberKind} from './archive-inspection.mjs';
+import {legacyAggregateIdentity} from './legacy-aggregate-identity.mjs';
 const uniq=a=>[...new Set(a.filter(Boolean))];
 const nameOnly=p=>p.split('/').at(-1);
 export const variantOf=(p,kind)=>{
@@ -39,7 +40,7 @@ function identity(file,source,plan){const direct=source.contexts.filter(c=>['ind
  return {model:null,evidence:matches.length>1?'Multiple possible model identities':'Model identity not confirmed by filename or individual context'};
 }
 const directStatue=(source,m)=>source.contexts.some(c=>c.kind==='individual'&&c.modelId===m.modelId&&statueTitle(c.model));
-export function classifyExtracted(inspection,extraction,plan,{routine=false}={}){
+export function classifyExtracted(inspection,extraction,plan,{routine=false,catalogue=null}={}){
  const sources=new Map(inspection.results.map(r=>[r.id,r]));let results=extraction.results.map(file=>{
   const source=sources.get(file.sourceId);if(!source)throw Error('Unknown extracted source.');const kind=memberKind(file.originalPath);const row={...file,kind,modelId:null,model:null,group:null,material:null,scale:null,variant:null,role:null,status:'review',reasons:[],evidence:[]};
   if(isWindowsMetadataPath(file.originalPath))return {...row,status:'excluded',role:'windows-metadata',evidence:['Owner-approved Windows thumbnail cache exclusion']};
@@ -55,7 +56,7 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false}={})
   const shared=refs.length>1?sharedVariation(plan,refs[0].modelId):null;
   if(kind==='image'&&shared?.sourceId===source.id&&file.originalPath===source.filename&&JSON.stringify(source.contexts)===JSON.stringify(plan.rows.find(r=>r.id===source.id)?.contexts))return {...row,modelId:shared.root.modelId,model:shared.root.model,group:shared.root.group,status:'classified',role:'reference',referenceModelIds:shared.ids,evidence:['Official shared reference and explicit model variation titles']};
   if(kind==='image'&&new Set(source.contexts.filter(c=>c.kind==='reference').map(c=>c.modelId)).size>1)return {...row,role:'reference',reasons:['Shared official reference requires verified placement for each listed model'],referenceModels:source.contexts.filter(c=>c.kind==='reference')};
-  const id=identity(file,source,plan);if(!id.model)return {...row,reasons:[id.evidence]};const m=id.model;row.modelId=m.modelId;row.model=m.model;row.group=m.group;row.evidence.push(id.evidence);
+  let id=identity(file,source,plan);if(!id.model&&routine&&['printable','Lychee','Chitubox'].includes(kind)){const legacy=legacyAggregateIdentity(plan,source,file,catalogue);if(legacy)id={model:legacy,evidence:'Verified legacy aggregate title, archive and member identity'};}if(!id.model)return {...row,reasons:[id.evidence]};const m=id.model;row.modelId=m.modelId;row.model=m.model;row.group=m.group;row.evidence.push(id.evidence);
   const label=memberLabel(nameOnly(file.originalPath));const proven=officialAliases(m,plan).filter(a=>prefixLength(label,[a])>0);if(proven.length)row.confirmedFilenameAliases=proven;
   if(kind==='image'&&source.contexts.some(c=>c.kind==='reference'))return {...row,status:'classified',role:'reference'};
   if(kind==='image'||kind==='documentation')return {...row,reasons:['Embedded reference or documentation purpose requires review']};

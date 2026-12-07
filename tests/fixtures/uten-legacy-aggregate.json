@@ -1,0 +1,452 @@
+{
+  "plan": {
+    "bundle": "https://app.lootstudios.com/bundle/uten-ironhearth/",
+    "modelCount": 0,
+    "counts": {
+      "candidates": 3,
+      "selected": 3,
+      "fallback": 0,
+      "alternative": 0
+    },
+    "rows": [
+      {
+        "id": "3d1fe25822855428c161d5b1",
+        "filename": "All_UtenIronhearth_32mm.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "bundle-archive",
+            "group": null,
+            "material": "Resin",
+            "scale": "32 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": []
+      },
+      {
+        "id": "1e7f2582e18dc2b3075a3e20",
+        "filename": "All_UtenIronhearth_75mm.zip",
+        "host": "old-dls.loot-studios.com",
+        "contexts": [
+          {
+            "kind": "bundle-archive",
+            "group": null,
+            "material": "Resin",
+            "scale": "75 mm",
+            "variant": "Aggregate",
+            "field": "all"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": []
+      },
+      {
+        "id": "235ecdb07f27c2d51b0f4778",
+        "filename": "Uten-Ironhearth-1.jpg",
+        "host": "app.lootstudios.com",
+        "contexts": [
+          {
+            "kind": "supplement",
+            "group": null,
+            "asset": "bundle-cover"
+          }
+        ],
+        "selection": "selected",
+        "proposedCoverage": []
+      }
+    ],
+    "issues": [
+      "Legacy aggregate-only bundle: identify models and coverage from verified archive contents.",
+      "Confirm supplementary content on the supplier page; no direct supplementary archive or PDF identified.",
+      "Proposed archive coverage is unconfirmed until extraction and verification. No transfer or publication is authorised."
+    ],
+    "previewOnly": true
+  },
+  "extraction": {
+    "schemaVersion": 1,
+    "bundle": "https://app.lootstudios.com/bundle/uten-ironhearth/",
+    "libraryRoot": "E:\\STL",
+    "stagingDirectory": "E:\\STL\\_Downloads\\stl-trial-aE2iGo",
+    "extractionDirectory": "E:\\STL\\_Downloads\\stl-trial-aE2iGo\\extracted-gvp7Kz",
+    "planHash": "189c062e8c490438ad5e5c313b1cd59c3713d882f527a159a21620439e48676a",
+    "startedAt": "2026-12-07T16:12:02.938Z",
+    "coverageVerified": false,
+    "publicationPerformed": false,
+    "finishedAt": "2026-12-07T16:12:18.877Z",
+    "extractionPerformed": true,
+    "extractionVerified": true,
+    "filesVerified": 26,
+    "bytesVerified": 395571612,
+    "archiveCRCVerified": 25,
+    "counts": {
+      "Lychee": 7,
+      "printable": 18,
+      "image": 1
+    },
+    "results": [
+      {
+        "sourceId": "3d1fe25822855428c161d5b1",
+        "sourceFilename": "All_UtenIronhearth_32mm.zip",
+        "sourceSHA256": "c771c25ff68249a059f2bb276e0bda124e8e54af06057329811d4c0c485c9fbd",
+        "originalPath": "All_UtenIronhearth_32mm/UtenIronhearth_32mm_Supported_SLICER/UtenIronhearth_32mm_Anvil_Supported.lys",
+        "extractedName": "000001.lys",
+        "kind": "Lychee",
+        "bytes": 4883854,
+        "sha256": "30528b3a74b0bce1c3b20f0629a16eed9683035e32d1768959a03b49a4c9e5a6",
+        "crc32": "551C1A14",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "551C1A14"
+      },
+      {
+        "sourceId": "3d1fe25822855428c161d5b1",
+        "sourceFilename": "All_UtenIronhearth_32mm.zip",
+        "sourceSHA256": "c771c25ff68249a059f2bb276e0bda124e8e54af06057329811d4c0c485c9fbd",
+        "originalPath": "All_UtenIronhearth_32mm/UtenIronhearth_32mm_Supported_SLICER/UtenIronhearth_32mm_Base_Supported.lys",
+        "extractedName": "000002.lys",
+        "kind": "Lychee",
+        "bytes": 5579976,
+        "sha256": "ee0c0c895255eaabd8704a48dd6f140dd7e5ce238d44117f86d932e60fb820b7",
+        "crc32": "60BDEA4A",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "60BDEA4A"
+      },
+      {
+        "sourceId": "3d1fe25822855428c161d5b1",
+        "sourceFilename": "All_UtenIronhearth_32mm.zip",
+        "sourceSHA256": "c771c25ff68249a059f2bb276e0bda124e8e54af06057329811d4c0c485c9fbd",
+        "originalPath": "All_UtenIronhearth_32mm/UtenIronhearth_32mm_Supported_SLICER/UtenIronhearth_32mm_Supported.lys",
+        "extractedName": "000003.lys",
+        "kind": "Lychee",
+        "bytes": 13061865,
+        "sha256": "a40b849419dbee7b92dc81c671b65114c6b8346a89b932591061343b99e7e08a",
+        "crc32": "74E5C8EB",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "74E5C8EB"
+      },
+      {
+        "sourceId": "3d1fe25822855428c161d5b1",
+        "sourceFilename": "All_UtenIronhearth_32mm.zip",
+        "sourceSHA256": "c771c25ff68249a059f2bb276e0bda124e8e54af06057329811d4c0c485c9fbd",
+        "originalPath": "All_UtenIronhearth_32mm/UtenIronhearth_32mm_Supported_Solid/UtenIronhearth_32mm_Anvil_Supported.stl",
+        "extractedName": "000004.stl",
+        "kind": "printable",
+        "bytes": 14190484,
+        "sha256": "2db4e63a137cb52789218eb2b021fd4354ae198a97578e92af57d1f3d0c0f3fc",
+        "crc32": "974F7659",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "974F7659"
+      },
+      {
+        "sourceId": "3d1fe25822855428c161d5b1",
+        "sourceFilename": "All_UtenIronhearth_32mm.zip",
+        "sourceSHA256": "c771c25ff68249a059f2bb276e0bda124e8e54af06057329811d4c0c485c9fbd",
+        "originalPath": "All_UtenIronhearth_32mm/UtenIronhearth_32mm_Supported_Solid/UtenIronhearth_32mm_Base_Supported.stl",
+        "extractedName": "000005.stl",
+        "kind": "printable",
+        "bytes": 16247784,
+        "sha256": "6d34e6dd3f3afaf321372bd7471853b7da5334fae2373b0255bcc111b40705db",
+        "crc32": "8B6AA0D1",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "8B6AA0D1"
+      },
+      {
+        "sourceId": "3d1fe25822855428c161d5b1",
+        "sourceFilename": "All_UtenIronhearth_32mm.zip",
+        "sourceSHA256": "c771c25ff68249a059f2bb276e0bda124e8e54af06057329811d4c0c485c9fbd",
+        "originalPath": "All_UtenIronhearth_32mm/UtenIronhearth_32mm_Supported_Solid/UtenIronhearth_32mm_Supported.stl",
+        "extractedName": "000006.stl",
+        "kind": "printable",
+        "bytes": 37504784,
+        "sha256": "01658f92f2f6127ee71af7c398723c74b4588b2cac2aed2eeb9035e2d21bd2f0",
+        "crc32": "F9507D93",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "F9507D93"
+      },
+      {
+        "sourceId": "3d1fe25822855428c161d5b1",
+        "sourceFilename": "All_UtenIronhearth_32mm.zip",
+        "sourceSHA256": "c771c25ff68249a059f2bb276e0bda124e8e54af06057329811d4c0c485c9fbd",
+        "originalPath": "All_UtenIronhearth_32mm/UtenIronhearth_32mm_UnSupported/UtenIronhearth_32mm.stl",
+        "extractedName": "000007.stl",
+        "kind": "printable",
+        "bytes": 35239984,
+        "sha256": "116b38fa123794f83642bc657d3d0f926426e8268358667658ad713fc4a35400",
+        "crc32": "55FF571A",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "55FF571A"
+      },
+      {
+        "sourceId": "3d1fe25822855428c161d5b1",
+        "sourceFilename": "All_UtenIronhearth_32mm.zip",
+        "sourceSHA256": "c771c25ff68249a059f2bb276e0bda124e8e54af06057329811d4c0c485c9fbd",
+        "originalPath": "All_UtenIronhearth_32mm/UtenIronhearth_32mm_UnSupported/UtenIronhearth_32mm_Anvil.stl",
+        "extractedName": "000008.stl",
+        "kind": "printable",
+        "bytes": 12999284,
+        "sha256": "a238e383a79c6743aedfa12572200bb9ff384c8876bb538c41dbeee2f53a19b6",
+        "crc32": "8CAAF3E4",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "8CAAF3E4"
+      },
+      {
+        "sourceId": "3d1fe25822855428c161d5b1",
+        "sourceFilename": "All_UtenIronhearth_32mm.zip",
+        "sourceSHA256": "c771c25ff68249a059f2bb276e0bda124e8e54af06057329811d4c0c485c9fbd",
+        "originalPath": "All_UtenIronhearth_32mm/UtenIronhearth_32mm_UnSupported/UtenIronhearth_32mm_Base.stl",
+        "extractedName": "000009.stl",
+        "kind": "printable",
+        "bytes": 14999784,
+        "sha256": "d27a9f395a5d2ec0f21a41bfd8717a2f128054b8f253d03f9e79cb354741388a",
+        "crc32": "5CD709A4",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "5CD709A4"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_Hollow/UtenIronhearth_75mm_Anvil_Supported_Supported.stl",
+        "extractedName": "000010.stl",
+        "kind": "printable",
+        "bytes": 16193784,
+        "sha256": "6481bde0377602fbf49c9ea5d8262c2da87c0de2b17cbd3419875672f6af3258",
+        "crc32": "1D409EB5",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "1D409EB5"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_Hollow/UtenIronhearth_75mm_Base_Supported_Hollow.stl",
+        "extractedName": "000011.stl",
+        "kind": "printable",
+        "bytes": 19770784,
+        "sha256": "efc4f85bb255b9665ffe400877ac33634f8f21af60d2ec01c95107e1099813a6",
+        "crc32": "1CA1993B",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "1CA1993B"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_Hollow/UtenIronhearth_75mm_Hammer_Supported.stl",
+        "extractedName": "000012.stl",
+        "kind": "printable",
+        "bytes": 7951484,
+        "sha256": "d2d355450a52b969f33f190f769daf34d2acd881aff18c38e70a0edc9b630b06",
+        "crc32": "6EFCACFD",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "6EFCACFD"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_Hollow/UtenIronhearth_75mm_Supported_Hollow.stl",
+        "extractedName": "000013.stl",
+        "kind": "printable",
+        "bytes": 30935084,
+        "sha256": "a03a65fb78c211bc1fba60a66857ea4a1edd53144e4f61cfc876a0b62952a033",
+        "crc32": "937C81D5",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "937C81D5"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_SLICER/UtenIronhearth_75mm_Anvil_Supported.lys",
+        "extractedName": "000014.lys",
+        "kind": "Lychee",
+        "bytes": 5418339,
+        "sha256": "08982d6130e909f44e78c5dedefca937b8fd6a2d04e3f0e1c0a498cd3dddd099",
+        "crc32": "667BFE07",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "667BFE07"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_SLICER/UtenIronhearth_75mm_Base_Supported.lys",
+        "extractedName": "000015.lys",
+        "kind": "Lychee",
+        "bytes": 6205743,
+        "sha256": "5a5c6ccd42c369661c29c74baed80ff2ad0e8967dfbb8c041b887bbab6151b26",
+        "crc32": "C44DFA40",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "C44DFA40"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_SLICER/UtenIronhearth_75mm_Hammer_Supported.lys",
+        "extractedName": "000016.lys",
+        "kind": "Lychee",
+        "bytes": 2698669,
+        "sha256": "dd950e3c5beb9c9045db95a4523d9f2f3e566eecfd1374207073020198cdb9aa",
+        "crc32": "7D526079",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "7D526079"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_SLICER/UtenIronhearth_75mm_Supported.lys",
+        "extractedName": "000017.lys",
+        "kind": "Lychee",
+        "bytes": 19705447,
+        "sha256": "494d8fc250bc8aa2a3a7cbff5d03be767c09e76874aed22f47bf85df8c48a981",
+        "crc32": "60B7CCA3",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "60B7CCA3"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_Solid/UtenIronhearth_75mm_Anvil_Supported.stl",
+        "extractedName": "000018.stl",
+        "kind": "printable",
+        "bytes": 15796884,
+        "sha256": "21e5180f5eea16eb3e9ee69e38126f199553273d069688acee38e7553cca5a12",
+        "crc32": "644BE6B9",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "644BE6B9"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_Solid/UtenIronhearth_75mm_Base_Supported.stl",
+        "extractedName": "000019.stl",
+        "kind": "printable",
+        "bytes": 18018584,
+        "sha256": "beccb9db7a6e276e29e88a9d1c877ad2e396c9e64d0ab36fae3c9471dce6cf30",
+        "crc32": "BABF4630",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "BABF4630"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_Solid/UtenIronhearth_75mm_Hammer_Supported.stl",
+        "extractedName": "000020.stl",
+        "kind": "printable",
+        "bytes": 7951484,
+        "sha256": "d2d355450a52b969f33f190f769daf34d2acd881aff18c38e70a0edc9b630b06",
+        "crc32": "6EFCACFD",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "6EFCACFD"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_Supported_Solid/UtenIronhearth_75mm_Supported.stl",
+        "extractedName": "000021.stl",
+        "kind": "printable",
+        "bytes": 30049584,
+        "sha256": "bc9b95cd53290b1fb991a121d021f761a5d85c2dd6022bcc6da68d2b1c89979f",
+        "crc32": "7BA5ACFE",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "7BA5ACFE"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_UnSupported/UtenIronhearth_75mm.stl",
+        "extractedName": "000022.stl",
+        "kind": "printable",
+        "bytes": 25003984,
+        "sha256": "425803e9f3706d1176e02ae68f4d43e9af65c68d0f2d1b7040cf060e790a2818",
+        "crc32": "837BF6AD",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "837BF6AD"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_UnSupported/UtenIronhearth_75mm_Anvil.stl",
+        "extractedName": "000023.stl",
+        "kind": "printable",
+        "bytes": 12999284,
+        "sha256": "c22246b53a1eb5bf6c27a55df9eba9a4eb900b7966d264659c21093262206fd4",
+        "crc32": "0F53D716",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "0F53D716"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_UnSupported/UtenIronhearth_75mm_Base.stl",
+        "extractedName": "000024.stl",
+        "kind": "printable",
+        "bytes": 15002584,
+        "sha256": "096cbc35136b4a7aeeb9c36657ca1fef634e37ec4e96af3a8a1ade797a94e0fc",
+        "crc32": "C933847D",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "C933847D"
+      },
+      {
+        "sourceId": "1e7f2582e18dc2b3075a3e20",
+        "sourceFilename": "All_UtenIronhearth_75mm.zip",
+        "sourceSHA256": "52c6beede6c27e5762e06b2ede96c140d2633fce7e64fb1b2b149f4c2981befc",
+        "originalPath": "All_UtenIronhearth_75mm/UtenIronhearth_75mm_UnSupported/UtenIronhearth_75mm_Hammer.stl",
+        "extractedName": "000025.stl",
+        "kind": "printable",
+        "bytes": 7009884,
+        "sha256": "23d99c70857bef876515708dfc5c64de9536453f2a0f154c8513ebec42c6ec90",
+        "crc32": "3E0CD29B",
+        "archiveCRCVerified": true,
+        "expectedCRC32": "3E0CD29B"
+      },
+      {
+        "sourceId": "235ecdb07f27c2d51b0f4778",
+        "sourceFilename": "Uten-Ironhearth-1.jpg",
+        "sourceSHA256": "045ba6942139db0ab2877de1baadca94e7320c5a9b2fd19294a045d9226fc1f7",
+        "originalPath": "Uten-Ironhearth-1.jpg",
+        "extractedName": "000026.jpg",
+        "kind": "image",
+        "bytes": 152207,
+        "sha256": "045ba6942139db0ab2877de1baadca94e7320c5a9b2fd19294a045d9226fc1f7",
+        "crc32": "B0A3B22D",
+        "archiveCRCVerified": false,
+        "expectedCRC32": null
+      }
+    ],
+    "verifiedSourceIds": [
+      "3d1fe25822855428c161d5b1",
+      "1e7f2582e18dc2b3075a3e20",
+      "235ecdb07f27c2d51b0f4778"
+    ],
+    "issues": [
+      "Legacy aggregate-only bundle: identify models and coverage from verified archive contents.",
+      "Confirm supplementary content on the supplier page; no direct supplementary archive or PDF identified."
+    ]
+  },
+  "supplementary": {
+    "bundle": "https://app.lootstudios.com/bundle/uten-ironhearth/",
+    "planHash": "189c062e8c490438ad5e5c313b1cd59c3713d882f527a159a21620439e48676a",
+    "complete": true,
+    "basis": "Fully loaded bundle page: supplementary download links and controls inspected; no unsupported viewer control may be ignored.",
+    "advertisedSupplementIds": [
+      "235ecdb07f27c2d51b0f4778"
+    ],
+    "controlCount": 0,
+    "soleReferenceSources": [],
+    "unresolved": [],
+    "unresolvedControls": []
+  }
+}

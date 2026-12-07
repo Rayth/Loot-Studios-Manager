@@ -3,6 +3,7 @@ import {isAccountedExclusion,isDuplicateExclusion} from './organisation-policy.m
 import {auditCandidates} from './coverage-audit.mjs';
 import {nonApplicableEmptyAggregate} from './supplier-observations.mjs';
 import {filesHash} from './coverage-completion.mjs';
+import {legacyAggregateCoverage} from './legacy-aggregate-identity.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const key=r=>r.fileKey??r.extractedName;
 const optional=c=>['reference','supplement'].includes(c.kind);
@@ -18,9 +19,9 @@ export function routineCoverage(plan,dest,review,supplementary){
  for(const c of coverage.rows){if(['direct-evidence','bulk-variant-present'].includes(c.status))continue;const task={id:c.id,filename:c.filename,context:c.context,reason:c.status,...(c.referenceNotFound?{referenceNotFound:c.referenceNotFound}:{})};if(optional(c.context))optionalRecovery.push(task);else missingContent.push(task);}
  const unresolved=dest.results.filter(r=>r.destinationStatus!=='planned'&&!isAccountedExclusion(r,dest.results));
  for(const r of unresolved){if(r.status==='excluded'&&r.role==='policy-excluded'&&/\.lyt$/i.test(r.originalPath))continue;const task={id:r.sourceId,filename:r.sourceFilename,originalPath:r.originalPath,bytes:r.bytes,sha256:r.sha256,reason:r.withheldReason||[...new Set([...(r.reasons??[]),...(r.destinationReasons??[])].filter(x=>x!=='File classification requires review'))].join('; ')||'Unresolved classification'};if(['reference','supplement'].includes(r.role)||['image','documentation'].includes(r.kind)||plan.rows.find(s=>s.id===r.sourceId)?.contexts.every(optional))optionalRecovery.push(task);else missingContent.push(task);}
- for(const issue of plan.issues??[]){if(/^Reference image candidate unavailable:|^Supplementary viewer link|^Confirm supplementary content|^Unverified (?:reference|supplement)/i.test(issue))optionalRecovery.push({reason:issue});else if(/^No verified print archive candidate:|^Unverified |^Unclassified aggregate group:/.test(issue))missingContent.push({reason:issue});}
+ for(const issue of plan.issues??[]){if(/^Confirm supplementary content/.test(issue)&&supplementary?.complete&&supplementary.controlCount===0)continue;if(/^Reference image candidate unavailable:|^Supplementary viewer link|^Confirm supplementary content|^Unverified (?:reference|supplement)/i.test(issue))optionalRecovery.push({reason:issue});else if(/^No verified print archive candidate:|^Unverified |^Unclassified aggregate group:/.test(issue))missingContent.push({reason:issue});}
  if(!supplementary?.complete)optionalRecovery.push({reason:'Supplementary availability not confirmed',controls:supplementary?.unresolvedControls??[]});
- const represented=new Set(coverage.rows.filter(r=>r.context.kind==='individual').map(r=>r.context.modelId));if(!plan.modelCount||represented.size!==plan.modelCount)missingContent.push({reason:'Individual model catalogue incomplete'});
+ const represented=new Set(coverage.rows.filter(r=>r.context.kind==='individual').map(r=>r.context.modelId));if(plan.modelCount===0&&legacyAggregateCoverage(plan,dest)){optionalRecovery.push({reason:'Legacy aggregate-only catalogue: no separately advertised model reference image'});}else if(!plan.modelCount||represented.size!==plan.modelCount)missingContent.push({reason:'Individual model catalogue incomplete'});
  for(const source of plan.rows){const contexts=coverage.rows.filter(r=>r.id===source.id);const direct=rows.filter(r=>r.sourceId===source.id);const failed=missingContent.some(r=>r.id===source.id)||optionalRecovery.some(r=>r.id===source.id);if(failed)continue;
   const nonApplicable=nonApplicableEmptyAggregate(plan,source,coverage.rows);if(nonApplicable){sources.push(nonApplicable);continue;}
   if(direct.length)sources.push({id:source.id,filename:source.filename,status:'verified-source',members:direct.length});

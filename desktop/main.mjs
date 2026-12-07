@@ -53,9 +53,11 @@ import { filteredSample, filterEvidence, membershipReport } from '../src/filter-
 import { cardDateEvidence, approvedCoverURL } from '../src/catalogue-classification.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const uiFile=join(here,'index.html');
+const applicationIcon=join(here,'..','assets','icon.png');
 let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, reviewedPlan=null,trialController=null,activeBatch=null;
 // Keep the original per-user data directory and instance lock after the display-name change.
 app.setName('Loot Studios Library Manager');
+if(process.platform==='win32') app.setAppUserModelId('org.stllibrarymanager.desktop');
 mkdirSync(settingsDirectory(),{recursive:true});
 app.setPath('userData',settingsDirectory());
 if(!app.requestSingleInstanceLock()) { app.quit(); } else {
@@ -89,7 +91,7 @@ async function checkAuth(){
  finally{clearTimeout(timeout);checking=false;}
 }
 function ensureBrowser(){if(browser&&!browser.isDestroyed())return browser;
- browser=new BrowserWindow({title:'Loot Studios Library Manager — Supplier browser',width:1200,height:850,show:false,autoHideMenuBar:true,webPreferences:{session:supplierSession,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false,devTools:false}});
+ browser=new BrowserWindow({icon:applicationIcon,title:'Loot Studios Library Manager — Supplier browser',width:1200,height:850,show:false,autoHideMenuBar:true,webPreferences:{session:supplierSession,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false,devTools:false}});
  browser.removeMenu();browser.setMenuBarVisibility(false);
  const wc=browser.webContents;
  wc.setWindowOpenHandler(()=>{notice='A popup was blocked. If login requires another provider, report this before continuing.';setAuth('unverified');sendState();return {action:'deny'};});
@@ -436,7 +438,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  assertSavedPlanEligibility(record,legacy,url);assertLegacyPresence(record,legacy);if(activeBatch?.routineReplay?.bundle!==url)assertTrialStatus(record,legacy);assertLegacyReady(settings,url,legacy);if(legacy)assertRoutineReady(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),url);
  if(routine&&(!review.routineQueueToken||missing))throw Error('Routine run requires the approved next queue selection.');
  const sevenZip=win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe');
- if(!existsSync(sevenZip)||!statSync(sevenZip).isFile())throw new Error('Stage 50C requires 7-Zip installed at '+sevenZip);
+ if(!existsSync(sevenZip)||!statSync(sevenZip).isFile())throw new Error('7-Zip is required. Install it at '+sevenZip);
  if(!existsSync(settings.downloadRoot)||!statSync(settings.downloadRoot).isDirectory())throw new Error('Choose an existing temporary download folder in Settings.');
  return withSupplier(async b=>{b.hide();notice='Refreshing download plan before trial.';sendState();await navigate(b,url);let data,fresh;
  const guardPlan=()=>{if(quitting||automatic&&(!activeBatch||activeBatch.stopped)||reviewedPlan!==review||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, queue, settings or management transaction changed.');if(review.routineQueueToken)assertSelection(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),review.routineQueueToken,url,review.explicitSelection);};
@@ -683,12 +685,12 @@ async function processSavedBundle(raw){
   });}
  }
 
- return {schemaVersion:1,status:'review-required',bundle:url,state:row.state,reasons:row.reasons,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,limitation:'Legacy-record verification and incremental recovery require the next Stage 54 increment. No files changed.'};
+ return {schemaVersion:1,status:'review-required',bundle:url,state:row.state,reasons:row.reasons,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,limitation:'This historical record requires reconciliation before recovery. No files changed.'};
 }
 // Only complete desktop publications can participate. The metadata prefilter
 // avoids rehashing unrelated bundles; the transaction independently verifies
 // both full publications and all physical files before committing.
-function notifySupersession(r){const msg=`${r.removedTitle} superseded by ${r.replacementTitle}: ${r.filesRemoved} redundant files removed (${(r.bytesRemoved/1048576).toFixed(2)} MiB). ${r.reason}`;notice=msg;sendState();try{if(Notification.isSupported())new Notification({title:'Standalone bundle superseded',body:msg}).show();}catch{/* durable receipt and UI status remain */}}
+function notifySupersession(r){const msg=`${r.removedTitle} superseded by ${r.replacementTitle}: ${r.filesRemoved} redundant files removed (${(r.bytesRemoved/1048576).toFixed(2)} MiB). ${r.reason}`;notice=msg;sendState();try{if(Notification.isSupported())new Notification({icon:applicationIcon,title:'Standalone bundle superseded',body:msg}).show();}catch{/* durable receipt and UI status remain */}}
 async function supersedeCompletedBundle(settings,url){
  const initial=legacyQueueEvidence(settings).inv.bundles,entry=initial.find(r=>r.url===url);if(!entry||entry.status!=='completed'||!entry.desktop_publication_record||!isStandalone(entry.category)&&!isPreferred(entry.category))return [];
  const base=await readUpdateBaseline(settings.libraryRoot,entry),pairs=[];
@@ -823,7 +825,7 @@ async function start(){
  supplierSession=session.fromPartition(SUPPLIER_PARTITION);
  supplierSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));supplierSession.setPermissionCheckHandler(()=>false);
  supplierSession.on('will-download',e=>{e.preventDefault();notice='Unrequested browser downloads are blocked; use the controlled staging trial.';sendState();});
- dashboard=new BrowserWindow({title:'Loot Studios Library Manager',width:1050,height:740,minWidth:760,minHeight:550,autoHideMenuBar:true,webPreferences:{preload:join(here,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
+ dashboard=new BrowserWindow({icon:applicationIcon,title:'Loot Studios Library Manager',width:1050,height:740,minWidth:760,minHeight:550,autoHideMenuBar:true,webPreferences:{preload:join(here,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
  dashboard.removeMenu();dashboard.setMenuBarVisibility(false);
  dashboard.webContents.setWindowOpenHandler(()=>({action:'deny'}));dashboard.webContents.on('will-navigate',e=>e.preventDefault());dashboard.webContents.on('will-redirect',e=>e.preventDefault());
  dashboard.on('close',()=>{quitting=true;trialController?.abort();});dashboard.on('closed',()=>{dashboard=null;app.quit();});

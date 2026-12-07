@@ -16,6 +16,9 @@ import {auditFileDestinations} from '../src/coverage-audit.mjs';
 import {completionTargets,completionComparisonPlan,assessCompletion,supplementaryObservation,reassessPermanentCatalogue} from '../src/coverage-completion.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {queueTargets,chooseAutomaticTrial,runQueue} from '../src/queue-runner.mjs';
+import {reviewClassificationRows,validateClassificationDecisions,loadClassificationDecisions,saveClassificationDecisions} from '../src/manual-classification.mjs';
+import {prepareRoutineSuccessor} from '../src/routine-replay.mjs';
+import {routineCoverage,safeRoutineSubset} from '../src/routine-partial.mjs';
 import {finishRoutineReview} from '../src/routine-completion.mjs';
 import {runRoutineReview} from '../src/routine-processing.mjs';
 import {queueReadiness,assertQueueSelection,dashboardQueueRows,assertRoutineReady} from '../src/queue-readiness.mjs';
@@ -257,14 +260,15 @@ function assertLegacyReady(settings,url,legacy,evidence){
  if(!legacy)return;
  const {inv,q,missing}=evidence??legacyQueueEvidence(settings);
  const i=inv.bundles.filter(r=>bundleUrl(r.url)===url),entries=q.entries.filter(r=>bundleUrl(r.url)===url);
+ if(activeBatch?.routineReplay?.bundle===url&&i.length===1&&entries.length===1&&i[0].desktop_publication_record===activeBatch.routineReplay.recordPath&&entries[0].desktop_publication_record===activeBatch.routineReplay.recordPath)return;
  if(i.length!==1||entries.length!==1||i[0].status!=='pending'||entries[0].status!=='pending'||entries[0].queue_state!=='ready'||(i[0].queue_state&&i[0].queue_state!=='ready')||missing.recovery_queue.some(r=>bundleUrl(r.url)===url)||['bundle','category','release_date','bundle_path'].some(k=>i[0][k]!==entries[0][k]))throw new Error('Legacy inventory and queue do not confirm this bundle is ready.');
 }
-function reviewAwareQueue(data,settings,evidence,retryUrl=activeBatch?.retryUrl??null){return applyProcessingReviews(queueReadiness(data,settings,evidence),readProcessingReviews(join(settingsDirectory(),'Queue Runs'),settings),retryUrl);}
-function previewRoutineQueue(retryUrl=activeBatch?.retryUrl??null){
+function reviewAwareQueue(data,settings,evidence,retryUrl=activeBatch?.retryUrl??null,replay=activeBatch?.routineReplay??null){const report=applyProcessingReviews(queueReadiness(data,settings,evidence),readProcessingReviews(join(settingsDirectory(),'Queue Runs'),settings),retryUrl);if(!replay||replay.bundle!==retryUrl)return report;const old=evidence.inv.bundles.find(r=>r.url===retryUrl),row=report.rows.find(r=>r.url===retryUrl);if(!old||!row||old.desktop_publication_record!==replay.recordPath||old.desktop_publication_record_sha256!==replay.recordSHA256||!['recovery','completed'].includes(row.state))return report;const {previewSHA256,...body}=report;const rows=body.rows.map(r=>r===row?{...r,state:'ready',reasons:[]}:r),counts={...body.counts,[row.state]:body.counts[row.state]-1,ready:body.counts.ready+1};const next={...body,rows,counts,next:rows.find(r=>r.state==='ready')??null};return {...next,previewSHA256:createHash('sha256').update(JSON.stringify(next)).digest('hex')};}
+function previewRoutineQueue(retryUrl=activeBatch?.retryUrl??null,replay=activeBatch?.routineReplay??null){
  if(busy)throw Error('Wait for the current operation to finish.');
  const settings=loadSettings();if(!settings)throw Error('Save library storage settings first.');
  if(existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Resume the active management transaction before routine queue processing.');
- return reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings),retryUrl);
+ return reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings),retryUrl,replay);
 }
 function assertSelection(report,token,url,explicit=false){if(explicit){if(report.previewSHA256!==token)throw Error('Queue changed.');return assertRoutineReady(report,url);}return assertQueueSelection(report,token,url);}
 async function prepareNextRoutinePlan(url,token,explicit=false){
@@ -429,7 +433,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  if(!review||review.plan.bundle!==url||!settings||JSON.stringify(settings)!==JSON.stringify(review.settings))throw new Error('Generate a fresh download plan for this bundle first.');
  const {record,fingerprint}=savedContext(url),legacy=localInventory().records.get(url);
  if(fingerprint!==review.fingerprint)throw new Error('Saved catalogue changed. Review a new plan.');
- assertSavedPlanEligibility(record,legacy,url);assertLegacyPresence(record,legacy);assertTrialStatus(record,legacy);assertLegacyReady(settings,url,legacy);if(legacy)assertRoutineReady(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),url);
+ assertSavedPlanEligibility(record,legacy,url);assertLegacyPresence(record,legacy);if(activeBatch?.routineReplay?.bundle!==url)assertTrialStatus(record,legacy);assertLegacyReady(settings,url,legacy);if(legacy)assertRoutineReady(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),url);
  if(routine&&(!review.routineQueueToken||missing))throw Error('Routine run requires the approved next queue selection.');
  const sevenZip=win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe');
  if(!existsSync(sevenZip)||!statSync(sevenZip).isFile())throw new Error('Stage 50C requires 7-Zip installed at '+sevenZip);
@@ -437,7 +441,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  return withSupplier(async b=>{b.hide();notice='Refreshing download plan before trial.';sendState();await navigate(b,url);let data,fresh;
  const guardPlan=()=>{if(quitting||automatic&&(!activeBatch||activeBatch.stopped)||reviewedPlan!==review||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, queue, settings or management transaction changed.');if(review.routineQueueToken)assertSelection(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),review.routineQueueToken,url,review.explicitSelection);};
  if(routine&&automatic&&!missing){
-  const refreshed=await refreshRoutinePlan(url,review.plan,{read:()=>evalPage(b,planScript(url)),reload:()=>navigate(b,url),pause:delay,guard:guardPlan});guardPlan();fresh=refreshed.fresh;review.plan=fresh.plan;
+  const refreshed=await refreshRoutinePlan(url,review.plan,{read:()=>evalPage(b,planScript(url)),reload:()=>navigate(b,url),pause:delay,guard:guardPlan});guardPlan();fresh=refreshed.fresh;data=refreshed.raw;review.plan=fresh.plan;
   if(refreshed.changed){notice='Supplier plan refreshed automatically; checking compatible staged downloads.';sendState();}
  }else{
   for(let i=0;i<12;i++){data=await evalPage(b,planScript(url));if(!data?.error||data.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}
@@ -447,7 +451,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  if(missing){const target=missingVariantPlan(fresh.plan,missing.audit);if(!target||JSON.stringify(target)!==JSON.stringify(missing.target))throw Error('Recovery selection changed.');if(target.rows.some(r=>r.selection==='selected'&&!fresh.urls.has(r.id)))throw Error('Missing approved delivery URL for recovery candidate.');fresh.plan=target;}
  const matches=await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,fresh.plan);
  if(matches.length>8)throw new Error('Too many matching staging trials. Review temporary folders before recovery.');
- const expectedBundlePath=finish?destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey}):null;
+ const replay=activeBatch?.routineReplay??null;const expectedBundlePath=replay?.bundlePath??(finish?destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey}):null);
  const automaticCompletionNotice=finish?`\nThis run also authorises automatic publication to ${expectedBundlePath}, inventory/manifest/recovery updates with backups, and deletion of verified redundant staging content only. No further routine write or cleanup prompts. Unresolved content stays in recovery; conflicts or failed checks stop processing. Close legacy scripts and other library managers before continuing.`:'';
  let recovery=null;
  if(automatic){if(!activeBatch||activeBatch.stopped)throw Error('Queue stopped.');recovery=chooseAutomaticTrial(matches);if(!recovery&&routine&&!missing){guardPlan();recovery=await seedRoutineTrial(fresh.plan,{...settings,sevenZip,guard:guardPlan,progress:r=>{notice='Revalidating retained delivery: '+r.filename;sendState();}});guardPlan();if(recovery){notice=`Reused ${recovery.verified} compatible staged deliveries; fetching remaining sources.`;sendState();}}}
@@ -455,17 +459,17 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  else {const confirmation=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',finish?'Process bundle':'Download to staging'],defaultId:0,cancelId:0,message:`Download ${fresh.plan.counts.selected} ${missing?'missing variant':'selected'} files for ${record.title}?`,detail:`Temporary folder: ${settings.downloadRoot}\nA new trial directory will be created. ${finish?'':'No model files will be organised or removed. '}${missing?'Only these audited fallback candidates will be transferred:\n'+fresh.plan.rows.filter(r=>r.selection==='selected').map(r=>r.filename).join('\n'):(routine?'After initial transfers, automatically extract and review this bundle only. Audited missing individual archives may be downloaded after separate approval. '+(finish?automaticCompletionNotice:'No publication, inventory changes or cleanup.')+'\n\nSelected files:\n'+fresh.plan.rows.filter(r=>r.selection==='selected').map(r=>r.filename).join('\n'):'Only the initial selected candidates will be transferred; bulk coverage remains unverified.')}`});if(confirmation.response!==1)return {cancelled:true};}
  let authorization=finish&&routine?Object.freeze({mode:automatic?'confirmed-queue-item':'confirmed-single-bundle',bundle:url,planHash:createHash('sha256').update(JSON.stringify(fresh.plan)).digest('hex'),libraryRoot:settings.libraryRoot,downloadRoot:settings.downloadRoot,bundlePath:expectedBundlePath}):null;
  if(quitting||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||JSON.stringify(loadSettings())!==JSON.stringify(settings))throw new Error('Session or settings changed.');
- const currentLegacy=localInventory().records.get(url);assertLegacyPresence(record,currentLegacy);assertTrialStatus(record,currentLegacy);assertLegacyReady(settings,url,currentLegacy);if(currentLegacy)assertRoutineReady(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),url);if(review.routineQueueToken)assertSelection(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),review.routineQueueToken,url,review.explicitSelection);if(automatic&&activeBatch?.stopped)throw Error('Queue stopped.');const dir=recovery?.directory??await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);
- trialController=new AbortController();if(automatic&&activeBatch?.stopped)trialController.abort();try{const transferOptions={deferReference404:routine,downloadRoot:settings.downloadRoot,libraryRoot:settings.libraryRoot,adopt:!!recovery,sevenZip,signal:trialController.signal,refreshDelivery:async row=>{notice='Refreshing expired delivery metadata: '+row.filename;sendState();await navigate(b,url);let latest;for(let i=0;i<12;i++){latest=await evalPage(b,planScript(url));if(!latest?.error||latest.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!latest||latest.error)throw new Error('Refresh unavailable.');const updated=privatePlan(latest,url);if(routine&&automatic&&!missing){guardPlan();return refreshRoutineDelivery(review.plan,updated,row.id);}if(JSON.stringify(updated.plan)!==JSON.stringify(review.plan))throw new Error('Plan changed.');return updated.urls.get(row.id);},browserFetcher:(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),onFallback:row=>{notice='Trying authenticated browser-session transfer: '+row.filename;sendState();},progress:p=>{notice=`Downloading ${p.index}/${p.count}: ${p.filename} | ${(p.bytes/1048576).toFixed(1)} MiB${p.total?' / '+(p.total/1048576).toFixed(1)+' MiB':''} | ${(p.bytesPerSecond/1048576).toFixed(2)} MiB/s`;sendState();}};const report=await runRecoveryTrial(fresh,dir,transferOptions);notice='Staging trial finished. No library publication.';
+ const currentLegacy=localInventory().records.get(url);assertLegacyPresence(record,currentLegacy);if(activeBatch?.routineReplay?.bundle!==url)assertTrialStatus(record,currentLegacy);assertLegacyReady(settings,url,currentLegacy);if(currentLegacy)assertRoutineReady(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),url);if(review.routineQueueToken)assertSelection(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),review.routineQueueToken,url,review.explicitSelection);if(automatic&&activeBatch?.stopped)throw Error('Queue stopped.');const dir=recovery?.directory??await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);
+ trialController=new AbortController();if(automatic&&activeBatch?.stopped)trialController.abort();try{const transferOptions={deferReference404:routine,retryMissingReferences:!!replay,downloadRoot:settings.downloadRoot,libraryRoot:settings.libraryRoot,adopt:!!recovery,sevenZip,signal:trialController.signal,refreshDelivery:async row=>{notice='Refreshing expired delivery metadata: '+row.filename;sendState();await navigate(b,url);let latest;for(let i=0;i<12;i++){latest=await evalPage(b,planScript(url));if(!latest?.error||latest.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!latest||latest.error)throw new Error('Refresh unavailable.');const updated=privatePlan(latest,url);if(routine&&automatic&&!missing){guardPlan();return refreshRoutineDelivery(review.plan,updated,row.id);}if(JSON.stringify(updated.plan)!==JSON.stringify(review.plan))throw new Error('Plan changed.');return updated.urls.get(row.id);},browserFetcher:(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),onFallback:row=>{notice='Trying authenticated browser-session transfer: '+row.filename;sendState();},progress:p=>{notice=`Downloading ${p.index}/${p.count}: ${p.filename} | ${(p.bytes/1048576).toFixed(1)} MiB${p.total?' / '+(p.total/1048576).toFixed(1)+' MiB':''} | ${(p.bytesPerSecond/1048576).toFixed(2)} MiB/s`;sendState();}};const report=await runRecoveryTrial(fresh,dir,transferOptions);notice='Staging trial finished. No library publication.';
  if(missing){const result={schemaVersion:1,bundle:url,baseStagingDirectory:missing.audit.stagingDirectory,baseExtractionDirectory:missing.audit.extractionDirectory,basePlanHash:missing.audit.planHash,recoveryScope:fresh.plan.recoveryScope,transfers:report,inspection:null,coverageVerified:false,publicationPerformed:false};
  if(report.verified===report.selected&&!trialController.signal.aborted){notice='Inspecting recovered variant archives.';sendState();try{result.inspection=await inspectRecoveryTrial(fresh.plan,dir,{...settings,sevenZip,progress:r=>{notice='Inspecting recovered file: '+r.filename;sendState();}});}catch(e){result.inspectionError=e.message;}}
  notice='Missing variant recovery finished. Original staging preserved; no publication.';return result;}
  if(routine){
  const guard=()=>{if(quitting||automatic&&activeBatch?.stopped||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, settings or management transaction changed.');assertSelection(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),review.routineQueueToken,url,review.explicitSelection);};
- const options={...settings,sevenZip,deferReference404:true,legacyInventory:legacyQueueEvidence(settings).inv,resolveOverlap:(dest,final)=>resolveSupersessionReview(dest,final,record,{...settings,legacyInventory:legacyQueueEvidence(settings).inv}),progress:r=>{notice=r.member?'Extracting '+r.member:r.filename?'Verifying '+r.filename:`Comparing existing library: ${r.entries??0} entries`;sendState();}};
+ const options={...settings,sevenZip,deferReference404:true,allowPartial:automatic&&finish,classificationDecisions:loadClassificationDecisions(settingsDirectory(),url,settings.libraryRoot),legacyInventory:legacyQueueEvidence(settings).inv,resolveOverlap:(dest,final)=>resolveSupersessionReview(dest,final,record,{...settings,legacyInventory:legacyQueueEvidence(settings).inv}),progress:r=>{notice=r.member?'Extracting '+r.member:r.filename?'Verifying '+r.filename:`Comparing existing library: ${r.entries??0} entries`;sendState();}};
  let revalidateResolvedBase;
  let comparedCandidateIds=new Set(),comparisonMembers=[],comparisonChecks=[];
- const result=await runRoutineReview(fresh.plan,report,{signal:trialController.signal,guard,findExtractions:dir=>findExtractionReports(fresh.plan,dir,options),extract:dir=>extractRecoveryTrial(fresh.plan,dir,options),prepare:(dir,extraction)=>prepareRoutineReview(fresh.plan,dir,extraction,record,options),review:(dest,audit)=>finalReviewTrial(dest,audit,options),compare:automatic&&finish?async(prepared,boundary)=>{
+ const result=await runRoutineReview(fresh.plan,report,{allowPartial:automatic&&finish,signal:trialController.signal,guard,findExtractions:dir=>findExtractionReports(fresh.plan,dir,options),extract:dir=>extractRecoveryTrial(fresh.plan,dir,options),prepare:(dir,extraction)=>prepareRoutineReview(fresh.plan,dir,extraction,record,options),review:(dest,audit)=>finalReviewTrial(dest,audit,options),compare:automatic&&finish?async(prepared,boundary)=>{
  const scope=classificationComparisonScope(fresh.plan,prepared.destinations);
  if(scope.status==='no-additional-candidates'){
   await boundary('comparison-existing-members');const resolved=await resolveComparison(fresh.plan,prepared.destinations,scope,null,null,record,options);
@@ -504,6 +508,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  };
  return {evidence:{...evidence,status:'comparison-verified',classificationChanged:resolved.resolution.classificationChanged,comparison:resolved.comparison,resolution:resolved.resolution},prepared:{destinations:resolved.destinations,audit:resolved.audit}};
  }:undefined,recover:async(prepared,boundary)=>{
+ if(automatic&&prepared.audit.coverage.fallbackCandidates.some(r=>fresh.plan.rows.some(s=>s.id===r&&s.selection==='selected')))return {evidence:{status:'selected-delivery-recovery-required'}};
  const target=missingVariantPlan(fresh.plan,prepared.audit);if(!target)throw Error('Missing-variant audit changed.');
  const existingComparison=target.recoveryScope.candidateIds.filter(id=>comparedCandidateIds.has(id));
  if(existingComparison.length)return {evidence:{status:'comparison-reuse-required',candidateIds:target.recoveryScope.candidateIds,existingComparisonCandidates:existingComparison,reason:'Verified comparison archives retained; cross-trial recovery reuse requires additional integration.'}};
@@ -516,7 +521,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  await boundary('recovery-transfer');const child=prior[0]?.directory??await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);
  const recoveredTransfer=await runRecoveryTrial({...fresh,plan:target},child,{...transferOptions,adopt:prior.length===1});
  const evidence={status:'transfer-incomplete',candidateIds:target.recoveryScope.candidateIds,transfers:recoveredTransfer};
- if(recoveredTransfer.verified!==candidates.length||recoveredTransfer.failed!==0||recoveredTransfer.notAttempted!==0)return {evidence};
+ if(recoveredTransfer.notAttempted!==0||(!automatic||!recoveredTransfer.verified)&&(recoveredTransfer.verified!==candidates.length||recoveredTransfer.failed!==0))return {evidence};
  await boundary('recovery-extraction');const dirs=await findExtractionReports(target,child,options);
  if(dirs.length>1)return {evidence:{...evidence,status:'manual-extraction-selection-required'}};
  const extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extractRecoveryTrial(target,child,options);
@@ -527,43 +532,31 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  result.supplementaryObservation=supplementaryObservation(data,fresh.plan);
  // Apply the final single-model policy only after all variants and identities
  // have been reviewed. Preserve the original bundle path in the approval.
- if(result.stage==='review-complete'&&result.destinations?.reviewCount===0&&!result.finalReview?.coverage?.fallbackCandidates?.length){
+ if(!replay&&result.stage==='review-complete'&&result.destinations?.reviewCount===0&&!result.finalReview?.coverage?.fallbackCandidates?.length&&(!automatic||routineCoverage(fresh.plan,result.destinations,result.finalReview,result.supplementaryObservation).complete)){
   try{guard();const flattened=singleModelLayout(fresh.plan,result.destinations,record);
    if(flattened.layout){await verifyNewLayout(settings.libraryRoot,record,flattened,legacyQueueEvidence(settings).inv);result.destinations=flattened;result.audit=await auditFileDestinations(fresh.plan,flattened,record,options);result.finalReview=await finalReviewTrial(flattened,result.audit,options);if(authorization)authorization=Object.freeze({...authorization,bundlePath:flattened.bundlePath});}
   }catch(e){result.stage='layout-review';result.status='held';result.error=e.message;}
  }
  // Bulk-first catalogue verification; compare only unresolved archive scopes.
  // Reuse verified targeted comparisons, and retain any previous diagnostic trials.
- if(automatic&&result.stage==='review-complete'&&result.destinations?.reviewCount===0&&result.finalReview?.coverage?.fallbackCandidates?.length===0){
-  try{
-   guard();if(trialController.signal.aborted)throw Error('Stop requested.');
-   let supplementary=supplementaryObservation(data,fresh.plan);
-   const ids=completionTargets(fresh.plan,result.destinations,comparisonMembers);
-   const evidence={schemaVersion:1,bundle:url,candidateIds:ids,supplementary,status:'planned'};result.completionComparison=evidence;
-   if(ids.length&&ids.length<=256){
-    const target=completionComparisonPlan(fresh.plan,ids);
-    if(ids.some(id=>!fresh.urls.has(id)))throw Error('Missing completion delivery URL.');
-    const previous=await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,target);
-    const prior=chooseAutomaticTrial(previous);const child=prior?.directory??await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);
-    evidence.stagingDirectory=child;guard();notice='Checking unresolved archive scopes: '+ids.length+' sources';sendState();
-    const transfer=await runRecoveryTrial({...fresh,plan:target},child,{...transferOptions,adopt:!!prior,deferReference404:false});evidence.transfers=transfer;
-    if(transfer.verified===target.counts.selected&&transfer.failed===0&&transfer.notAttempted===0){
-     guard();if(trialController.signal.aborted)throw Error('Stop requested.');const dirs=await findExtractionReports(target,child,options);if(dirs.length>1)throw Error('Multiple completion extractions.');
-     const extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extractRecoveryTrial(target,child,options);evidence.extractionDirectory=extraction.extractionDirectory;
-     const checked=await classifyRecoveryTrial(target,child,extraction.extractionDirectory,options);comparisonMembers=[...comparisonMembers,...checked.results];comparisonChecks.push(checked);evidence.status='verified';
-    }else evidence.status='incomplete-transfer';
-   }else evidence.status=ids.length?'scope-too-large':'no-additional-archives';
-   guard();if(trialController.signal.aborted)throw Error('Stop requested.');
-   await navigate(b,url);let latest;for(let i=0;i<12;i++){latest=await evalPage(b,planScript(url));if(!latest?.error||latest.error!=='Bundle viewer metadata not available yet.')break;await delay(800);}if(!latest||latest.error||JSON.stringify(buildDownloadPlan(latest,url))!==JSON.stringify(fresh.plan))throw Error('Supplier catalogue changed during completion verification.');supplementary=supplementaryObservation(latest,fresh.plan);evidence.supplementary=supplementary;guard();
-   for(const checked of comparisonChecks){const updated=integrateAlternateMembers(fresh.plan,result.destinations,checked,record);if(updated!==result.destinations){result.destinations=updated;result.audit=await auditFileDestinations(fresh.plan,updated,record,options);result.finalReview=await finalReviewTrial(updated,result.audit,options);}}
-   result.finalReview.completion=assessCompletion(fresh.plan,result.destinations,result.finalReview,supplementary,comparisonMembers);
-   result.reviewReasons=result.finalReview.completion.complete?[]:result.finalReview.completion.reasons;
-  }catch(e){result.stage='completion-comparison';result.status=trialController.signal.aborted?'stopped':'held';result.error=String(e.message||e).replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/g,'$1 [redacted]');}
+ if(automatic&&result.stage==='review-complete'){
+  try{guard();const original=result.destinations,originalReview=result.finalReview;
+   // Keep original evidence for the in-app resolver; only safe rows are authorised.
+   result.fullDestinations=original;
+   const subset=safeRoutineSubset(original,originalReview,{audit:result.audit,retainAll:original.reviewCount>0||originalReview.coverage.fallbackCandidates.length>0||report.results.some(r=>r.status==='failed'&&!r.referenceNotFound)});
+   if(subset){
+    result.destinations=subset;result.audit=await auditFileDestinations(fresh.plan,subset,record,options);result.finalReview=await finalReviewTrial(subset,result.audit,options);
+    const completion=routineCoverage(fresh.plan,{...original,results:[...subset.results,...subset.withheld.map(r=>({...r,destinationStatus:'review'}))],planned:subset.planned},result.finalReview,result.supplementaryObservation);
+    if(!completion.complete||completion.optionalRecovery.some(r=>r.originalPath))subset.retainedComparisonScopes=[...new Set([...subset.retainedComparisonScopes,...original.results.map(r=>r.sourceExtractionDirectory??original.extractionDirectory)])];
+    result.finalReview.completion=completion;
+    result.reviewReasons=[...completion.reasons,...completion.optionalRecovery.map(x=>x.reason)];
+   }
+  }catch(e){result.status='held';result.stage='partial-publication-preview';result.error=e.message;}
  }
  const commitOptions={...options,catalogue:record,expectedBundlePath:result.destinations?.bundlePath??expectedBundlePath,progress:r=>{notice='Routine verification: '+(r.member??r.proposedPath??r.path??r.filename??'');sendState();}};
  const guardRecorded=()=>{if(quitting||automatic&&activeBatch?.stopped||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, settings or transaction changed.');const current=reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings));const state=current.rows.find(r=>r.url===url)?.state;const entry=legacyQueueEvidence(settings).inv.bundles.find(r=>bundleUrl(r.url)===url);if(!['recovery','completed'].includes(state)&&!(state==='held'&&entry?.desktop_coverage_review_required===true&&entry.desktop_publication_record))throw Error('Bundle is not committed in management records.');};
  const completed=await finishRoutineReview(result,{signal:trialController.signal,guardPending:guard,guardRecorded,progress:stage=>{notice='Routine processing: '+stage;sendState();},
- prepare:(d,f)=>preparePublication(d,f,{...commitOptions,supplierPlan:fresh.plan}),
+ prepare:async(d,f)=>{const p=await preparePublication(d,f,{...commitOptions,supplierPlan:fresh.plan});return replay?prepareRoutineSuccessor(p,replay,commitOptions):p;},
  authorization,
  publish:p=>publishVerified(p,p.approvalToken,commitOptions),
  record:async p=>{const journal=await readPublicationJournal(p.receiptPath,commitOptions);return recordPublication(p.receiptPath,{...commitOptions,expectedJournalSHA256:journal.journalSHA256});},
@@ -579,14 +572,14 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  return report;}catch{throw new Error('Trial interrupted or report write failed. Inspect the staging directory: '+dir);}finally{trialController=null;reviewedPlan=null;}
  });
 }
-async function processQueue(limit,selected=null){
+async function processQueue(limit,selected=null,routineReplay=null){
  if(activeBatch||busy)throw Error('Another operation is active.');
- const settings=loadSettings(),retryUrl=selected===null?null:bundleUrl(selected),initial=previewRoutineQueue(retryUrl);
+ const settings=loadSettings(),retryUrl=selected===null?null:bundleUrl(selected),initial=previewRoutineQueue(retryUrl,routineReplay);
  if(auth!=='connected')throw Error('Connect Loot Studios first.');
  const targets=queueTargets(initial,limit,selected===null?null:bundleUrl(selected));
  if(!targets.length)return {schemaVersion:1,status:'finished',requested:0,attempted:0,recordedRecovery:0,needsReview:0,results:[]};
  const scope=JSON.stringify(settings),snapshotHash=snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot));
- const batch={stopped:false,paused:false,index:0,total:targets.length,title:'',retryUrl};activeBatch=batch;
+ const batch={stopped:false,paused:false,index:0,total:targets.length,title:'',retryUrl,routineReplay};activeBatch=batch;
  const runId=randomUUID(),runDir=join(settingsDirectory(),'Queue Runs',runId);
  try{
   mkdirSync(runDir,{recursive:true});
@@ -599,10 +592,37 @@ async function processQueue(limit,selected=null){
   const receipt={...result,runId,runDirectory:runDir};writeFileSync(join(runDir,'finished.json'),JSON.stringify(receipt,null,2),{flag:'wx'});notice=`Queue ${result.status}: ${result.attempted}/${result.requested} attempted; ${result.completed??0} completed; ${result.recordedRecovery} recorded for recovery.`;return receipt;
  }finally{if(!quitting&&browser&&!browser.isDestroyed()&&browser.webContents.getURL()!==SUPPLIER_HOME){busy=true;try{await navigate(browser,SUPPLIER_HOME);}catch{/* The finished receipt remains valid; reconnect before next run. */}finally{busy=false;}}activeBatch=null;reviewedPlan=null;sendState();void checkAuth();}
 }
+function classificationReviewEvidence(raw){
+ const url=bundleUrl(raw),settings=loadSettings();if(!settings||busy||activeBatch)throw Error('Finish the current operation first.');const row=previewRoutineQueue().rows.find(r=>r.url===url);if(!row||!['review','recovery','held'].includes(row.state))throw Error('Bundle has no unresolved classification review.');
+ const candidate=readProcessingReviews(join(settingsDirectory(),'Queue Runs'),settings).get(url);if(!candidate)throw Error('No saved classification review. Retry the bundle first.');
+ const r=JSON.parse(readFileSync(candidate.evidencePath,'utf8')).report;const dest=r?.fullDestinations??r?.destinations;if(!dest||r.bundle!==url||dest.libraryRoot!==settings.libraryRoot||dest.planHash!==createHash('sha256').update(JSON.stringify(r.plan)).digest('hex'))throw Error('Classification review evidence mismatch.');return {settings,url,plan:r.plan,dest};
+}
+function getClassificationReview(raw){const {plan,dest}=classificationReviewEvidence(raw);return reviewClassificationRows(plan,dest);}
+function setClassificationReview(raw,requests){const {settings,url,plan,dest}=classificationReviewEvidence(raw);const decisions=validateClassificationDecisions(plan,dest,requests);saveClassificationDecisions(settingsDirectory(),url,settings.libraryRoot,decisions);return {saved:decisions.length};}
+async function recoverOptionalContent(url){
+ const settings=loadSettings(),entry=legacyQueueEvidence(settings).inv.bundles.find(e=>bundleUrl(e.url)===url&&e.status==='completed');
+ if(!entry?.desktop_publication_record)throw Error('Verified completed bundle required.');
+ return withSupplier(async b=>{const controller=new AbortController();trialController=controller;const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Optional recovery stopped or settings changed.');};
+ const runDir=join(settingsDirectory(),'Queue Runs',randomUUID());mkdirSync(runDir,{recursive:true});const evidencePath=join(runDir,'optional-recovery.json'),result={schemaVersion:1,bundle:url,status:'retained-for-recovery',evidencePath};
+ try{guard();const baseline=await permanentRecoveryBaseline(entry.desktop_publication_record,{...settings,expectedBundlePath:entry.bundle_path}),previous=JSON.parse(readFileSync(baseline.recordPath,'utf8')).approvedPlan.supplierCatalogueSnapshot;
+ if(!previous||baseline.outstanding.completion?.policy!=='routine-v2')throw Error('Optional recovery requires routine coverage evidence.');
+ b.hide();await navigate(b,url);const refreshed=await refreshRoutinePlan(url,previous,{read:()=>evalPage(b,planScript(url)),reload:()=>navigate(b,url),pause:delay,guard});const {fresh,raw}=refreshed,plan=fresh.plan;
+ const ids=plan.rows.filter(r=>r.contexts.every(c=>['reference','supplement'].includes(c.kind))&&baseline.outstanding.completion.optionalRecovery.some(t=>t.id===r.id)&&fresh.urls.has(r.id)).map(r=>r.id);
+ if(!ids.length){result.limitation='No directly downloadable missing asset identified; supplementary viewer evidence retained.';return result;}
+ const options={...settings,expectedBundlePath:baseline.bundlePath,catalogue:savedContext(url).record,sevenZip:win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe'),signal:controller.signal,allowPartial:true,browserFetcher:(u,init)=>supplierSession.fetch(u,{...init,credentials:'include'}),progress:r=>{notice='Optional recovery: '+(r.filename??r.member??'verifying');sendState();}};
+ // Independent optional sources avoid one unavailable asset preventing other recovery.
+ for(const id of ids){guard();const currentEntry=legacyQueueEvidence(settings).inv.bundles.find(e=>bundleUrl(e.url)===url),current=await permanentRecoveryBaseline(currentEntry.desktop_publication_record,options);const old=JSON.parse(readFileSync(current.recordPath,'utf8')).approvedPlan.supplierCatalogueSnapshot;
+ const scope=additiveScope(old,plan,current.outstanding.completion,[id]);if(!scope)continue;const dir=await createTrialDirectory(settings.downloadRoot,settings.libraryRoot);const transfer=await runRecoveryTrial({...fresh,plan:scope.target},dir,{...options,deferReference404:true,retryMissingReferences:true});if(transfer.verified!==1||transfer.failed)continue;
+ const extracted=await extractRecoveryTrial(scope.target,dir,options),checked=await classifyRecoveryTrial(scope.target,dir,extracted.extractionDirectory,options);guard();const p=await prepareAdditiveUpdate(plan,old,current,checked,options.catalogue,supplementaryObservation(raw,plan),[id],options);guard();const published=await publishVerified(p,p.approvalToken,options);const journal=await readPublicationJournal(published.receiptPath,options);const record=await recordPublication(published.receiptPath,{...options,expectedJournalSHA256:journal.journalSHA256});const preview=await previewManagementReconciliation(record.recordPath,options,options.catalogue);await applyManagementReconciliation(record.recordPath,options,options.catalogue,preview.previewSHA256);const clean=await prepareCleanupExecution(record.recordPath,options);await applyCleanupExecution(record.recordPath,options,clean.approvalToken);result.recovered=(result.recovered??0)+1;
+ }result.status=result.recovered?'completed':'retained-for-recovery';result.limitation=`${result.recovered??0} optional sources recovered; unresolved items remain in Review.`;return result;
+ }catch(e){result.error=updateError(e);return result;}finally{writeFileSync(evidencePath,JSON.stringify(result,null,2),{flag:'wx'});trialController=null;try{await navigate(b,SUPPLIER_HOME);}catch{}sendState();}});
+}
 async function processSavedBundle(raw){
  const url=bundleUrl(raw),report=previewRoutineQueue(),row=report.rows.find(r=>r.url===url);
  if(!row||row.state==='excluded')throw Error('Bundle is excluded or not in the saved Owned catalogue.');
- if(row.state==='completed')throw Error('Use Update for completed bundles.');
+ if(row.state==='completed'&&!row.optionalRecovery?.length)throw Error('Use Update for completed bundles.');
+ if(row.state==='recovery'){const settings=loadSettings(),entry=legacyQueueEvidence(settings).inv.bundles.find(r=>r.url===url);if(entry?.desktop_routine_recovery===true){const baseline=await permanentRecoveryBaseline(entry.desktop_publication_record,{...settings,expectedBundlePath:entry.bundle_path});return processQueue(1,url,baseline);}}
+ if(row.state==='completed'&&row.optionalRecovery?.length)return recoverOptionalContent(url);
  if(row.state==='ready'||row.state==='review'&&row.processingReview===true)return processQueue(1,url);
  // Reassess desktop-managed records without downloading the original bundles.
  if(['recovery','held'].includes(row.state)){
@@ -756,11 +776,11 @@ async function verifyModelUpdate(b,url,settings,entry,baseline,report,row,contro
  const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update stopped or settings changed.');};
  const runDir=join(settingsDirectory(),'Queue Runs',randomUUID());mkdirSync(runDir,{recursive:true});const evidencePath=join(runDir,'model-update.json'),result={schemaVersion:1,bundle:url,status:'needs-review',evidencePath,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,batches:[]};
  try{guard();const verified=await permanentRecoveryBaseline(entry.desktop_publication_record,{...settings,expectedBundlePath:entry.bundle_path});if(verified.recordSHA256!==baseline.recordSHA256)throw Error('Publication changed since scan.');result.filesVerified=verified.filesVerified;
-  let raw;const readFresh=async()=>{guard();await navigate(b,url);const c=await captureReassessmentCatalogue(url,row.change.planHash,{read:async()=>{raw=await evalPage(b,planScript(url));return raw;},reload:()=>navigate(b,url),pause:delay,guard});if(!c.stable||!c.matched||!c.supplementary.complete||JSON.stringify(c.plan)!==JSON.stringify(row.observedPlan))throw Error('Supplier catalogue changed during content verification.');const fresh=privatePlan(raw,url);if(JSON.stringify(fresh.plan)!==JSON.stringify(c.plan))throw Error('Capture identity changed.');return {fresh,c};};
+  let raw;const readFresh=async()=>{guard();await navigate(b,url);const c=await captureReassessmentCatalogue(url,row.change.planHash,{read:async()=>{raw=await evalPage(b,planScript(url));return raw;},reload:()=>navigate(b,url),pause:delay,guard});if(!c.stable||!c.matched||!c.supplementary.complete&&baseline.outstanding?.completion?.policy!=='routine-v2'||JSON.stringify(c.plan)!==JSON.stringify(row.observedPlan))throw Error('Supplier catalogue changed during content verification.');const fresh=privatePlan(raw,url);if(JSON.stringify(fresh.plan)!==JSON.stringify(c.plan))throw Error('Capture identity changed.');return {fresh,c};};
   let {fresh,c}=await readFresh();let scope=modelUpdateScope(c.plan,verified);result.scope=scope;const members=[],transfers=[];
   if(!scope.print.length)throw Error('No verified model archive scope.');
   const fetchPhase=async(selected,phase)=>{selected=c.plan.rows.filter(r=>selected.includes(r.id)).map(r=>r.id);for(let offset=0;offset<selected.length;offset+=256){guard();const ids=selected.slice(offset,offset+256);if(ids.some(id=>!fresh.urls.has(id)))throw Error('Missing delivery URL.');const target=completionComparisonPlan(c.plan,ids),dir=await createTrialDirectory(settings.downloadRoot,settings.libraryRoot),batch={ids,phase,stagingDirectory:dir};result.batches.push(batch);
-   const options={...settings,expectedBundlePath:verified.bundlePath,catalogue:savedContext(url).record,sevenZip:win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe'),signal:controller.signal,deferReference404:true,progress:x=>{notice='Comparing model update: '+(x.filename??x.member??'working');sendState();},browserFetcher:(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),refreshDelivery:async r=>{const n=await readFresh();return n.fresh.urls.get(r.id);}};
+   const options={...settings,expectedBundlePath:verified.bundlePath,catalogue:savedContext(url).record,sevenZip:win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe'),signal:controller.signal,deferReference404:true,classificationDecisions:loadClassificationDecisions(settingsDirectory(),url,settings.libraryRoot),progress:x=>{notice='Comparing model update: '+(x.filename??x.member??'working');sendState();},browserFetcher:(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),refreshDelivery:async r=>{const n=await readFresh();return n.fresh.urls.get(r.id);}};
    const transfer=await runRecoveryTrial({...fresh,plan:target},dir,options);batch.transfer=transfer;transfers.push(...transfer.results);guard();if(transfer.notAttempted||transfer.results.some(t=>t.status!=='verified-transfer'&&!(scope.references.includes(t.id)&&t.referenceNotFound?.attempts?.length===3)))throw Error('One or more model or reference sources could not be verified. Staging retained.');
    if(transfer.verified){const extracted=await extractRecoveryTrial(target,dir,options);batch.extractionDirectory=extracted.extractionDirectory;const checked=await classifyRecoveryTrial(target,dir,extracted.extractionDirectory,options);members.push(...checked.results);}
    ({fresh,c}=await readFresh());
@@ -781,7 +801,7 @@ async function stageSupplierUpdate(b,url,deep,settings,entry,baseline,report,row
  const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update staging stopped or settings changed.');};
   const runDir=join(settingsDirectory(),'Queue Runs',randomUUID());mkdirSync(runDir,{recursive:true});const evidencePath=join(runDir,'supplier-update.json');const result={schemaVersion:1,bundle:url,status:'needs-review',stage:'supplier-update-staging',publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,evidencePath};
   try{guard();const verified=await permanentRecoveryBaseline(entry.desktop_publication_record,{...settings,expectedBundlePath:entry.bundle_path});guard();if(verified.recordSHA256!==baseline.recordSHA256)throw Error('Publication changed since scan.');let raw;
-   const readFresh=async(expected)=>{await navigate(b,url);const c=await captureReassessmentCatalogue(url,expected,{read:async()=>{raw=await evalPage(b,planScript(url));return raw;},reload:()=>navigate(b,url),pause:delay,guard});if(!c.stable||!c.supplementary.complete)throw Error('Catalogue not stable or supplementary scope incomplete.');const fresh=privatePlan(raw,url);if(JSON.stringify(fresh.plan)!==JSON.stringify(c.plan))throw Error('Capture identity changed.');return {fresh,c};};
+   const readFresh=async(expected)=>{await navigate(b,url);const c=await captureReassessmentCatalogue(url,expected,{read:async()=>{raw=await evalPage(b,planScript(url));return raw;},reload:()=>navigate(b,url),pause:delay,guard});if(!c.stable||!c.supplementary.complete&&baseline.outstanding?.completion?.policy!=='routine-v2')throw Error('Catalogue not stable or supplementary scope incomplete.');const fresh=privatePlan(raw,url);if(JSON.stringify(fresh.plan)!==JSON.stringify(c.plan))throw Error('Capture identity changed.');return {fresh,c};};
    const expected=deep?baseline.planHash:row.change.planHash;const {fresh,c}=await readFresh(expected);if(!deep&&(!c.matched||c.plan.rows.length!==row.observedPlan.rows.length))throw Error('Supplier plan changed since update check.');
    const ids=deep?c.plan.rows.map(r=>r.id):row.change.targetIds;if(!ids.length||ids.length>256||ids.some(id=>!fresh.urls.has(id)))throw Error('Target scope exceeds 256 sources or delivery URLs are incomplete.');const target=completionComparisonPlan(c.plan,ids);result.currentPlan=c.plan;result.targetIds=ids;
    const options={...settings,expectedBundlePath:verified.bundlePath,catalogue:savedContext(url).record,sevenZip:win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe'),signal:controller.signal,progress:x=>{notice='Supplier update verification: '+(x.filename??x.member??'working');sendState();},browserFetcher:(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),refreshDelivery:async r=>{const n=await readFresh(createHash('sha256').update(JSON.stringify(c.plan)).digest('hex'));if(!n.c.matched)throw Error('Supplier catalogue changed during transfer.');return n.fresh.urls.get(r.id);}};
@@ -850,6 +870,8 @@ async function start(){
  handle('catalogue:cancel-trial',()=>{if(activeBatch)activeBatch.stopped=true;trialController?.abort();sendState();return {requested:!!trialController||!!activeBatch};});
  handle('catalogue:saved',currentSnapshot);
  handle('catalogue:classification-rows',classificationRows);
+ handle('catalogue:classification-review',getClassificationReview);
+ handle('catalogue:save-classification-review',setClassificationReview);
  handle('browser:state',browserState);
  handle('browser:open',async()=>{if(busy)throw new Error('Wait for the current browser operation to finish.');reviewedPlan=null;const b=ensureBrowser();b.show();b.focus();if(!allowedSupplierNavigation(b.webContents.getURL())&&!busy)return loadSupplier(true);void checkAuth();return browserState();});
  handle('browser:hide',()=>{browser?.hide();void checkAuth();return browserState();});

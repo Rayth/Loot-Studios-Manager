@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('stlManager',{
+ classificationReview:url=>ipcRenderer.invoke('catalogue:classification-review',url),saveClassificationReview:(url,decisions)=>ipcRenderer.invoke('catalogue:save-classification-review',url,decisions),
  appVersion:()=>ipcRenderer.invoke('app:version'),
  settings:()=>ipcRenderer.invoke('settings:get'),chooseFolder:()=>ipcRenderer.invoke('settings:choose'),saveSettings:value=>ipcRenderer.invoke('settings:save',value),
  browserState:()=>ipcRenderer.invoke('browser:state'),openBrowser:()=>ipcRenderer.invoke('browser:open'),hideBrowser:()=>ipcRenderer.invoke('browser:hide'),probe:()=>ipcRenderer.invoke('browser:probe'),disconnect:()=>ipcRenderer.invoke('browser:disconnect'),

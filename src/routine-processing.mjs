@@ -5,12 +5,12 @@ const hash=plan=>createHash('sha256').update(JSON.stringify(plan)).digest('hex')
 // One reviewed queue item only. All filesystem operations are the existing
 // staging primitives, with fresh queue guards at every phase boundary.
 export function canRecoverRoutine(destinations){return Array.isArray(destinations.results)&&destinations.results.length===destinations.filesVerified&&destinations.results.every(r=>(r.destinationStatus==='planned'&&r.status==='classified')||isAccountedExclusion(r,destinations.results));}
-export async function runRoutineReview(plan,transfer,{signal,guard,findExtractions,extract,prepare,review,recover,compare,progress=()=>{}}){
+export async function runRoutineReview(plan,transfer,{signal,guard,findExtractions,extract,prepare,review,recover,compare,allowPartial=false,progress=()=>{}}){
  const report={schemaVersion:1,bundle:plan.bundle,planHash:hash(plan),stagingDirectory:transfer.stagingDirectory,plan,transfers:transfer,extraction:null,destinations:null,audit:null,finalReview:null,stage:'transfer',status:'held',coverageVerified:false,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false};
  const boundary=async stage=>{report.stage=stage;if(signal?.aborted)throw Error('Stop requested; verified staging retained.');await guard();if(signal?.aborted)throw Error('Stop requested; verified staging retained.');progress(stage);};
  try{
   const deferred=transfer.failed?deferredReferenceTransfers(plan,transfer):null;
-  if(transfer.bundle!==plan.bundle||transfer.planHash!==report.planHash||transfer.publicationPerformed!==false||transfer.coverageVerified!==false||transfer.selected!==plan.rows.filter(r=>r.selection==='selected').length||!transfer.selected||((transfer.verified!==transfer.selected||transfer.failed!==0)&&!deferred?.length)||transfer.notAttempted!==0)throw Error('Initial transfers incomplete or incompatible; staging retained.'+(Array.isArray(transfer.results)?' '+transfer.results.filter(r=>r.status==='failed').slice(0,5).map(r=>r.filename+': '+(r.reason??'failed verification')).join('; '):''));
+  if(transfer.bundle!==plan.bundle||transfer.planHash!==report.planHash||transfer.publicationPerformed!==false||transfer.coverageVerified!==false||transfer.selected!==plan.rows.filter(r=>r.selection==='selected').length||!transfer.selected||((transfer.verified!==transfer.selected||transfer.failed!==0)&&!deferred?.length&&!(allowPartial&&transfer.verified>0&&Array.isArray(transfer.results)&&transfer.results.length===transfer.selected&&transfer.results.every(r=>['verified-transfer','failed'].includes(r.status))))||transfer.notAttempted!==0)throw Error('Initial transfers incomplete or incompatible; staging retained.'+(Array.isArray(transfer.results)?' '+transfer.results.filter(r=>r.status==='failed').slice(0,5).map(r=>r.filename+': '+(r.reason??'failed verification')).join('; '):''));
   if(deferred?.length)report.deferredReferences=deferred;
   await boundary('extraction-selection');const dirs=await findExtractions(transfer.stagingDirectory);if(dirs.length>1)throw Error('Multiple existing extractions; select manually using the individual review workflow.');
   await boundary('extraction');report.extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extract(transfer.stagingDirectory);
@@ -18,18 +18,18 @@ export async function runRoutineReview(plan,transfer,{signal,guard,findExtractio
   // Diagnostic comparison is a separate child trial. Its content must not
   // silently become part of the publication plan or relax classification gates.
   if(compare&&prepared.destinations.reviewCount>0){
-   await boundary('classification-comparison');const compared=await compare(prepared,boundary);
+   await boundary('classification-comparison');let compared;try{compared=await compare(prepared,boundary);}catch(e){if(!allowPartial||signal?.aborted)throw e;await guard();compared={evidence:{status:'comparison-retained',blocked:true,error:String(e.message??e).replace(/https?:\/\/[^\s]+/g,'[URL redacted]')}};}
    report.classificationComparison=compared?.evidence??compared;
    if(compared?.prepared){const next=compared.prepared;const d=next.destinations,a=next.audit;
     if(!d||!a||d.bundle!==plan.bundle||d.planHash!==report.planHash||d.libraryRoot!==prepared.destinations.libraryRoot||d.stagingDirectory!==prepared.destinations.stagingDirectory||d.extractionDirectory!==prepared.destinations.extractionDirectory||d.filesVerified!==prepared.destinations.filesVerified||a.bundle!==d.bundle||a.planHash!==d.planHash||a.reviewCount!==d.reviewCount||a.planned!==d.planned||d.publicationPerformed!==false||a.publicationPerformed!==false)throw Error('Incompatible resolved comparison destinations.');
     prepared=next;report.destinations=d;report.audit=a;
    }
-   if(report.classificationComparison?.blocked)throw Error('Classification comparison could not be safely completed; staging retained. '+(report.classificationComparison.error??''));
+   if(report.classificationComparison?.blocked&&!allowPartial)throw Error('Classification comparison could not be safely completed; staging retained. '+(report.classificationComparison.error??''));
   }
   // Only fully planned content may drive automatic fallback selection.
   // Unknown archive contents stop recovery.
   if(recover&&prepared.audit.coverage?.fallbackCandidates?.length&&canRecoverRoutine(prepared.destinations)){
-   await boundary('missing-variant-recovery');const recovered=await recover(prepared,boundary);
+   await boundary('missing-variant-recovery');let recovered;try{recovered=await recover(prepared,boundary);}catch(e){if(!allowPartial||signal?.aborted)throw e;await guard();recovered={evidence:{status:'recovery-retained',error:String(e.message??e).replace(/https?:\/\/[^\s]+/g,'[URL redacted]')}};}
    report.recovery=recovered.evidence;
    if(recovered.integrated){prepared=recovered.integrated;report.destinations=prepared.destinations;report.audit=prepared.audit;}
   }

@@ -28,7 +28,7 @@ export function compareSupplierUpdate(plan,baseline,supplementary,previous=null)
  const oldModels=new Set(priorContexts.map(r=>r.context?.modelId).filter(Boolean));for(const f of baseline.files)oldModels.add(f.supplierModelId??f.modelId);
  const newModels=[...new Map(now.filter(r=>r.context.modelId&&!oldModels.has(r.context.modelId)).map(r=>[r.context.modelId,{id:r.context.modelId,name:r.context.model}])).values()];
  const ids=[...new Set([...a.added.map(r=>r.id),...(a.planChanged?changedContexts.filter(r=>old||['individual','reference','supplement'].includes(r.context.kind)).map(r=>r.id):[])])];
- return {status:!supplementary?.complete?'needs-review':a.planChanged?'changed':'unchanged',planHash:a.planHash,previousPlanHash:a.previousPlanHash,added:a.added,noLongerAdvertised:a.noLongerAdvertised,newModels,changedContexts:a.planChanged?changedContexts:[],removedContexts:a.planChanged?removedContexts:[],contextBaseline:old?'full-verified-plan':'recorded-coverage-contexts',targetIds:ids,permanentFilesRehashed:false,sameSourceBytesVerified:false};
+ return {status:!supplementary?.complete&&baseline.outstanding?.completion?.policy!=='routine-v2'?'needs-review':a.planChanged?'changed':'unchanged',planHash:a.planHash,previousPlanHash:a.previousPlanHash,added:a.added,noLongerAdvertised:a.noLongerAdvertised,newModels,changedContexts:a.planChanged?changedContexts:[],removedContexts:a.planChanged?removedContexts:[],contextBaseline:old?'full-verified-plan':'recorded-coverage-contexts',targetIds:ids,permanentFilesRehashed:false,sameSourceBytesVerified:false};
 }
 // HEAD only; follow redirects only through the existing delivery-host allowlist.
 export async function probeDelivery(raw,fetcher=fetch,signal){

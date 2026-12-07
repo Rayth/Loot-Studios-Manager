@@ -45,7 +45,7 @@ export function planFileDestinations(report,record){
    const model=component(r.model),group=r.group&&compact(r.group)!==compact(r.model)?component(r.group):null;
    const modelPath=path.join(bundlePath,...(group?[group]:[]),model);
    let target=modelPath,filename;
-   if(r.role==='supplement'&&r.modelId==='@bundle-cover'&&r.model==='Bundle Cover'&&r.evidence?.includes('Official My Loots card cover')){const ext=path.extname(r.originalPath).toLowerCase();if(!/\.(png|jpe?g|webp)$/i.test(ext))throw Error('Invalid bundle cover format');target=bundlePath;filename='Bundle Cover'+ext;}else if(r.role==='reference'){
+   if(r.role==='supplement'&&r.modelId==='@bundle-cover'&&r.model==='Bundle Cover'&&r.evidence?.includes('Official My Loots card cover')){const ext=path.extname(r.originalPath).toLowerCase();if(!/\.(png|jpe?g|webp)$/i.test(ext))throw Error('Invalid bundle cover format');target=bundlePath;filename='Bundle Cover'+ext;}else if(r.role==='supplement'&&r.modelId==='@bundle-supplement'&&r.evidence?.includes('Official supplementary PDF delivery')){if(!/\.pdf$/i.test(r.originalPath))throw Error('Invalid supplementary file format');target=path.join(bundlePath,'Supplementary');filename=component(path.basename(r.originalPath));}else if(r.role==='reference'){
     const ext=path.extname(r.originalPath);if(!/^\.(png|jpg|jpeg|webp|tif|tiff)$/i.test(ext))throw Error('Invalid reference extension');filename=component(model+ext);
    }else if(r.role==='print'){
     if(!materials.has(r.material)||!/^([1-9]\d* mm|Epic Scale|Bust|Statue)$/.test(r.scale??'')||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
@@ -54,11 +54,11 @@ export function planFileDestinations(report,record){
    }else throw Error('Supplementary scope requires review');
    const proposed=path.join(target,filename);if(proposed.length>247)throw Error('Proposed path exceeds 247-character limit');
    if(!proposed.toLowerCase().startsWith(bundlePath.toLowerCase()+'\\'))throw Error('Destination escapes bundle root');
-   row.modelPath=r.modelId==='@bundle-cover'?bundlePath:modelPath;row.finalName=filename;row.proposedPath=proposed;row.destinationStatus='planned';
+   row.modelPath=['@bundle-cover','@bundle-supplement'].includes(r.modelId)?bundlePath:modelPath;row.finalName=filename;row.proposedPath=proposed;row.destinationStatus='planned';
   }catch(e){row.destinationReasons.push(e.message);}
   return row;
  });
- const files=new Map(),models=new Map();for(const r of results.filter(r=>r.destinationStatus==='planned')){const key=r.proposedPath.toLowerCase();const list=files.get(key)??[];list.push(r);files.set(key,list);const mk=r.modelPath.toLowerCase();const group=models.get(mk)??[];group.push(r);models.set(mk,group);}
+ const files=new Map(),models=new Map();for(const r of results.filter(r=>r.destinationStatus==='planned')){const key=r.proposedPath.toLowerCase();const list=files.get(key)??[];list.push(r);files.set(key,list);const mk=r.modelPath.toLowerCase()+(r.role==='supplement'?':'+r.modelId:'');const group=models.get(mk)??[];group.push(r);models.set(mk,group);}
  function flag(r,reason){r.destinationStatus='review';r.destinationReasons.push(reason);}
  for(const list of files.values())if(list.length>1){
   // Prefer an already planned placement when re-planning after comparison.

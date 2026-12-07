@@ -22,7 +22,7 @@ export function queueReadiness(snapshot,settings,evidence){
   if(i?.status==='excluded'||savedStatus==='excluded'){d.state='excluded';if(i?.desktop_supersession){d.supersededBy=i.desktop_supersession.replacementTitle;d.reasons.push('Superseded by '+d.supersededBy);}continue;}
   if(i?.status==='partially-completed'&&i.desktop_coverage_review_required===true&&!recovery.has(url)){d.state='held';d.recoveryRetry=typeof i.desktop_publication_record==='string';d.reasons.push('Published files verified; supplier coverage review outstanding.');continue;}
   if(i?.status==='partially-completed'||recovery.has(url)){d.state='recovery';const rec=recovery.get(url);d.reasons.push(...(rec?.completion?.reasons?.length?rec.completion.reasons:[rec?.reason||'Published bundle requires recovery verification.']));continue;}
-  if(i?.status==='completed'){d.state='completed';continue;}
+  if(i?.status==='completed'){d.state='completed';if(Array.isArray(i.desktop_optional_recovery)&&i.desktop_optional_recovery.length){d.optionalRecovery=i.desktop_optional_recovery;d.reasons=d.optionalRecovery.map(r=>r.filename?`${r.filename}: ${r.reason}`:r.reason);}continue;}
   if(!i){d.reasons.push(...(r.classification?.reasons?.length?r.classification.reasons:['No committed inventory entry; scan and resolve classification before routine processing.']));continue;}
   if(savedStatus!=null&&savedStatus!=='pending'||i.status!=='pending'||!q||q.status!=='pending'||q.queue_state!=='ready'||i.queue_state&&i.queue_state!=='ready')d.reasons.push('Inventory and queue do not confirm pending/ready status.');
   if(missing.has(url))d.reasons.push('Existing missing-content entries require recovery review.');
@@ -42,7 +42,7 @@ export function assertQueueSelection(report,token,url){if(!report||report.previe
 // Dashboard and routine queue share the same decision rather than deriving a second readiness state.
 export function dashboardQueueRows(rows,report,error=null){
  const decisions=new Map((report?.rows??[]).map(r=>[r.url,r]));
- return rows.map(r=>{const d=decisions.get(r.url);if(d)return {...r,state:d.state==='ready'?'pending':d.state,queueReasons:d.reasons,queueEligibilityVerified:true,...(d.supersededBy?{supersededBy:d.supersededBy}:{}),...(d.recoveryRetry?{recoveryRetry:true}:{}),...(d.processingReview?{processingReview:true,reviewEvidencePath:d.reviewEvidencePath}:{})};
+ return rows.map(r=>{const d=decisions.get(r.url);if(d)return {...r,state:d.state==='ready'?'pending':d.state,queueReasons:d.reasons,queueEligibilityVerified:true,...(d.supersededBy?{supersededBy:d.supersededBy}:{}),...(d.recoveryRetry?{recoveryRetry:true}:{}),...(d.optionalRecovery?.length?{optionalRecovery:d.optionalRecovery}:{}),...(d.processingReview?{processingReview:true,reviewEvidencePath:d.reviewEvidencePath}:{})};
   return ['pending','held','review'].includes(r.state)?{...r,state:'held',queueEligibilityVerified:false,queueReasons:[error||'Routine queue eligibility unavailable.']}:r;
  });
 }

@@ -39,12 +39,13 @@ function identity(file,source,plan){const direct=source.contexts.filter(c=>['ind
  return {model:null,evidence:matches.length>1?'Multiple possible model identities':'Model identity not confirmed by filename or individual context'};
 }
 const directStatue=(source,m)=>source.contexts.some(c=>c.kind==='individual'&&c.modelId===m.modelId&&statueTitle(c.model));
-export function classifyExtracted(inspection,extraction,plan){
+export function classifyExtracted(inspection,extraction,plan,{routine=false}={}){
  const sources=new Map(inspection.results.map(r=>[r.id,r]));let results=extraction.results.map(file=>{
   const source=sources.get(file.sourceId);if(!source)throw Error('Unknown extracted source.');const kind=memberKind(file.originalPath);const row={...file,kind,modelId:null,model:null,group:null,material:null,scale:null,variant:null,role:null,status:'review',reasons:[],evidence:[]};
   if(isWindowsMetadataPath(file.originalPath))return {...row,status:'excluded',role:'windows-metadata',evidence:['Owner-approved Windows thumbnail cache exclusion']};
   if(kind==='Lychee Lite (excluded)')return {...row,status:'excluded',role:'policy-excluded',evidence:['Lychee Lite excluded by permanent print scope']};
   if(source.contexts.length===1&&source.contexts[0].kind==='supplement'&&source.contexts[0].asset==='bundle-cover'&&kind==='image'&&source.filename===file.originalPath&&/\.(png|jpe?g|webp)$/i.test(file.originalPath))return {...row,modelId:'@bundle-cover',model:'Bundle Cover',role:'supplement',status:'classified',evidence:['Official My Loots card cover']};
+  if(routine&&source.contexts.every(c=>c.kind==='supplement')&&kind==='documentation'&&/\.pdf$/i.test(file.originalPath))return {...row,modelId:'@bundle-supplement',model:'Supplementary',role:'supplement',status:'classified',evidence:['Official supplementary PDF delivery']};
   if(source.contexts.every(c=>c.kind==='supplement'))return {...row,status:'review',role:'supplement',reasons:['Supplementary packaging and scope require separate verification']};
   if(!['printable','Lychee','Chitubox','image','documentation'].includes(kind))return {...row,reasons:['Unsupported or nested archive content requires review']};
   // Owner confirmed the two exact Fafnir supplier entries describe one physical

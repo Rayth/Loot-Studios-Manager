@@ -8,7 +8,7 @@ const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const rootKey=v=>typeof v==='string'?win32.normalize(v).toLowerCase():null;
 const read=p=>JSON.parse(readFileSync(p,'utf8'));
 const checkpointName=/^\d{4,}-[0-9a-f-]{36}\.json$/i;
-function reviewEntry(entry){return entry?.status==='needs-review'&&entry.stage==='review-complete'&&entry.publicationPerformed===false&&entry.managementUpdated===false&&entry.cleanupPerformed===false&&entry.bundleCompleted===false;}
+function reviewEntry(entry){return entry?.status==='recorded-recovery'&&entry.stage==='routine-finished'&&entry.publicationPerformed===true||entry?.status==='needs-review'&&entry.stage==='review-complete'&&entry.publicationPerformed===false&&entry.managementUpdated===false&&entry.cleanupPerformed===false&&entry.bundleCompleted===false;}
 export function writeReviewCheckpoint(dir,entry,path){
  const name=basename(path);if(!checkpointName.test(name))throw Error('Invalid review report name.');
  const target=join(dir,'review-'+name),temp=join(dir,'review-'+randomUUID()+'.tmp');

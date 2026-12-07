@@ -42,7 +42,7 @@ export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot
   try{
    result=await reuseVerified(row,before,dir,options);
    if(result){reused++;}
-   else {const name=stagedName(row);if(await regular(join(dir,name)))throw Error('Unrecorded final staged file; retained for review.');if(options.deferReference404&&reference404Evidence(row,before)){result={...before};}else {const resume=await usablePartial(row,dir,before);if(!resume&&await retain(join(dir,name+'.part')))retainedPartials++;const transferOptions={...options,enableResume:true,progress:p=>options.progress?.({...p,index:i+1,count:rows.length})};result=await transfer(row,urls.get(row.id),dir,{...transferOptions,resume});if(result.restartedPartial)retainedPartials++;
+   else {const name=stagedName(row);if(await regular(join(dir,name)))throw Error('Unrecorded final staged file; retained for review.');if(options.deferReference404&&!options.retryMissingReferences&&reference404Evidence(row,before)){result={...before};}else {const resume=await usablePartial(row,dir,before);if(!resume&&await retain(join(dir,name+'.part')))retainedPartials++;const transferOptions={...options,enableResume:true,progress:p=>options.progress?.({...p,index:i+1,count:rows.length})};result=await transfer(row,urls.get(row.id),dir,{...transferOptions,resume});if(result.restartedPartial)retainedPartials++;
    // An ordinary 404 is retried only for an exact official reference PNG,
    // using refreshed supplier metadata and the authenticated session. No
    // printable archive, missing URL, or transient failure is excused.
@@ -80,13 +80,13 @@ export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot
 }
 
 // Read-only archive inspection, bound to the reviewed plan and existing verified checkpoint.
-export async function inspectRecoveryTrial(plan,dir,{downloadRoot,libraryRoot,sevenZip,verify=validateFile,list,deferReference404=false,progress=()=>{}}={}){
+export async function inspectRecoveryTrial(plan,dir,{downloadRoot,libraryRoot,sevenZip,verify=validateFile,list,deferReference404=false,allowPartial=false,progress=()=>{}}={}){
  const roots=await safeTrialRoots(downloadRoot,libraryRoot);const old=await prior(dir,roots,plan);
  if(old.libraryRoot==null)throw Error('Revalidate this older trial through download recovery first.');
  const rows=selectedRows(plan),records=new Map(old.results.map(r=>[r.id,r]));
- const deferredReferences=[];for(const row of rows){const r=records.get(row.id);if(r?.status==='verified-transfer')continue;const e=deferReference404&&reference404Evidence(row,r);if(!e||await regular(join(dir,stagedName(row))))throw Error('All required transfers must be verified before inspection.');deferredReferences.push({id:row.id,filename:row.filename,contexts:row.contexts,evidence:e});}
+ const deferredReferences=[],failedSources=[];for(const row of rows){const r=records.get(row.id);if(r?.status==='verified-transfer')continue;const e=deferReference404&&reference404Evidence(row,r);if(await regular(join(dir,stagedName(row))))throw Error('All required transfers must be verified before inspection; unverified final staged file retained.');if(e)deferredReferences.push({id:row.id,filename:row.filename,contexts:row.contexts,evidence:e});else if(allowPartial&&r?.status==='failed')failedSources.push(row.id);else throw Error('All required transfers must be verified before inspection.');}
  const {listArchive,describeMembers}=await import('./archive-inspection.mjs');const results=[];
- for(const row of rows){if(deferredReferences.some(r=>r.id===row.id))continue;progress(row);await safeDir(dir,roots);const record=await reuseVerified(row,records.get(row.id),dir,{sevenZip,verify});const path=join(dir,record.stagedName),ext=extname(path);const archive=['.zip','.rar','.7z'].includes(ext);const detail=archive?describeMembers(await (list??listArchive)(path,ext,sevenZip),row,plan):{};
+ for(const row of rows){if(deferredReferences.some(r=>r.id===row.id)||failedSources.includes(row.id))continue;progress(row);await safeDir(dir,roots);const record=await reuseVerified(row,records.get(row.id),dir,{sevenZip,verify});const path=join(dir,record.stagedName),ext=extname(path);const archive=['.zip','.rar','.7z'].includes(ext);const detail=archive?describeMembers(await (list??listArchive)(path,ext,sevenZip),row,plan):{};
  if(await hashFile(path)!==record.sha256)throw Error('Staged file changed during inspection.');results.push({...record,contexts:row.contexts,...detail});}
  const report={schemaVersion:1,bundle:plan.bundle,libraryRoot:roots.libraryRoot,stagingDirectory:dir,planHash:planHash(plan),inspectedAt:new Date().toISOString(),filesInspected:results.length,archivesInspected:results.filter(r=>r.members).length,archiveMembers:results.reduce((n,r)=>n+(r.memberCount??0),0),results,...(deferredReferences.length?{deferredReferences}:{}),issues:plan.issues.filter(x=>!x.includes('No transfer or publication is authorised')),coverageVerified:false,extractionPerformed:false,publicationPerformed:false};
  return report;
@@ -102,7 +102,8 @@ export async function extractRecoveryTrial(plan,dir,options={}){
 // record with a fresh archive listing, then re-hash every extracted file.
 export async function findExtractionReports(plan,dir,options={}){
  const roots=await safeTrialRoots(options.downloadRoot,options.libraryRoot);await prior(dir,roots,plan);const matches=[];
- for(const e of await readdir(dir,{withFileTypes:true})){if(!e.isDirectory()||!/^extracted-[A-Za-z0-9]+$/.test(e.name))continue;const path=join(dir,e.name);try{if(!pathEqual(await realpath(path),path))continue;const doc=await readJSON(join(path,'extraction-report.json'));if(doc?.extractionVerified===true&&doc.bundle===plan.bundle&&doc.planHash===planHash(plan)&&doc.extractionDirectory===path&&doc.stagingDirectory===dir&&pathEqual(doc.libraryRoot,roots.libraryRoot)&&doc.publicationPerformed===false&&doc.coverageVerified===false)matches.push({directory:path,files:doc.filesVerified});}catch{}}
+ const verified=options.allowPartial?new Set((await prior(dir,roots,plan)).results.filter(r=>r.status==='verified-transfer').map(r=>r.id)):null;
+ for(const e of await readdir(dir,{withFileTypes:true})){if(!e.isDirectory()||!/^extracted-[A-Za-z0-9]+$/.test(e.name))continue;const path=join(dir,e.name);try{if(!pathEqual(await realpath(path),path))continue;const doc=await readJSON(join(path,'extraction-report.json'));if(doc?.extractionVerified===true&&doc.bundle===plan.bundle&&doc.planHash===planHash(plan)&&doc.extractionDirectory===path&&doc.stagingDirectory===dir&&pathEqual(doc.libraryRoot,roots.libraryRoot)&&doc.publicationPerformed===false&&doc.coverageVerified===false&&(!verified||new Set(doc.verifiedSourceIds??doc.results.map(r=>r.sourceId)).size===verified.size&&(doc.verifiedSourceIds??doc.results.map(r=>r.sourceId)).every(id=>verified.has(id))&&doc.results.every(r=>verified.has(r.sourceId))))matches.push({directory:path,files:doc.filesVerified});}catch{}}
  return matches;
 }
 export async function classifyRecoveryTrial(plan,dir,extractionDirectory,options={}){
@@ -115,7 +116,7 @@ export async function classifyRecoveryTrial(plan,dir,extractionDirectory,options
  const actual=await fingerprint(join(extractionDirectory,r.extractedName));if(actual.bytes!==r.bytes||actual.sha256!==r.sha256||actual.crc32!==r.crc32||e.member.crc32&&actual.crc32!==e.member.crc32||!e.source.members&&actual.sha256!==e.source.sha256)throw Error('Extracted file changed or failed source verification.');
  expected.delete(key);names.add(r.extractedName);bytes+=r.bytes;options.progress?.({filename:r.originalPath});}
  if(expected.size||bytes!==doc.bytesVerified)throw Error('Extraction report totals differ from source.');
- const result=classifyExtracted(inspection,doc,plan);await saveJSON(extractionDirectory,'classification-report.json',result);return result;
+ let result=classifyExtracted(inspection,doc,plan,{routine:options.allowPartial===true});if(options.classificationDecisions?.length){const {applyClassificationDecisions}=await import('./manual-classification.mjs');result=applyClassificationDecisions(plan,result,options.classificationDecisions);}await saveJSON(extractionDirectory,'classification-report.json',result);return result;
 }
 export async function planRecoveryDestinations(plan,dir,extractionDirectory,record,options={}){
  const report=await classifyRecoveryTrial(plan,dir,extractionDirectory,options);

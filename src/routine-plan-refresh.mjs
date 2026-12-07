@@ -13,7 +13,7 @@ export async function refreshRoutinePlan(url,previous,{read,reload,pause,guard=(
  if(!capture.stable)throw Error('Supplier catalogue did not stabilise; no incomplete plan accepted.');
  const fresh=privatePlan(raw,url);
  if(hash(fresh.plan)!==hash(capture.plan))throw Error('Supplier plan changed during validation.');
- return {fresh,changed:!capture.matched,observations:capture.observations};
+ return {fresh,raw,changed:!capture.matched,observations:capture.observations};
 }
 // Refresh just the authorised source during an expired transfer. Unrelated
 // supplier changes are handled on the next full plan capture, not by mutating

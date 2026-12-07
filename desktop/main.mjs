@@ -1,3 +1,4 @@
+import {auditLibraryRebuild} from '../src/library-rebuild-audit.mjs';
 import {cleanupVerifiedDiagnostics} from '../src/diagnostic-cleanup.mjs';
 import {isStandalone,isPreferred,replacementMapping,resolveSupersessionReview} from '../src/bundle-supersession.mjs';
 import {modelUpdateScope,modelUpdateFallbackIds,expandModelUpdateScope,compareModelUpdate} from '../src/model-update-verification.mjs';
@@ -671,6 +672,17 @@ async function cleanupCompletedDiagnostics(recordPath,plan,options,guard,signal)
  try{guard?.();notice='Verifying redundant diagnostic staging';sendState();return await cleanupVerifiedDiagnostics(recordPath,plan,{...options,guard,signal,progress:x=>{notice='Cleaning verified staging: '+(x.filename??x.member??'checking');sendState();}});}
  catch(e){return {status:'retained-for-review',deleted:0,bytesRemoved:0,retained:[{reason:updateError(e)}]};}
 }
+async function runLibraryRebuildAudit(){
+ const settings=loadSettings();if(!settings||busy||activeBatch||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Save storage settings and finish any active operation or transaction first.');
+ const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot),fingerprint=snapshotFingerprint(snapshot);if(!snapshot)throw Error('Scan for new bundles before auditing.');
+ busy=true;const controller=new AbortController();trialController=controller;notice='Preparing local library audit.';sendState();
+ const runDir=join(settingsDirectory(),'Queue Runs',randomUUID()),evidencePath=join(runDir,'library-rebuild-audit.json');let report;
+ let lastGuard=0;const guard=force=>{if(quitting||controller.signal.aborted)throw Error('Library audit stopped.');if(force!==true&&Date.now()-lastGuard<500)return;lastGuard=Date.now();if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Library audit settings/catalogue or transaction changed.');};
+ try{mkdirSync(runDir,{recursive:true});report=await auditLibraryRebuild({libraryRoot:settings.libraryRoot,snapshot,guard,progress:x=>{notice=`Auditing ${x.index}/${x.total}: ${x.title} — ${x.files} local files hashed`;sendState();},expectedDestination:(e,o)=>o?destination(settings.libraryRoot,{url:e.url,bundle:o.title,category:o.category,release_date:o.releaseDate,journey:o.journey}):null});guard(true);}
+ catch(e){report={schemaVersion:1,kind:'library-rebuild-audit',status:controller.signal.aborted?'stopped':'needs-review',error:updateError(e),previewOnly:true,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false};}
+ finally{try{writeFileSync(evidencePath,JSON.stringify({...report,evidencePath},null,2),{flag:'wx'});}finally{trialController=null;busy=false;notice='Local library audit '+(report?.status??'failed');sendState();}}
+ const {bundles,managementHashes,...summary}=report;return {...summary,evidencePath};
+}
 async function cleanCompletedStaging(){
  const settings=loadSettings();if(!settings||busy||activeBatch||settings.enableAdvancedDiagnostics!==true)throw Error('Enable Advanced Diagnostics and wait for the current operation.');
  const choice=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel','Clean verified staging'],defaultId:0,cancelId:0,message:'Clean redundant staging for completed desktop bundles?',detail:'No supplier downloads or permanent library changes. Only fully verified redundant payloads are removed; unknown or incomplete trials and all management evidence are retained. Close other library managers and legacy scripts first.'});if(choice.response!==1)return {status:'cancelled'};
@@ -782,6 +794,7 @@ async function start(){
  handle('settings:choose',async()=>{const r=await dialog.showOpenDialog(dashboard,{properties:['openDirectory','createDirectory']});return r.canceled?null:r.filePaths[0];});
  handle('settings:save',(value)=>{if(busy||activeBatch)throw new Error('Wait for the current browser operation to finish.');reviewedPlan=null;const root=normalizeRoot(value?.libraryRoot);if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Select an existing library directory.');const data=saveSettings(value);return {...data,existingInventory:existsSync(win32.join(data.libraryRoot,'Loot Studios','_Management','inventory.json'))};});
  handle('catalogue:sync',syncCatalogue);
+ handle('catalogue:audit-library-rebuild',runLibraryRebuildAudit);
  handle('catalogue:clean-completed-staging',()=>cleanCompletedStaging());
  handle('catalogue:update-saved',url=>updateSavedBundle(url));
  handle('catalogue:deep-verify-saved',url=>{if(loadSettings()?.enableAdvancedDiagnostics!==true)throw Error('Enable Advanced Diagnostics first.');return updateSavedBundle(url,true);});

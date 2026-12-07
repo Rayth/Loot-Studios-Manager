@@ -40,6 +40,7 @@ export async function recheckLegacyComparisons(plan,options){
   if(!entry.isDirectory()||!/^stl-trial-[A-Za-z0-9]+$/.test(entry.name))continue;
   const directory=join(roots.downloadRoot,entry.name);let cp;try{cp=await checkpoint(directory,roots);}catch{continue;}
   if(cp.bundle!==plan.bundle||!cp.results.length||cp.selected>128)continue;
+  const {diagnosticTrialCleaned}=await import('./diagnostic-cleanup.mjs');if(await diagnosticTrialCleaned(directory,cp))continue;
   const ids=cp.results.map(r=>r.id).sort();let target;
   try{target=classificationComparisonPlan(plan,{bundle:plan.bundle,basePlanHash:hash(plan),candidateIds:ids,status:'ready',maxCandidates:128});}catch{continue;}
   if(hash(target)!==cp.planHash){try{target=completionComparisonPlan(plan,ids);}catch{continue;}if(hash(target)!==cp.planHash)continue;}
@@ -53,4 +54,18 @@ export async function recheckLegacyComparisons(plan,options){
   planHashes.push(cp.planHash);directories.push(extraction);
  }
  return {members:[...members.values()],planHashes,directories};
+}
+
+// Additive publication consumes the freshly verified bytes from the same
+// Update click. No stale cached delivery, ambiguity or second network fetch.
+export async function stageFreshComparisonCandidates(plan,ids,batches,options){
+ const {completionComparisonPlan}=await import('./coverage-completion.mjs');const target=completionComparisonPlan(plan,ids),roots=await safeTrialRoots(options.downloadRoot,options.libraryRoot),sources=[];
+ if(!Array.isArray(batches)||!batches.length)throw Error('Fresh model comparison evidence required.');
+ for(const row of target.rows.filter(r=>r.selection==='selected')){
+  const found=batches.filter(b=>Array.isArray(b.ids)&&b.ids.includes(row.id));if(found.length!==1)throw Error('Missing or ambiguous fresh update source.');const batch=found[0],dir=batch.stagingDirectory,cp=await checkpoint(dir,roots),batchPlan=completionComparisonPlan(plan,batch.ids);
+  if(cp.bundle!==plan.bundle||cp.planHash!==hash(batchPlan)||cp.selected!==batch.ids.length||cp.results.some(r=>!batch.ids.includes(r.id)))throw Error('Fresh comparison checkpoint mismatch.');options.guard?.();const record=await reuseVerified(row,cp.results.find(r=>r.id===row.id),dir,options);if(!record)throw Error('Fresh update archive is not verified.');sources.push({row,dir,record});
+ }
+ const shared=sources[0].dir;if(sources.every(s=>s.dir===shared)&&hash(target)===(await checkpoint(shared,roots)).planHash)return {directory:shared,reused:true,transferred:0,copied:0};
+ const directory=await createTrialDirectory(roots.downloadRoot,roots.libraryRoot),results=[];for(const s of sources){options.guard?.();await copyFile(join(s.dir,stagedName(s.row)),join(directory,stagedName(s.row)),constants.COPYFILE_EXCL);const verified=await reuseVerified(s.row,s.record,directory,options);if(!verified)throw Error('Copied fresh update archive failed verification.');results.push({...verified,retainedFrom:s.dir});}
+ const cp={schemaVersion:1,bundle:target.bundle,startedAt:new Date().toISOString(),stagingDirectory:directory,libraryRoot:roots.libraryRoot,planHash:hash(target),selected:ids.length,coverageVerified:false,publicationPerformed:false,issues:target.issues,results};await writeFile(join(directory,'recovery-checkpoint.json'),JSON.stringify(cp,null,2)+'\n',{flag:'wx'});return {directory,reused:false,transferred:0,copied:results.length};
 }

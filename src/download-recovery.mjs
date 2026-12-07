@@ -139,7 +139,7 @@ export async function integrateRecoveryTrials(plan,baseAudit,baseDir,baseExtract
 export async function finalReviewTrial(report,audit,options={}){
  const roots=await safeTrialRoots(options.downloadRoot,options.libraryRoot);await safeDir(report.stagingDirectory,roots);
  const dir=report.extractionDirectory;if(!pathEqual(dirname(dir),report.stagingDirectory)||!/^extracted-[A-Za-z0-9]+$/.test(basename(dir))||!pathEqual(await realpath(dir),dir))throw Error('Unsafe final review directory.');
- const {finalContentReview}=await import('./final-content-review.mjs');const result=await finalContentReview(report,audit,options);
+ const {finalContentReview}=await import('./final-content-review.mjs');let result=await finalContentReview(report,audit,options);if(options.resolveOverlap)result=await options.resolveOverlap(report,result);
  await safeDir(report.stagingDirectory,roots);if(!pathEqual(await realpath(dir),dir))throw Error('Final review directory changed.');await saveJSON(dir,'final-content-review.json',result);return result;
 }
 

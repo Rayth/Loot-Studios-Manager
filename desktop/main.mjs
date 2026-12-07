@@ -1,3 +1,5 @@
+import {isStandalone,isPreferred,replacementMapping,resolveSupersessionReview} from '../src/bundle-supersession.mjs';
+import {modelUpdateScope,compareModelUpdate} from '../src/model-update-verification.mjs';
 import {additiveScope,prepareAdditiveUpdate} from '../src/additive-supplier-update.mjs';
 import {readUpdateBaseline,compareSupplierUpdate,probeDelivery,compareRemoteHeaders,loadUpdateReport,saveUpdateReport,summarizeUpdateReport,updateError} from '../src/supplier-updates.mjs';
 import {createStatePublisher,reassessmentSummary} from '../src/ui-progress.mjs';
@@ -16,7 +18,7 @@ import {runRoutineReview} from '../src/routine-processing.mjs';
 import {queueReadiness,assertQueueSelection,dashboardQueueRows,assertRoutineReady} from '../src/queue-readiness.mjs';
 import {prepareCleanupExecution,applyCleanupExecution,existingCleanupExecution} from '../src/cleanup-execution.mjs';
 import {previewStagingCleanup,permanentRecoveryBaseline} from '../src/staging-cleanup.mjs';
-import {applyManagementReconciliation,resumeManagementReconciliation,readActiveTransaction,activeTransactionPath,prepareDestinationTransaction,applyDestinationTransaction,resumeDestinationTransaction} from '../src/management-transaction.mjs';
+import {applyManagementReconciliation,resumeManagementReconciliation,readActiveTransaction,activeTransactionPath,prepareDestinationTransaction,applyDestinationTransaction,resumeDestinationTransaction,applySupersessionTransaction,resumeSupersessionTransaction} from '../src/management-transaction.mjs';
 import {previewManagementReconciliation} from '../src/management-reconciliation.mjs';
 import {readPublicationJournal,recordPublication} from '../src/publication-records.mjs';
 import {destination} from '../src/catalogue.ts';
@@ -29,7 +31,7 @@ import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecovery
 import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/download-engine.mjs';
 import {captureReassessmentCatalogue,catalogueChangeDetails} from '../src/reassessment-capture.mjs';
 import {planScript, buildDownloadPlan, assertSavedPlanEligibility} from '../src/download-plan.mjs';
-import { app, BrowserWindow, session, ipcMain, dialog, Menu } from 'electron';
+import { app, BrowserWindow, session, ipcMain, dialog, Menu, Notification } from 'electron';
 import { existsSync, statSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, basename, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -392,6 +394,7 @@ async function destinationReconciliation(apply=false,resume=false){
 }
 async function resumeReconciliation(){
  const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');busy=true;sendState();try{
+ if(existsSync(join(activeTransactionPath(settings.libraryRoot),'supersession-ready.json'))){const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel','Resume transaction'],defaultId:0,cancelId:0,message:'Resume interrupted standalone supersession?',detail:'Replacement files and management hashes are rechecked before redundant files are removed.'});if(choice.response!==1)return {cancelled:true};const result=await resumeSupersessionTransaction(settings.libraryRoot);notifySupersession(result);return result;}
  const d=await readActiveTransaction(settings.libraryRoot),{record,fingerprint}=savedContext(d.bundle),expectedBundlePath=destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey});
  const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel','Resume transaction'],defaultId:0,cancelId:0,message:'Resume interrupted management transaction?',detail:`${record.title}\nOnly exact before or after hashes are accepted. Backups are retained. Close legacy scripts first. No staging cleanup.`});if(choice.response!==1)return {cancelled:true};
  if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||savedContext(record.url).fingerprint!==fingerprint)throw Error('Settings or catalogue changed.');const result=await resumeManagementReconciliation({...settings,expectedBundlePath,catalogue:record},record);reviewedPlan=null;notice='Management transaction recovered and verified.';return result;
@@ -443,7 +446,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  notice='Missing variant recovery finished. Original staging preserved; no publication.';return result;}
  if(routine){
  const guard=()=>{if(quitting||automatic&&activeBatch?.stopped||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, settings or management transaction changed.');assertSelection(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),review.routineQueueToken,url,review.explicitSelection);};
- const options={...settings,sevenZip,deferReference404:true,legacyInventory:legacyQueueEvidence(settings).inv,progress:r=>{notice=r.member?'Extracting '+r.member:r.filename?'Verifying '+r.filename:`Comparing existing library: ${r.entries??0} entries`;sendState();}};
+ const options={...settings,sevenZip,deferReference404:true,legacyInventory:legacyQueueEvidence(settings).inv,resolveOverlap:(dest,final)=>resolveSupersessionReview(dest,final,record,{...settings,legacyInventory:legacyQueueEvidence(settings).inv}),progress:r=>{notice=r.member?'Extracting '+r.member:r.filename?'Verifying '+r.filename:`Comparing existing library: ${r.entries??0} entries`;sendState();}};
  let revalidateResolvedBase;
  let comparedCandidateIds=new Set(),comparisonMembers=[],comparisonChecks=[];
  const result=await runRoutineReview(fresh.plan,report,{signal:trialController.signal,guard,findExtractions:dir=>findExtractionReports(fresh.plan,dir,options),extract:dir=>extractRecoveryTrial(fresh.plan,dir,options),prepare:(dir,extraction)=>prepareRoutineReview(fresh.plan,dir,extraction,record,options),review:(dest,audit)=>finalReviewTrial(dest,audit,options),compare:automatic&&finish?async(prepared,boundary)=>{
@@ -551,6 +554,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  applyManagement:(m,p)=>applyManagementReconciliation(m.recordPath,commitOptions,record,p.previewSHA256),
  prepareCleanup:m=>prepareCleanupExecution(m.recordPath,commitOptions),
  applyCleanup:(m,p)=>applyCleanupExecution(m.recordPath,commitOptions,p.approvalToken)});
+ if(completed.bundleCompleted&&completed.cleanupPerformed&&!trialController.signal.aborted){try{guardRecorded();completed.supersessions=await supersedeCompletedBundle(settings,url);}catch(e){completed.supersessionError=updateError(e);notice='Supersession review: '+completed.supersessionError;sendState();if(existsSync(activeTransactionPath(settings.libraryRoot))){completed.status='needs-review';completed.error='Supersession transaction interrupted; resume it in Review.';}}}
  notice=`Routine run ${completed.status} (${completed.stage}); coverage ${completed.coverageVerified?'verified':'unverified'}.`;return completed;
  }
  notice=`Routine run ${result.status}; no permanent library or management changes.`;return result;
@@ -635,7 +639,7 @@ async function processSavedBundle(raw){
      result.stage='incremental-publication';result.publication=await publishVerified(p,p.approvalToken,options);result.publicationPerformed=true;guard();
      const journal=await readPublicationJournal(result.publication.receiptPath,options);result.managementRecord=await recordPublication(result.publication.receiptPath,{...options,expectedJournalSHA256:journal.journalSHA256});guard();
      result.stage='incremental-management';const preview=await previewManagementReconciliation(result.managementRecord.recordPath,options,record);guard();result.managementTransaction=await applyManagementReconciliation(result.managementRecord.recordPath,options,record,preview.previewSHA256);result.managementUpdated=result.managementTransaction.transactionVerified===true;result.bundleCompleted=result.managementTransaction.bundleCompleted===true;result.coverageVerified=result.managementTransaction.coverageVerified===true;result.filesVerified=result.managementTransaction.filesVerified;result.newFiles=p.rows.length-baseline.filesVerified;guard();
-     result.stage='incremental-cleanup';const cleanup=await prepareCleanupExecution(result.managementRecord.recordPath,options);guard();result.cleanup=await applyCleanupExecution(result.managementRecord.recordPath,options,cleanup.approvalToken);result.cleanupPerformed=result.cleanup.cleanupVerified===true;result.bytesRemoved=result.cleanup.bytesRemoved;result.stage='routine-finished';result.status=result.bundleCompleted&&result.cleanupPerformed?'completed':'needs-review';
+     result.stage='incremental-cleanup';const cleanup=await prepareCleanupExecution(result.managementRecord.recordPath,options);guard();result.cleanup=await applyCleanupExecution(result.managementRecord.recordPath,options,cleanup.approvalToken);result.cleanupPerformed=result.cleanup.cleanupVerified===true;result.bytesRemoved=result.cleanup.bytesRemoved;result.stage='routine-finished';result.status=result.bundleCompleted&&result.cleanupPerformed?'completed':'needs-review';if(result.status==='completed'){guard();result.supersessions=await supersedeCompletedBundle(settings,url);}
     }catch(e){result.status='needs-review';result.error=String(e.message||e).replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/g,'$1 [redacted]');}finally{trialController=null;}
    }else result.limitation=baseline.bundleCompleted?'Permanent files verified and supplier catalogue reassessed; changed-catalogue integration is not implemented.':'No eligible retained-STL recovery scope. Other missing-content and changed-catalogue recovery still require further implementation.';
    writeFileSync(evidencePath,JSON.stringify(result,null,2),{flag:'wx'});notice='Permanent recovery: '+result.status;try{await navigate(b,SUPPLIER_HOME);}catch{/* receipt retained */}return reassessmentSummary(result);
@@ -643,6 +647,21 @@ async function processSavedBundle(raw){
  }
 
  return {schemaVersion:1,status:'review-required',bundle:url,state:row.state,reasons:row.reasons,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,limitation:'Legacy-record verification and incremental recovery require the next Stage 54 increment. No files changed.'};
+}
+// Only complete desktop publications can participate. The metadata prefilter
+// avoids rehashing unrelated bundles; the transaction independently verifies
+// both full publications and all physical files before committing.
+function notifySupersession(r){const msg=`${r.removedTitle} superseded by ${r.replacementTitle}: ${r.filesRemoved} redundant files removed (${(r.bytesRemoved/1048576).toFixed(2)} MiB). ${r.reason}`;notice=msg;sendState();try{if(Notification.isSupported())new Notification({title:'Standalone bundle superseded',body:msg}).show();}catch{/* durable receipt and UI status remain */}}
+async function supersedeCompletedBundle(settings,url){
+ const initial=legacyQueueEvidence(settings).inv.bundles,entry=initial.find(r=>r.url===url);if(!entry||entry.status!=='completed'||!entry.desktop_publication_record||!isStandalone(entry.category)&&!isPreferred(entry.category))return [];
+ const base=await readUpdateBaseline(settings.libraryRoot,entry),pairs=[];
+ for(const other of initial){if(other.url===url||other.status!=='completed'||!other.desktop_publication_record||!(isStandalone(entry.category)?isPreferred(other.category):isStandalone(other.category)))continue;
+  try{const candidate=await readUpdateBaseline(settings.libraryRoot,other);if(replacementMapping(isStandalone(entry.category)?base.files:candidate.files,isStandalone(entry.category)?candidate.files:base.files))pairs.push({source:isStandalone(entry.category)?url:other.url,replacement:isStandalone(entry.category)?other.url:url});}catch{/* legacy, stale or unverified publication is not eligible */}
+ }
+ if(isStandalone(entry.category)&&pairs.length>1){notice='Multiple verified replacement bundles; standalone retained for review.';sendState();return [];}
+ const results=[];for(const pair of pairs){if(quitting||trialController?.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Supersession stopped or transaction requires review.');
+  const latest=legacyQueueEvidence(settings).inv.bundles,source=latest.find(r=>r.url===pair.source),replacement=latest.find(r=>r.url===pair.replacement);try{const r=await applySupersessionTransaction(settings.libraryRoot,source,replacement);if(r){results.push(r);notifySupersession(r);}}catch(e){if(existsSync(activeTransactionPath(settings.libraryRoot)))throw e;const reason=updateError(e);results.push({status:'retained-for-review',sourceUrl:pair.source,replacementUrl:pair.replacement,reason});notice='Standalone retained for review: '+reason;sendState();}
+ }return results;
 }
 // User-triggered, single completed bundle only. No ownership refresh or other bundle visits.
 async function checkBundleUpdate(b,url,settings,entry,baseline,controller){
@@ -659,7 +678,7 @@ async function checkBundleUpdate(b,url,settings,entry,baseline,controller){
     if(capture.matched&&capture.supplementary.complete)row.verifiedPlan=capture.plan;
     // Cheap remote metadata check: selected deliveries plus unresolved reference exceptions. No archive body downloaded.
     const fresh=privatePlan(raw,r.url),exceptions=(baseline.outstanding.completion?.sources??[]).filter(x=>x.status==='unavailable-reference-exception').map(x=>x.id);
-    const ids=[...new Set([...capture.plan.rows.filter(x=>x.selection==='selected').map(x=>x.id),...exceptions])];const headers={};
+    const ids=modelUpdateScope(capture.plan,baseline).references;const headers={};
     for(const id of ids){guard();if(!fresh.urls.has(id))continue;const timeout=AbortSignal.timeout(12000);headers[id]=await probeDelivery(fresh.urls.get(id),(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),AbortSignal.any([controller.signal,timeout]));}
     guard();row.remote={...compareRemoteHeaders(row.headerBaseline,headers,exceptions),headers,probed:ids.length,unavailable:Object.values(headers).filter(h=>h.status!==200).length};
     // First observed HEAD value is a comparison anchor, not historical content proof. Do not overwrite anchors for detected changes.
@@ -676,13 +695,40 @@ async function updateSavedBundle(raw,deep=false){
  if(!entry.desktop_publication_record)return {status:'needs-review',bundle:url,limitation:'Legacy bundle has no verified desktop publication baseline. Complete legacy verification during the planned library rebuild before updating. No files changed.'};
  return withSupplier(async b=>{const controller=new AbortController();trialController=controller;const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update stopped or settings changed.');};
   try{guard();const baseline=await readUpdateBaseline(settings.libraryRoot,entry);guard();if(deep)return await stageSupplierUpdate(b,url,true,settings,entry,baseline,null,null,controller);
-   const {report,row}=await checkBundleUpdate(b,url,settings,entry,baseline,controller);guard();const summary=summarizeUpdateReport({...report,rows:[row]}).rows[0];
-   const result={bundle:url,status:row.status,change:summary,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false};
-   if(row.status==='needs-review')return {...result,error:row.error??'Supplier catalogue or supplementary scope requires review.'};
-   if(!row.change?.targetIds?.length)return {...result,status:row.status==='unchanged'?'unchanged':'needs-review',limitation:row.status==='unchanged'?'No advertised changes detected. Silent archive changes without changed metadata require Deep Verify in Advanced Tools.':'Supplier metadata changed without a safe download scope. Review required; existing files preserved.'};
-   return await stageSupplierUpdate(b,url,false,settings,entry,baseline,report,row,controller);
+   const {report,row}=await checkBundleUpdate(b,url,settings,entry,baseline,controller);guard();
+   if(row.status==='needs-review')return {bundle:url,status:'needs-review',error:row.error??'Supplier catalogue or supplementary scope requires review.',publicationPerformed:false,managementUpdated:false,cleanupPerformed:false};
+   const comparison=await verifyModelUpdate(b,url,settings,entry,baseline,report,row,controller);
+   if(comparison.additiveIds?.length){guard();row.change.targetIds=comparison.additiveIds;row.status='verified-additions';const applied=await stageSupplierUpdate(b,url,false,settings,entry,baseline,report,row,controller);if(applied.status==='completed'){guard();applied.supersessions=await supersedeCompletedBundle(settings,url);}return {...applied,comparisonEvidencePath:comparison.evidencePath};}
+   if(comparison.status==='unchanged'){guard();comparison.supersessions=await supersedeCompletedBundle(settings,url);}
+   return comparison;
+
   }finally{if(trialController===controller)trialController=null;try{await navigate(b,SUPPLIER_HOME);}catch{}sendState();}
  });
+}
+// Fresh model-content verification is the normal Update action. The separate
+// additive publication primitive remains restricted to independently verified additions.
+async function verifyModelUpdate(b,url,settings,entry,baseline,report,row,controller){
+ const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update stopped or settings changed.');};
+ const approval=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel','Verify model files'],defaultId:0,cancelId:0,message:'Re-download model archives and compare with the library?',detail:'Already retained reference images and supplementary documents are not downloaded again. Missing official images will be checked. Changed or missing printable content remains staged for review; existing files are preserved.'});
+ if(approval.response!==1||controller.signal.aborted)return {status:'cancelled',bundle:url};
+ const runDir=join(settingsDirectory(),'Queue Runs',randomUUID());mkdirSync(runDir,{recursive:true});const evidencePath=join(runDir,'model-update.json'),result={schemaVersion:1,bundle:url,status:'needs-review',evidencePath,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,batches:[]};
+ try{guard();const verified=await permanentRecoveryBaseline(entry.desktop_publication_record,{...settings,expectedBundlePath:entry.bundle_path});if(verified.recordSHA256!==baseline.recordSHA256)throw Error('Publication changed since scan.');result.filesVerified=verified.filesVerified;
+  let raw;const readFresh=async()=>{guard();await navigate(b,url);const c=await captureReassessmentCatalogue(url,row.change.planHash,{read:async()=>{raw=await evalPage(b,planScript(url));return raw;},reload:()=>navigate(b,url),pause:delay,guard});if(!c.stable||!c.matched||!c.supplementary.complete||JSON.stringify(c.plan)!==JSON.stringify(row.observedPlan))throw Error('Supplier catalogue changed during content verification.');const fresh=privatePlan(raw,url);if(JSON.stringify(fresh.plan)!==JSON.stringify(c.plan))throw Error('Capture identity changed.');return {fresh,c};};
+  let {fresh,c}=await readFresh();const scope=modelUpdateScope(c.plan,verified);result.scope=scope;const members=[],transfers=[];
+  if(!scope.print.length)throw Error('No verified model archive scope.');
+  for(let offset=0;offset<scope.ids.length;offset+=256){guard();const ids=scope.ids.slice(offset,offset+256);if(ids.some(id=>!fresh.urls.has(id)))throw Error('Missing delivery URL.');const target=completionComparisonPlan(c.plan,ids),dir=await createTrialDirectory(settings.downloadRoot,settings.libraryRoot),batch={ids,stagingDirectory:dir};result.batches.push(batch);
+   const options={...settings,expectedBundlePath:verified.bundlePath,catalogue:savedContext(url).record,sevenZip:win32.join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe'),signal:controller.signal,deferReference404:true,progress:x=>{notice='Comparing model update: '+(x.filename??x.member??'working');sendState();},browserFetcher:(url,init)=>supplierSession.fetch(url,{...init,credentials:'include'}),refreshDelivery:async r=>{const n=await readFresh();return n.fresh.urls.get(r.id);}};
+   const transfer=await runRecoveryTrial({...fresh,plan:target},dir,options);batch.transfer=transfer;transfers.push(...transfer.results);guard();if(transfer.notAttempted||transfer.results.some(t=>t.status!=='verified-transfer'&&!(scope.references.includes(t.id)&&t.referenceNotFound?.attempts?.length===3)))throw Error('One or more model or reference sources could not be verified. Staging retained.');
+   if(transfer.verified){const extracted=await extractRecoveryTrial(target,dir,options);batch.extractionDirectory=extracted.extractionDirectory;const checked=await classifyRecoveryTrial(target,dir,extracted.extractionDirectory,options);members.push(...checked.results);}
+   ({fresh,c}=await readFresh());
+  }
+  guard();const compared=compareModelUpdate(c.plan,verified,scope,members,transfers);result.comparison=compared;result.status=compared.status;result.newMembers=compared.newMembers.length;result.unobservedFiles=compared.unobserved.length;result.missingReferencesStillUnavailable=compared.deferred.length;
+  if(result.status==='unchanged')result.limitation='Fresh model content matches all recorded permanent model files. Existing references retained; diagnostic staging retained for cleanup.';
+  else {result.limitation='Verified model differences or unresolved catalogue scope require review; existing permanent files preserved.';const added=row.change.added??[],candidateIds=[...new Set([...added.filter(r=>scope.ids.includes(r.id)).map(r=>r.id),...compared.newMembers.filter(m=>scope.references.includes(m.sourceId)).map(m=>m.sourceId)])];const old=baseline.verifiedPlan??row.verifiedPlan??(row.capture.matched?c.plan:null);
+   if(!compared.issues.length&&!compared.unobserved.length&&compared.newMembers.length&&compared.newMembers.every(m=>candidateIds.includes(m.sourceId))&&additiveScope(old,c.plan,verified.outstanding.completion,candidateIds))result.additiveIds=candidateIds;
+  }
+ }catch(e){result.status='needs-review';result.error=updateError(e);}finally{writeFileSync(evidencePath,JSON.stringify(result,null,2),{flag:'wx'});row.contentVerification={status:result.status,evidencePath,filesVerified:result.filesVerified,newMembers:result.newMembers,unobservedFiles:result.unobservedFiles};row.status=result.status;await saveUpdateReport(settingsDirectory(),settings.libraryRoot,report);}
+ return {status:result.status,bundle:url,filesVerified:result.filesVerified,newMembers:result.newMembers,unobservedFiles:result.unobservedFiles,missingReferencesStillUnavailable:result.missingReferencesStillUnavailable,limitation:result.limitation,error:result.error,evidencePath,additiveIds:result.additiveIds,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false};
 }
 async function stageSupplierUpdate(b,url,deep,settings,entry,baseline,report,row,controller){
  if(!deep&&(!row?.change?.targetIds?.length||row.recordSHA256!==baseline.recordSHA256||!row.capture?.stable||row.status==='needs-review'))throw Error('Run a fresh update check first; no verified target scope.');

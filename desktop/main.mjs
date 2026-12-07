@@ -1,3 +1,4 @@
+import {ensureStorageDirectory} from '../src/library-initialisation.mjs';
 import {auditLibraryRebuild} from '../src/library-rebuild-audit.mjs';
 import {cleanupVerifiedDiagnostics} from '../src/diagnostic-cleanup.mjs';
 import {isStandalone,isPreferred,replacementMapping,resolveSupersessionReview} from '../src/bundle-supersession.mjs';
@@ -20,7 +21,7 @@ import {runRoutineReview} from '../src/routine-processing.mjs';
 import {queueReadiness,assertQueueSelection,dashboardQueueRows,assertRoutineReady} from '../src/queue-readiness.mjs';
 import {prepareCleanupExecution,applyCleanupExecution,existingCleanupExecution} from '../src/cleanup-execution.mjs';
 import {previewStagingCleanup,permanentRecoveryBaseline} from '../src/staging-cleanup.mjs';
-import {applyManagementReconciliation,resumeManagementReconciliation,readActiveTransaction,activeTransactionPath,prepareDestinationTransaction,applyDestinationTransaction,resumeDestinationTransaction,applySupersessionTransaction,resumeSupersessionTransaction} from '../src/management-transaction.mjs';
+import {applyManagementReconciliation,resumeManagementReconciliation,readActiveTransaction,activeTransactionPath,prepareDestinationTransaction,applyDestinationTransaction,resumeDestinationTransaction,applySupersessionTransaction,resumeSupersessionTransaction,commitCatalogueEnrollment,resumeCatalogueEnrollment} from '../src/management-transaction.mjs';
 import {previewManagementReconciliation} from '../src/management-reconciliation.mjs';
 import {readPublicationJournal,recordPublication} from '../src/publication-records.mjs';
 import {destination} from '../src/catalogue.ts';
@@ -37,7 +38,7 @@ import { app, BrowserWindow, session, ipcMain, dialog, Menu, Notification } from
 import { existsSync, statSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, basename, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { settingsDirectory, loadSettings, saveSettings, normalizeRoot } from '../src/settings.mjs';
+import { settingsDirectory, loadSettings, saveSettings, normalizeRoot, validateSettings } from '../src/settings.mjs';
 import { SUPPLIER_HOME, SUPPLIER_PARTITION, allowedSupplierNavigation, publicPage } from '../src/browser-policy.mjs';
 import { AUTH_PROBE, classifyAuth, awaitRoutineConnection } from '../src/auth-status.mjs';
 import { catalogueScript, bundleScript, bundleUrl, classificationFilters } from '../src/supplier-catalogue.mjs';
@@ -222,7 +223,9 @@ async function scanClassificationFilters(b,baseline,local){
 async function syncCatalogue(){
  const settings=loadSettings();if(!settings)throw new Error('Save a library storage location first.');
  return withSupplier(async b=>{
- const root=settings.libraryRoot,local=localInventory(),previous=loadSnapshot(settingsDirectory(),root),known=knownCatalogue(local,previous);reviewedPlan=null;
+ const root=settings.libraryRoot;
+ if(existsSync(join(activeTransactionPath(root),'catalogue-ready.json')))await resumeCatalogueEnrollment(root);
+ const local=localInventory(),previous=loadSnapshot(settingsDirectory(),root),known=knownCatalogue(local,previous);reviewedPlan=null;
  notice='Scanning owned bundles in background.';sendState();
  let attempt=await scanCatalogueAttempt(b,known);let visibleFallback=false;
  if(needsVisibleFallback(attempt.scan,attempt.last,known)){visibleFallback=true;notice='Catalogue incomplete or below saved count. Retrying with visible browser automatically; please leave it focused.';sendState();attempt=await scanCatalogueAttempt(b,known,true);}
@@ -232,8 +235,10 @@ async function syncCatalogue(){
  const report=await scanClassificationFilters(b,scan,known);
  if(!report.complete||report.warning){notice='Classification filters incomplete. Saved catalogue retained.';return {...summary,saved:false,warning:notice,filters:report};}
  if(quitting||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),root))!==snapshotFingerprint(previous))throw new Error('Library changed during synchronisation.');
- const prepared=prepareSync(scan,report,localInventory(),previous,root);saveSnapshot(settingsDirectory(),root,prepared.data);
- notice='Catalogue synchronised and classified. Legacy inventory unchanged.';return {...summary,...prepared.summary,saved:true};
+ const prepared=prepareSync(scan,report,localInventory(),previous,root);
+ const enrolled=await commitCatalogueEnrollment(prepared.data,settings,{previousSnapshot:previous});
+ saveSnapshot(settingsDirectory(),root,enrolled.data);
+ notice=`Catalogue synchronised and classified. ${enrolled.added.length} bundles added to the download queue.`;return {...summary,...prepared.summary,reviewCount:enrolled.data.rows.filter(r=>r.metadataReviewRequired&&r.legacyStatus!=='excluded').length,enrolled:enrolled.added.length,enrollmentHeld:enrolled.held,initialised:enrolled.initialised,managementUpdated:enrolled.managementUpdated,counts:enrolled.counts,saved:true};
  });
 }
 
@@ -396,6 +401,7 @@ async function destinationReconciliation(apply=false,resume=false){
 }
 async function resumeReconciliation(){
  const settings=loadSettings();if(!settings||busy)throw Error('Storage settings and idle application required.');busy=true;sendState();try{
+ if(existsSync(join(activeTransactionPath(settings.libraryRoot),'catalogue-ready.json'))){const result=await resumeCatalogueEnrollment(settings.libraryRoot);notice='Catalogue management transaction recovered. Scan for new bundles to refresh the saved catalogue.';return result;}
  if(existsSync(join(activeTransactionPath(settings.libraryRoot),'supersession-ready.json'))){const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel','Resume transaction'],defaultId:0,cancelId:0,message:'Resume interrupted standalone supersession?',detail:'Replacement files and management hashes are rechecked before redundant files are removed.'});if(choice.response!==1)return {cancelled:true};const result=await resumeSupersessionTransaction(settings.libraryRoot);notifySupersession(result);return result;}
  const d=await readActiveTransaction(settings.libraryRoot),{record,fingerprint}=savedContext(d.bundle),expectedBundlePath=destination(settings.libraryRoot,{url:record.url,bundle:record.title,category:record.category,release_date:record.releaseDate,journey:record.journey});
  const choice=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel','Resume transaction'],defaultId:0,cancelId:0,message:'Resume interrupted management transaction?',detail:`${record.title}\nOnly exact before or after hashes are accepted. Backups are retained. Close legacy scripts first. No staging cleanup.`});if(choice.response!==1)return {cancelled:true};
@@ -783,6 +789,8 @@ function classificationRows(){const settings=loadSettings();if(!settings)return 
 
 async function start(){
  Menu.setApplicationMenu(null);
+ const startupSettings=loadSettings();
+ if(startupSettings&&existsSync(join(activeTransactionPath(startupSettings.libraryRoot),'catalogue-ready.json')))try{await resumeCatalogueEnrollment(startupSettings.libraryRoot);}catch(e){notice='Catalogue management recovery needs review: '+e.message;}
  supplierSession=session.fromPartition(SUPPLIER_PARTITION);
  supplierSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));supplierSession.setPermissionCheckHandler(()=>false);
  supplierSession.on('will-download',e=>{e.preventDefault();notice='Unrequested browser downloads are blocked; use the controlled staging trial.';sendState();});
@@ -792,7 +800,7 @@ async function start(){
  dashboard.on('close',()=>{quitting=true;trialController?.abort();});dashboard.on('closed',()=>{dashboard=null;app.quit();});
  handle('settings:get',()=>loadSettings());
  handle('settings:choose',async()=>{const r=await dialog.showOpenDialog(dashboard,{properties:['openDirectory','createDirectory']});return r.canceled?null:r.filePaths[0];});
- handle('settings:save',(value)=>{if(busy||activeBatch)throw new Error('Wait for the current browser operation to finish.');reviewedPlan=null;const root=normalizeRoot(value?.libraryRoot);if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Select an existing library directory.');const data=saveSettings(value);return {...data,existingInventory:existsSync(win32.join(data.libraryRoot,'Loot Studios','_Management','inventory.json'))};});
+ handle('settings:save',async(value)=>{if(busy||activeBatch)throw new Error('Wait for the current browser operation to finish.');reviewedPlan=null;const root=normalizeRoot(value?.libraryRoot);if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Select an existing library directory.');const validated=validateSettings(value);await ensureStorageDirectory(validated.libraryRoot);await ensureStorageDirectory(validated.downloadRoot);const data=saveSettings(validated);return {...data,existingInventory:existsSync(win32.join(data.libraryRoot,'Loot Studios','_Management','inventory.json'))};});
  handle('catalogue:sync',syncCatalogue);
  handle('catalogue:audit-library-rebuild',runLibraryRebuildAudit);
  handle('catalogue:clean-completed-staging',()=>cleanCompletedStaging());

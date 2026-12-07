@@ -8,7 +8,7 @@ const compare=(a,b)=>a<b?-1:a>b?1:0;
 function indexed(rows,label){if(!Array.isArray(rows))throw Error(`Invalid ${label} rows.`);const m=new Map();for(const row of rows){const u=bundleUrl(row?.url);if(m.has(u))throw Error(`Duplicate bundle in ${label}: ${u}`);m.set(u,row);}return m;}
 export function queueReadiness(snapshot,settings,evidence){
  if(!snapshot||snapshot.supplier!=='loot-studios'||snapshot.reportedTotal!==snapshot.rows?.length)throw Error('A complete saved Owned catalogue is required.');
- if(!evidence||evidence.q?.schema_version!==1||evidence.missing?.schema_version!==1)throw Error('Routine queue processing requires the legacy management documents; fresh-library initialization is not implemented.');
+ if(!evidence||evidence.q?.schema_version!==1||evidence.missing?.schema_version!==1)throw Error('Management documents are unavailable or invalid. Complete a verified Scan for new bundles or restore the existing management records.');
  const owned=indexed(snapshot.rows,'saved catalogue'),inv=indexed(evidence.inv?.bundles,'inventory'),queue=indexed(evidence.q.entries,'processing queue'),recovery=indexed(evidence.missing.recovery_queue,'recovery queue');
  if(!Array.isArray(evidence.missing.items))throw Error('Invalid missing-content register.');
  const missing=new Set(evidence.missing.items.map(r=>bundleUrl(r.url)));
@@ -23,7 +23,7 @@ export function queueReadiness(snapshot,settings,evidence){
   if(i?.status==='partially-completed'&&i.desktop_coverage_review_required===true&&!recovery.has(url)){d.state='held';d.recoveryRetry=typeof i.desktop_publication_record==='string';d.reasons.push('Published files verified; supplier coverage review outstanding.');continue;}
   if(i?.status==='partially-completed'||recovery.has(url)){d.state='recovery';const rec=recovery.get(url);d.reasons.push(...(rec?.completion?.reasons?.length?rec.completion.reasons:[rec?.reason||'Published bundle requires recovery verification.']));continue;}
   if(i?.status==='completed'){d.state='completed';continue;}
-  if(!i){d.reasons.push('No committed inventory entry; initialize or reconcile before routine processing.');continue;}
+  if(!i){d.reasons.push(...(r.classification?.reasons?.length?r.classification.reasons:['No committed inventory entry; scan and resolve classification before routine processing.']));continue;}
   if(savedStatus!=null&&savedStatus!=='pending'||i.status!=='pending'||!q||q.status!=='pending'||q.queue_state!=='ready'||i.queue_state&&i.queue_state!=='ready')d.reasons.push('Inventory and queue do not confirm pending/ready status.');
   if(missing.has(url))d.reasons.push('Existing missing-content entries require recovery review.');
   if(q&&(['bundle','category','release_date','bundle_path','id','manifest'].some(k=>i[k]!==q[k])||i.id!==url.split('/').at(-2)||i.manifest!==i.id+'-manifest.json'))d.reasons.push('Inventory and queue identity or destination mismatch.');

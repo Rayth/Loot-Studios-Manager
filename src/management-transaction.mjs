@@ -130,3 +130,51 @@ export async function resumeSupersessionTransaction(root,options={}){
  const result={schemaVersion:1,type:d.type,transactionId:d.id,bundle:p.source.url,removedTitle:p.source.title,replacementUrl:p.replacement.url,replacementTitle:p.replacement.title,reason:d.tombstone.reason,filesRemoved:mapped.length,bytesRemoved:p.bytes,managementUpdated:true,transactionVerified:true,backupDirectory:join(dirname(active),'Supersession-Committed-'+d.id)};
  const receipt=join(active,'committed.json'),prior=await bytes(receipt,true);if(prior===null)await durable(receipt,json(result));else if(!prior.equals(Buffer.from(json(result))))throw Error('Supersession receipt mismatch.');await rename(active,result.backupDirectory);return result;
 }
+
+// Catalogue enrolment shares the existing durable management transaction lock.
+// The three documents are prepared and hashed before any target write. A
+// missing document is legal only when all three are absent on an empty library.
+export async function commitCatalogueEnrollment(snapshot,settings,options={}){
+ const {emptyManagement,planCatalogueEnrollment}=await import('./library-initialisation.mjs');
+ const {readdir}=await import('node:fs/promises');
+ const root=options.storageRoot??settings.libraryRoot,base=join(root,'Loot Studios'),mg=join(base,'_Management'),active=activeTransactionPath(root);
+ await directory(root);if(await bytes(join(active,'catalogue-ready.json'),true)!==null)await resumeCatalogueEnrollment(root,options);
+ try{await lstat(active);throw Error('An active management transaction exists. Resume it first.');}catch(e){if(e.code!=='ENOENT')throw e;}
+ // Do not read through redirected directories or reset partially missing metadata.
+ for(const p of [base,mg]){try{await directory(p);}catch(e){if(e.code!=='ENOENT')throw e;}}
+ const raw={};for(const n of names)raw[n]=await bytes(join(mg,n),true);
+ const fresh=names.every(n=>raw[n]===null);
+ if(!fresh&&names.some(n=>raw[n]===null))throw Error('Management documents are incomplete. Restore them; no automatic reset.');
+ if(fresh){
+  if(options.previousSnapshot)throw Error('Saved catalogue exists but management files are missing. Restore them or perform a deliberate clean reset.');
+  // Only empty scaffolding from a fresh setup/aborted preparation is accepted.
+  for(const [p,allowed] of [[base,['_Management']],[mg,['Desktop Manager']],[join(mg,'Desktop Manager'),['Transactions']],[join(mg,'Desktop Manager','Transactions'),[]]]){
+   try{await directory(p);const children=await readdir(p);for(const n of children){if(allowed.includes(n))continue;if(p===join(mg,'Desktop Manager','Transactions')&&/^Catalogue-Preparing-[a-f0-9-]{36}$/.test(n)){await directory(join(p,n));continue;}throw Error('Existing supplier content or management evidence requires review: '+p);}}catch(e){if(e.code!=='ENOENT')throw e;}
+  }
+ }
+ const evidence=fresh?emptyManagement():decodeDestinationInputs(raw);
+ const planned=await planCatalogueEnrollment(snapshot,settings,evidence,options);
+ if(!fresh&&!planned.added.length)return {...planned,initialised:false,managementUpdated:false};
+ const txRoot=await roots(root,true),id=randomUUID(),prep=join(txRoot,'Catalogue-Preparing-'+id);
+ await mkdir(prep);
+ const docs=[planned.next.inv,planned.next.q,planned.next.missing],files=[];
+ for(const [i,n] of names.entries()){const before=raw[n],after=before!==null&&i===2?before:Buffer.from(json(docs[i]));if(before!==null)await durable(join(prep,n+'.before'),before);await durable(join(prep,n+'.after'),after);files.push({name:n,before:digest(before),after:hash(after)});}
+ const descriptor={schemaVersion:1,type:'catalogue-enrollment',id,libraryRoot:root,files,initialised:fresh,added:planned.added};
+ await durable(join(prep,'catalogue-ready.json'),json(descriptor));
+ // Atomic reservation: an existing Active directory must never be replaced.
+ try{await lstat(active);throw Error('An active management transaction exists. Resume it first.');}catch(e){if(e.code!=='ENOENT')throw e;}
+ await rename(prep,active);
+ const receipt=await resumeCatalogueEnrollment(root,options);
+ return {...planned,initialised:fresh,managementUpdated:true,transactionId:receipt.transactionId};
+}
+export async function resumeCatalogueEnrollment(root,options={}){
+ const txRoot=await roots(root),active=activeTransactionPath(root);await directory(active);
+ const d=JSON.parse((await bytes(join(active,'catalogue-ready.json'))).toString('utf8'));
+ if(d.schemaVersion!==1||d.type!=='catalogue-enrollment'||!eq(d.libraryRoot,root)||! /^[a-f0-9-]{36}$/.test(d.id)||typeof d.initialised!=='boolean'||!Array.isArray(d.added)||!Array.isArray(d.files)||d.files.length!==3||d.files.some((f,i)=>f.name!==names[i]||!validHash(f.after)||(d.initialised?f.before!==null:!validHash(f.before))))throw Error('Invalid catalogue enrollment transaction; manual review required.');
+ const mg=join(root,'Loot Studios','_Management'),rows=[];
+ for(const f of d.files){const before=f.before===null?null:await bytes(join(active,f.name+'.before')),after=await bytes(join(active,f.name+'.after'));if(digest(before)!==f.before||hash(after)!==f.after)throw Error('Catalogue transaction evidence mismatch.');const p=join(mg,f.name);await targetState(p,f.before,f.after);rows.push({...f,p,b:after});}
+ for(const r of rows.slice().reverse()){await atomicWrite(r.p,r.b,r.before,r.after);await options.afterWrite?.(r.name);}
+ for(const r of rows)if(await targetState(r.p,r.before,r.after)!=='after')throw Error('Catalogue enrolment final verification failed.');
+ const result={schemaVersion:1,type:d.type,transactionId:d.id,libraryRoot:root,initialised:d.initialised,added:d.added,managementUpdated:true,transactionVerified:true,backupDirectory:join(txRoot,'Catalogue-Committed-'+d.id)};
+ const receipt=join(active,'committed.json'),old=await bytes(receipt,true);if(old===null)await durable(receipt,json(result));else if(!old.equals(Buffer.from(json(result))))throw Error('Catalogue receipt mismatch.');await rename(active,result.backupDirectory);return result;
+}

@@ -33,7 +33,7 @@ import {knownCatalogue,missingKnown,needsVisibleFallback,assertSyncBaseline,prep
 import {findRecoveryTrials,runRecoveryTrial,inspectRecoveryTrial,extractRecoveryTrial,findExtractionReports,classifyRecoveryTrial,planRecoveryDestinations,auditRecoveryDestinations,integrateRecoveryTrials,finalReviewTrial,prepareRoutineReview} from '../src/download-recovery.mjs';
 import {privatePlan,assertTrialStatus,createTrialDirectory} from '../src/download-engine.mjs';
 import {captureReassessmentCatalogue,catalogueChangeDetails} from '../src/reassessment-capture.mjs';
-import {planScript, buildDownloadPlan, assertSavedPlanEligibility} from '../src/download-plan.mjs';
+import {planScript as basePlanScript, buildDownloadPlan, assertSavedPlanEligibility} from '../src/download-plan.mjs';
 import { app, BrowserWindow, session, ipcMain, dialog, Menu, Notification } from 'electron';
 import { existsSync, statSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, basename, win32 } from 'node:path';
@@ -46,7 +46,7 @@ import { scanAttempt, canRetryCatalogue, wheelParameters, inputFailure } from '.
 import { legacyRecords, loadSnapshot, saveSnapshot, snapshotSummary } from '../src/catalogue-store.mjs';
 import { catalogueMetadataScript, catalogueMetadataReport } from '../src/catalogue-metadata.mjs';
 import { filteredSample, filterEvidence, membershipReport } from '../src/filter-evidence.mjs';
-import { cardDateEvidence } from '../src/catalogue-classification.mjs';
+import { cardDateEvidence, approvedCoverURL } from '../src/catalogue-classification.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const uiFile=join(here,'index.html');
 let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, reviewedPlan=null,trialController=null,activeBatch=null;
@@ -242,6 +242,7 @@ async function syncCatalogue(){
  });
 }
 
+function planScript(url){const settings=loadSettings();const cover=settings&&loadSnapshot(settingsDirectory(),settings.libraryRoot)?.rows.find(r=>r.url===url)?.coverURL;return basePlanScript(url,approvedCoverURL(cover));}
 function savedContext(raw){const settings=loadSettings();if(!settings)throw new Error('Save library storage settings first.');const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot);const context=savedPlanContext(snapshot,raw);if(context.record.legacyStatus==='excluded'){const i=legacyQueueEvidence(settings).inv.bundles.find(r=>bundleUrl(r.url)===context.record.url);if(i?.desktop_exclusion_managed===true&&i.status!=='excluded')context.record={...context.record,legacyStatus:'pending'};}return {...context,settings,snapshot};}
 async function previewBundle(raw){const url=bundleUrl(raw),{record}=savedContext(url);if(record.legacyStatus==='excluded'||localInventory().records.get(url)?.legacyStatus==='excluded')throw new Error('This bundle is excluded.');return withSupplier(async b=>{b.hide();await navigate(b,url);let data;for(let i=0;i<12;i++){data=await evalPage(b,bundleScript(url));if(!data.error)break;await delay(800);}if(data.error)throw new Error(data.error);await navigate(b,SUPPLIER_HOME);notice='Bundle metadata preview finished. No downloads.';return data;});}
 async function previewDownloadPlan(raw){
@@ -516,6 +517,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  return {evidence:{...evidence,status:'integrated',extractionDirectory:extraction.extractionDirectory,recoveredFiles:integrated.recoveredFiles},integrated};
  },progress:stage=>{notice='Routine processing: '+stage;sendState();}});
  if(finish){
+ result.supplementaryObservation=supplementaryObservation(data,fresh.plan);
  // Apply the final single-model policy only after all variants and identities
  // have been reviewed. Preserve the original bundle path in the approval.
  if(result.stage==='review-complete'&&result.destinations?.reviewCount===0&&!result.finalReview?.coverage?.fallbackCandidates?.length){

@@ -19,6 +19,7 @@ export function modelUpdateScope(plan,baseline){
    print.push(r.id);
   }else if(r.contexts.every(c=>c.kind==='reference')){
    if(r.contexts.some(c=>!c.modelId||!images.has(c.modelId)))references.push(r.id);else skipped.push({id:r.id,reason:'official reference already retained'});
+  }else if(r.contexts.length===1&&r.contexts[0].kind==='supplement'&&r.contexts[0].asset==='bundle-cover'){if(!baseline.files.some(f=>f.role==='supplement'&&f.modelId==='@bundle-cover'))references.push(r.id);else skipped.push({id:r.id,reason:'official bundle cover already retained'});
   }else{supplementary.push(r.id);skipped.push({id:r.id,reason:'not a printable model or missing reference'});}
  }
  // Use the normal planner's selected All deliveries first. If the supplier
@@ -58,7 +59,7 @@ export function compareModelUpdate(plan,baseline,scope,members,transfers){
  const printIds=new Set(scope.print),refSources=new Set(scope.references),knownExceptions=new Set((baseline.outstanding?.completion?.sources??[]).filter(s=>s.status==='unavailable-reference-exception').map(s=>s.id));
  const deferred=[];
  for(const id of scope.ids){const t=transfers.filter(x=>x.id===id);if(t.length!==1){issues.push('Missing or ambiguous transfer: '+id);continue;}if(t[0].status==='verified-transfer'){if(!members.some(m=>m.sourceId===id&&fp(m)&&!isWindowsMetadataPath(m.originalPath)))issues.push('No verified content: '+id);continue;}if(refSources.has(id)&&knownExceptions.has(id)&&reference404Evidence(plan.rows.find(r=>r.id===id),t[0])){deferred.push(id);continue;}issues.push('Unverified transfer: '+id);}
- for(const m of members){if(isWindowsMetadataPath(m.originalPath)&&m.role==='windows-metadata')continue;if(!fp(m)||m.status!=='classified'||!['print','reference'].includes(m.role)||!(m.role==='print'?printIds:refSources).has(m.sourceId)){issues.push('Unresolved archive member: '+m.originalPath);continue;}
+ for(const m of members){if(isWindowsMetadataPath(m.originalPath)&&m.role==='windows-metadata')continue;if(!fp(m)||m.status!=='classified'||!(['print','reference'].includes(m.role)||m.role==='supplement'&&m.modelId==='@bundle-cover')||!(m.role==='print'?printIds:refSources).has(m.sourceId)){issues.push('Unresolved archive member: '+m.originalPath);continue;}
   const found=baseline.files.filter(f=>compatible(f,m));if(found.length){for(const f of found)seen.add(f.path);matches.push({sourceId:m.sourceId,originalPath:m.originalPath,paths:found.map(f=>f.path),sha256:m.sha256});}else newMembers.push(m);
  }
  const unobserved=modelFiles.filter(f=>!seen.has(f.path));

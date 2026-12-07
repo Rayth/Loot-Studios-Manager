@@ -45,7 +45,7 @@ export function planFileDestinations(report,record){
    const model=component(r.model),group=r.group&&compact(r.group)!==compact(r.model)?component(r.group):null;
    const modelPath=path.join(bundlePath,...(group?[group]:[]),model);
    let target=modelPath,filename;
-   if(r.role==='reference'){
+   if(r.role==='supplement'&&r.modelId==='@bundle-cover'&&r.model==='Bundle Cover'&&r.evidence?.includes('Official My Loots card cover')){const ext=path.extname(r.originalPath).toLowerCase();if(!/\.(png|jpe?g|webp)$/i.test(ext))throw Error('Invalid bundle cover format');target=bundlePath;filename='Bundle Cover'+ext;}else if(r.role==='reference'){
     const ext=path.extname(r.originalPath);if(!/^\.(png|jpg|jpeg|webp|tif|tiff)$/i.test(ext))throw Error('Invalid reference extension');filename=component(model+ext);
    }else if(r.role==='print'){
     if(!materials.has(r.material)||!/^([1-9]\d* mm|Epic Scale|Bust|Statue)$/.test(r.scale??'')||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
@@ -54,7 +54,7 @@ export function planFileDestinations(report,record){
    }else throw Error('Supplementary scope requires review');
    const proposed=path.join(target,filename);if(proposed.length>247)throw Error('Proposed path exceeds 247-character limit');
    if(!proposed.toLowerCase().startsWith(bundlePath.toLowerCase()+'\\'))throw Error('Destination escapes bundle root');
-   row.modelPath=modelPath;row.finalName=filename;row.proposedPath=proposed;row.destinationStatus='planned';
+   row.modelPath=r.modelId==='@bundle-cover'?bundlePath:modelPath;row.finalName=filename;row.proposedPath=proposed;row.destinationStatus='planned';
   }catch(e){row.destinationReasons.push(e.message);}
   return row;
  });
@@ -63,10 +63,11 @@ export function planFileDestinations(report,record){
  for(const list of files.values())if(list.length>1){
   // Prefer an already planned placement when re-planning after comparison.
   const prior=list.filter(r=>report.results.find(x=>(x.fileKey??x.extractedName)===(r.fileKey??r.extractedName))?.destinationStatus==='planned');
-  const canonical=prior.length===1?prior[0]:list[0];
+  const independentlyDelivered=list.filter(r=>!r.mixedMaterialEvidence&&list.some(x=>x.mixedMaterialEvidence?.sourceId===r.sourceId));
+  const canonical=independentlyDelivered.length===1?independentlyDelivered[0]:prior.length===1?prior[0]:list[0];
   if((report.resolveRedundantMembers===true||list.some(r=>r.duplicateOf))&&list.every(r=>r===canonical||sameDuplicatePlacement(r,canonical))){for(const r of list)if(r!==canonical){r.destinationStatus='excluded';r.duplicateOf=canonical.fileKey??canonical.extractedName;r.publicationChecks=[];r.destinationReasons=['Byte-identical redundant source member; retain provenance and verify permanent target before cleanup'];}}
   else for(const r of list)flag(r,'Case-insensitive destination collision; compare hashes and dependencies before resolving');
  }
  for(const list of models.values())if(new Set(list.map(r=>r.modelId)).size>1)for(const r of list)flag(r,'Different official models share destination folder');
- return {schemaVersion:1,bundle:report.bundle,libraryRoot:report.libraryRoot,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,planHash:report.planHash,bundlePath,plannedAt:new Date().toISOString(),filesVerified:report.filesVerified,planned:results.filter(r=>r.destinationStatus==='planned').length,reviewCount:results.filter(r=>r.destinationStatus==='review').length,excluded:results.filter(r=>r.destinationStatus==='excluded').length,dependencyChecks:results.filter(r=>r.publicationChecks.length).length,results,...(report.deferredReferences?.length?{deferredReferences:report.deferredReferences}:{}),issues:report.issues,coverageVerified:false,existingDestinationChecked:false,publicationPerformed:false,previewOnly:true};
+ return {schemaVersion:1,bundle:report.bundle,libraryRoot:report.libraryRoot,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,planHash:report.planHash,bundlePath,plannedAt:new Date().toISOString(),filesVerified:report.filesVerified,...(report.resolveRedundantMembers===true?{resolveRedundantMembers:true}:{}),planned:results.filter(r=>r.destinationStatus==='planned').length,reviewCount:results.filter(r=>r.destinationStatus==='review').length,excluded:results.filter(r=>r.destinationStatus==='excluded').length,dependencyChecks:results.filter(r=>r.publicationChecks.length).length,results,...(report.deferredReferences?.length?{deferredReferences:report.deferredReferences}:{}),issues:report.issues,coverageVerified:false,existingDestinationChecked:false,publicationPerformed:false,previewOnly:true};
 }

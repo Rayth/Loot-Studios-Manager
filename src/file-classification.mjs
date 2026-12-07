@@ -40,10 +40,11 @@ function identity(file,source,plan){const direct=source.contexts.filter(c=>['ind
 }
 const directStatue=(source,m)=>source.contexts.some(c=>c.kind==='individual'&&c.modelId===m.modelId&&statueTitle(c.model));
 export function classifyExtracted(inspection,extraction,plan){
- const sources=new Map(inspection.results.map(r=>[r.id,r]));const results=extraction.results.map(file=>{
+ const sources=new Map(inspection.results.map(r=>[r.id,r]));let results=extraction.results.map(file=>{
   const source=sources.get(file.sourceId);if(!source)throw Error('Unknown extracted source.');const kind=memberKind(file.originalPath);const row={...file,kind,modelId:null,model:null,group:null,material:null,scale:null,variant:null,role:null,status:'review',reasons:[],evidence:[]};
   if(isWindowsMetadataPath(file.originalPath))return {...row,status:'excluded',role:'windows-metadata',evidence:['Owner-approved Windows thumbnail cache exclusion']};
   if(kind==='Lychee Lite (excluded)')return {...row,status:'excluded',role:'policy-excluded',evidence:['Lychee Lite excluded by permanent print scope']};
+  if(source.contexts.length===1&&source.contexts[0].kind==='supplement'&&source.contexts[0].asset==='bundle-cover'&&kind==='image'&&source.filename===file.originalPath&&/\.(png|jpe?g|webp)$/i.test(file.originalPath))return {...row,modelId:'@bundle-cover',model:'Bundle Cover',role:'supplement',status:'classified',evidence:['Official My Loots card cover']};
   if(source.contexts.every(c=>c.kind==='supplement'))return {...row,status:'review',role:'supplement',reasons:['Supplementary packaging and scope require separate verification']};
   if(!['printable','Lychee','Chitubox','image','documentation'].includes(kind))return {...row,reasons:['Unsupported or nested archive content requires review']};
   // Owner confirmed the two exact Fafnir supplier entries describe one physical
@@ -76,5 +77,20 @@ export function classifyExtracted(inspection,extraction,plan){
    row.evidence.push('Official shared reference and explicit model variation titles');}}
   row.status=row.reasons.length?'review':'classified';return row;
  });
- return {schemaVersion:1,bundle:inspection.bundle,libraryRoot:inspection.libraryRoot,stagingDirectory:inspection.stagingDirectory,extractionDirectory:extraction.extractionDirectory,planHash:inspection.planHash,classifiedAt:new Date().toISOString(),filesVerified:results.length,classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length,results,...(inspection.deferredReferences?.length?{deferredReferences:inspection.deferredReferences}:{}),issues:inspection.issues,coverageVerified:false,publicationPerformed:false};
+ // A Resin-labelled aggregate may contain an explicitly named FDM delivery
+ // folder. Only a freshly verified, independently selected FDM archive with
+ // an identical member (including basename) can establish that exception.
+ const fdmSources=plan.rows.filter(r=>r.selection==='selected'&&r.contexts.length===1&&r.contexts[0].kind==='individual'&&r.contexts[0].material==='FDM'&&r.contexts[0].scale&&r.contexts[0].variant==='Unsupported'&&/(?:^|[_ -])FDM\.zip$/i.test(r.filename));
+ let mixedMaterialResolved=false;
+ results=results.map(r=>{
+  const bulk=sources.get(r.sourceId);if(!bulk?.contexts?.length||!bulk.contexts.every(c=>['bundle-archive','category-archive'].includes(c.kind)&&c.material==='Resin')||r.kind!=='printable'||! /\.stl$/i.test(r.originalPath))return r;
+  const folders=r.originalPath.split('/').slice(0,-1).map(aliasKey);
+  const possible=fdmSources.filter(d=>folders.includes(aliasKey(d.filename.replace(/\.[^.]+$/,'')))&&bulk.contexts.every(c=>(!c.group||c.group===d.contexts[0].group)&&c.scale===d.contexts[0].scale)&&variantOf(r.originalPath,r.kind)==='Unsupported');
+  if(possible.length!==1)return r;
+  const d=possible[0],c=d.contexts[0];const match=results.filter(x=>x.sourceId===d.id&&x.status==='classified'&&x.role==='print'&&x.modelId===c.modelId&&x.material==='FDM'&&x.scale===c.scale&&x.variant===c.variant&&x.bytes===r.bytes&&x.sha256===r.sha256&&/^[a-f0-9]{64}$/.test(x.sha256??'')&&Number.isSafeInteger(x.bytes)&&x.bytes>0&&nameOnly(x.originalPath)===nameOnly(r.originalPath));
+  if(match.length!==1)return {...r,status:'review',reasons:['Explicit FDM delivery folder requires identical individual archive member']};
+  const x=match[0];mixedMaterialResolved=true;
+  return {...r,modelId:x.modelId,model:x.model,group:x.group,material:x.material,scale:x.scale,variant:x.variant,role:'print',status:'classified',reasons:[],confirmedFilenameAliases:x.confirmedFilenameAliases,evidence:[...(x.evidence??[]),'Verified identical individual FDM member in mixed-material aggregate'],mixedMaterialEvidence:{sourceId:d.id,originalPath:x.originalPath,bytes:x.bytes,sha256:x.sha256}};
+ });
+ return {schemaVersion:1,bundle:inspection.bundle,libraryRoot:inspection.libraryRoot,stagingDirectory:inspection.stagingDirectory,extractionDirectory:extraction.extractionDirectory,planHash:inspection.planHash,classifiedAt:new Date().toISOString(),filesVerified:results.length,...(mixedMaterialResolved?{resolveRedundantMembers:true}:{}),classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length,results,...(inspection.deferredReferences?.length?{deferredReferences:inspection.deferredReferences}:{}),issues:inspection.issues,coverageVerified:false,publicationPerformed:false};
 }

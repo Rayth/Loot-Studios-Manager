@@ -16,10 +16,11 @@ export function cardReleaseMonth(card){
  const dates=unique(values.filter(Boolean));
  return values.some(v=>!v)||dates.length!==1?null:dates[0];
 }
+export function approvedCoverURL(raw){try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname==='assets.loot-studios.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&/\.(png|jpe?g|webp)$/i.test(u.pathname)?u.href:null;}catch{return null;}}
 export function cardDateEvidence(raw,urls){
  const expected=new Set(urls.map(bundleUrl));const seen=new Set();const rows=[];
  if(!Array.isArray(raw?.cards))return {complete:false,rows:[],confirmed:0};
- for(const c of raw.cards){const url=bundleUrl(c.url);if(!expected.has(url)||seen.has(url))return {complete:false,rows:[],confirmed:0};seen.add(url);rows.push({url,releaseDate:cardReleaseMonth(c)});}
+ for(const c of raw.cards){const url=bundleUrl(c.url);if(!expected.has(url)||seen.has(url))return {complete:false,rows:[],confirmed:0};seen.add(url);const coverURL=approvedCoverURL(c.coverURL);rows.push({url,releaseDate:cardReleaseMonth(c),...(coverURL?{coverURL}:{})});}
  return {complete:seen.size===expected.size,rows,confirmed:rows.filter(r=>r.releaseDate).length};
 }
 // Verify the exact same owned baseline and every filter count before deriving
@@ -35,7 +36,7 @@ export function enrichCatalogue(data,scan,report,root,now=new Date().toISOString
  const urls=scan.rows.map(r=>r.url);if(!scan.verified||scan.expected!==urls.length||data.rows.length!==urls.length||!data.rows.every(r=>urls.includes(r.url)))throw new Error('Verified catalogue baseline differs from saved catalogue.');
  const memberships=validateMembership(report,urls);const dates=scan.cardDates;
  if(!dates?.complete||dates.rows.length!==urls.length||new Set(dates.rows.map(r=>r.url)).size!==urls.length||dates.rows.some(r=>!memberships.has(r.url)))throw new Error('Full catalogue card date evidence is required.');
- const dateMap=new Map(dates.rows.map(r=>[r.url,r.releaseDate]));
+ const dateMap=new Map(dates.rows.map(r=>[r.url,r.releaseDate]));const coverMap=new Map(dates.rows.map(r=>[r.url,approvedCoverURL(r.coverURL)]));
  const rows=data.rows.map(row=>{
   const membership=memberships.get(row.url);const category=membership.filter(f=>classificationFilters.slice(0,5).includes(f));const themes=membership.filter(f=>classificationFilters.slice(5).includes(f));const releaseDate=dateMap.get(row.url);
   const result=classifyRow(row,{url:row.url,ready:true,blocked:false,release:releaseDate?[releaseDate]:[],categories:category,themes,journeys:[],diagnostics:{source:'verified-owned-catalogue',membership,cardReleaseMonth:releaseDate}},root,now);
@@ -45,10 +46,11 @@ export function enrichCatalogue(data,scan,report,root,now=new Date().toISOString
   // The current membership does not prove saved Journey membership. The
   // known exact-slug rules and already saved reviewed values are preserved.
   if(result.metadataSource!=='legacy-inventory')result.metadataSource=result.category&&result.releaseDate?'supplier-catalogue':'owned-catalogue';
+  const coverURL=coverMap.get(row.url);if(coverURL)result.coverURL=coverURL;
   return result;
  });
  return {...data,rows};
 }
 export function enrichmentSummary(data){
- const rows=data.rows;return {count:rows.length,datesConfirmed:rows.filter(r=>r.classification?.observed?.releaseDate).length,categoryResolved:rows.filter(r=>r.classification?.observed?.category).length,reviewCount:rows.filter(r=>r.metadataReviewRequired&&r.legacyStatus!=='excluded').length,unresolved:rows.filter(r=>!r.classification?.observed?.category||!r.classification?.observed?.releaseDate||r.metadataReviewRequired).map(r=>({url:r.url,title:r.title,category:r.category,releaseDate:r.releaseDate,membership:r.classification?.diagnostics?.membership,reasons:r.classification?.reasons}))};
+ const rows=data.rows;return {count:rows.length,coversConfirmed:rows.filter(r=>approvedCoverURL(r.coverURL)).length,datesConfirmed:rows.filter(r=>r.classification?.observed?.releaseDate).length,categoryResolved:rows.filter(r=>r.classification?.observed?.category).length,reviewCount:rows.filter(r=>r.metadataReviewRequired&&r.legacyStatus!=='excluded').length,unresolved:rows.filter(r=>!r.classification?.observed?.category||!r.classification?.observed?.releaseDate||r.metadataReviewRequired).map(r=>({url:r.url,title:r.title,category:r.category,releaseDate:r.releaseDate,membership:r.classification?.diagnostics?.membership,reasons:r.classification?.reasons}))};
 }

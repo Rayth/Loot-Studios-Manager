@@ -25,7 +25,7 @@ export function buildSnapshot(scan,legacy,now=new Date().toISOString(),previous=
   const category=old?(url.endsWith('/vikings-free-pack/')?'Freebies':old.category):null;
   const releaseDate=old?.releaseDate??null;
   const fresh={url,title,category,releaseDate,legacyStatus:old?.legacyStatus??null,metadataSource:old?'legacy-inventory':'owned-catalogue',metadataReviewRequired:!title||!category||!releaseDate||!old?.legacyStatus};
-  const saved=prior.get(url);if(saved?.classification&&(!old&&saved.metadataSource!=='legacy-inventory'||old&&saved.category===category&&saved.releaseDate===releaseDate)&&saved.title===title){return {...fresh,category:saved.category,releaseDate:saved.releaseDate,journey:saved.journey??null,metadataSource:old?'legacy-inventory':saved.metadataSource,metadataReviewRequired:saved.metadataReviewRequired,classification:saved.classification};}return fresh;
+  const saved=prior.get(url);if(saved?.coverURL)fresh.coverURL=saved.coverURL;if(saved?.classification&&(!old&&saved.metadataSource!=='legacy-inventory'||old&&saved.category===category&&saved.releaseDate===releaseDate)&&saved.title===title){return {...fresh,category:saved.category,releaseDate:saved.releaseDate,journey:saved.journey??null,metadataSource:old?'legacy-inventory':saved.metadataSource,metadataReviewRequired:saved.metadataReviewRequired,classification:saved.classification};}return fresh;
  });
  return {schemaVersion:1,supplier:'loot-studios',importedAt:now,reportedTotal:scan.expected,rows};
 }

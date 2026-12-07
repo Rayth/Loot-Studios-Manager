@@ -27,7 +27,13 @@ export function inspectCatalogueMetadata(){
    const a=attrs(e);if(a.length&&attributes.length<24)attributes.push({tag:e.tagName,classes:classes(e),attributes:a});
   }
   const releaseLabels=elements.filter(e=>classes(e).includes('bndDate')&&visible(e)).map(text).filter(t=>/^[A-Za-z]+,?\s+20\d{2}$/.test(t));
-  cards.push({url:urls[0],classes:classes(card),labels,attributes,dateFragments,releaseLabels});
+  const coverURLs=new Set();for(const node of card.querySelectorAll('.listingItemImage.bundle-image')){
+   const candidates=[...node.querySelectorAll('img')].map(img=>img.currentSrc||img.src);
+   if(node.tagName==='IMG')candidates.push(node.currentSrc||node.src);
+   const bg=getComputedStyle(node).backgroundImage??'';for(const match of bg.matchAll(/url\(["']?([^"')]+)["']?\)/g))candidates.push(match[1]);
+   for(const raw of candidates)try{const u=new URL(raw,origin);if(u.protocol==='https:'&&u.hostname==='assets.loot-studios.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&/\.(png|jpe?g|webp)$/i.test(u.pathname))coverURLs.add(u.href);}catch{}
+  }
+  cards.push({url:urls[0],classes:classes(card),labels,attributes,dateFragments,releaseLabels,...(coverURLs.size===1?{coverURL:[...coverURLs][0]}:{})});
  }
  return {cardCount:cards.length,filterControls,cards};
 }

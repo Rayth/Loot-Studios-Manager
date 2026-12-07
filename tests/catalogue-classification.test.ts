@@ -35,7 +35,7 @@ test('all nine approved destinations resolve for a fresh user with no legacy inv
  const e=enrichCatalogue(data,scan,evidence(approved.map(x=>[...x[2]]),urls),root);
  assert.deepEqual(e.rows.map(r=>r.category),approved.map(x=>x[1]));
  assert.ok(e.rows.every(r=>!r.metadataReviewRequired&&r.legacyStatus===null&&r.classification.diagnostics.categorySource==='explicit-destination-rule'));
- assert.deepEqual(enrichmentSummary(e),{count:9,datesConfirmed:9,categoryResolved:9,reviewCount:0,unresolved:[]});
+ assert.deepEqual(enrichmentSummary(e),{count:9,coversConfirmed:0,datesConfirmed:9,categoryResolved:9,reviewCount:0,unresolved:[]});
  for(let i=0;i<approved.length;i++)assert.equal(e.rows[i].classification.proposedPath,`E:\\STL\\Loot Studios\\${approved[i][1]}\\2020\\09 Bundle ${i}`);
 });
 test('approved rules are exact matches and never guess other uncategorised or conflicting bundles',()=>{

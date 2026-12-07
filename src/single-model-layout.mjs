@@ -14,7 +14,7 @@ export function singleModelLayout(plan,report,record){
  if(!fullyAccounted(report)||!report.planned||plan.bundle!==report.bundle||record.url!==report.bundle||report.planHash!==hash(plan))return report;
  const official=[...new Set(plan.rows.flatMap(s=>s.contexts.filter(c=>c.kind==='individual').map(c=>c.modelId)))].sort();
  if(!official.length||official.length!==plan.modelCount||plan.issues.some(x=>/^(No verified print archive candidate:|Unclassified aggregate group:)/.test(x)))return report;
- const rows=report.results.filter(r=>!isMetadataExclusion(r)),ids=new Set(rows.map(r=>r.modelId)),titles=new Set(rows.map(r=>r.model));
+ const rows=report.results.filter(r=>!isMetadataExclusion(r)&&r.modelId!=='@bundle-cover'),ids=new Set(rows.map(r=>r.modelId)),titles=new Set(rows.map(r=>r.model));
  if(ids.size!==1||titles.size!==1||rows.some(r=>!r.modelId||!r.model||!r.proposedPath||!r.modelPath))return report;
  const modelId=[...ids][0],model=[...titles][0];
  const represented=[...new Set(rows.filter(r=>r.role==='print').map(r=>r.supplierModelId??r.modelId))].sort();
@@ -31,7 +31,7 @@ export function singleModelLayout(plan,report,record){
 export function validateSingleModelLayout(root,record,layout,rows,planHash){
  if(!layout||layout.schemaVersion!==1||layout.type!=='single-model'||layout.bundle!==record.url||layout.planHash!==planHash||!Array.isArray(rows)||!rows.length||!layout.modelId||!layout.model||layout.previousBundlePath!==cataloguePath(root,record)||layout.bundlePath!==cataloguePath(root,record,layout.model))throw Error('Invalid single-model layout evidence.');
  const represented=[...new Set(rows.filter(r=>r.role==='print').map(r=>r.supplierModelId??r.modelId))].sort();
- if(!represented.length||JSON.stringify(represented)!==JSON.stringify(layout.officialModelIds)||rows.some(r=>r.modelId!==layout.modelId||r.model!==layout.model||r.role==='print'&&r.proposedPath!==path.join(layout.bundlePath,r.material,r.scale,r.variant,path.basename(r.proposedPath))||r.role==='reference'&&path.dirname(r.proposedPath)!==layout.bundlePath||!['print','reference'].includes(r.role)))throw Error('Single-model layout does not match verified model rows.');
+ if(!represented.length||JSON.stringify(represented)!==JSON.stringify(layout.officialModelIds)||rows.some(r=>r.modelId==='@bundle-cover'?r.role!=='supplement'||path.dirname(r.proposedPath)!==layout.bundlePath||!/^Bundle Cover\.(png|jpe?g|webp)$/i.test(path.basename(r.proposedPath)):r.modelId!==layout.modelId||r.model!==layout.model||r.role==='print'&&r.proposedPath!==path.join(layout.bundlePath,r.material,r.scale,r.variant,path.basename(r.proposedPath))||r.role==='reference'&&path.dirname(r.proposedPath)!==layout.bundlePath||!['print','reference'].includes(r.role)))throw Error('Single-model layout does not match verified model rows.');
  return layout.bundlePath;
 }
 export function assertLayoutOwnership(layout,inventory,record){

@@ -581,9 +581,10 @@ async function processQueue(limit,selected=null){
 async function processSavedBundle(raw){
  const url=bundleUrl(raw),report=previewRoutineQueue(),row=report.rows.find(r=>r.url===url);
  if(!row||row.state==='excluded')throw Error('Bundle is excluded or not in the saved Owned catalogue.');
+ if(row.state==='completed')throw Error('Use Update for completed bundles.');
  if(row.state==='ready'||row.state==='review'&&row.processingReview===true)return processQueue(1,url);
  // Reassess desktop-managed records without downloading the original bundles.
- if(['recovery','completed','held'].includes(row.state)){
+ if(['recovery','held'].includes(row.state)){
   const settings=loadSettings(),entry=legacyQueueEvidence(settings).inv.bundles.find(r=>bundleUrl(r.url)===url),path=entry?.desktop_publication_record;
   if(typeof path==='string'&&path){return withSupplier(async b=>{
    const baseline=await permanentRecoveryBaseline(path,{...settings,expectedBundlePath:entry.bundle_path,progress:r=>{notice='Verifying permanent file: '+r.proposedPath;sendState();}});
@@ -643,24 +644,14 @@ async function processSavedBundle(raw){
 
  return {schemaVersion:1,status:'review-required',bundle:url,state:row.state,reasons:row.reasons,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,limitation:'Legacy-record verification and incremental recovery require the next Stage 54 increment. No files changed.'};
 }
-async function checkSupplierUpdates(){
- const settings=loadSettings();if(!settings||busy||activeBatch)throw Error('Save storage settings and wait for the current operation.');
- // Retain one cancellation scope across ownership refresh, authentication handoff and update scan.
- const controller=new AbortController();trialController=controller;
- try{
-  const synced=await syncCatalogue();
-  if(controller.signal.aborted)throw Error('Update check stopped after ownership refresh.');
-  if(!synced.saved)throw Error(synced.warning||'Owned catalogue refresh incomplete. No update scan performed.');
-  if(auth==='checking'){notice='Waiting for Loot Studios session verification after ownership refresh.';sendState();}
-  await awaitRoutineConnection({state:()=>({auth,busy,quitting:quitting||controller.signal.aborted}),probe:checkAuth,wait:delay,purpose:'supplier-update'});
-  if(controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update check stopped or settings changed after ownership refresh.');
-  return await withSupplier(async b=>{
-  const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot),fp=snapshotFingerprint(snapshot),previous=await loadUpdateReport(settingsDirectory(),settings.libraryRoot),inventory=legacyQueueEvidence(settings).inv;
-  const targets=snapshot.rows.filter(r=>inventory.bundles.some(e=>bundleUrl(e.url)===r.url&&e.status==='completed'));
-  const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==fp||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update check stopped or settings changed.');};
-  const report={schemaVersion:1,libraryRoot:settings.libraryRoot,checkedAt:new Date().toISOString(),newCount:synced.newCount??0,rows:[],complete:false};
-  try{b.hide();for(const r of targets){guard();notice=`Checking supplier updates ${report.rows.length+1}/${targets.length}: ${r.title}`;sendState();let row={...(previous?.rows?.find(x=>x.url===r.url)??{}),url:r.url,title:r.title,status:'needs-review'};delete row.error;delete row.change;delete row.remote;delete row.capture;
-   try{const entry=inventory.bundles.find(e=>bundleUrl(e.url)===r.url),baseline=await readUpdateBaseline(settings.libraryRoot,entry),old=previous?.rows?.find(x=>x.url===r.url&&x.recordSHA256===baseline.recordSHA256);let raw;
+// User-triggered, single completed bundle only. No ownership refresh or other bundle visits.
+async function checkBundleUpdate(b,url,settings,entry,baseline,controller){
+ const snapshot=loadSnapshot(settingsDirectory(),settings.libraryRoot),fp=snapshotFingerprint(snapshot),previous=await loadUpdateReport(settingsDirectory(),settings.libraryRoot),r=savedContext(url).record;
+ const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==fp||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update check stopped or settings changed.');};
+ const report={schemaVersion:1,libraryRoot:settings.libraryRoot,checkedAt:new Date().toISOString(),newCount:0,rows:previous?.rows?.filter(x=>x.url!==url)??[],complete:false,scope:'single-bundle',selectedBundle:url};
+ let row;
+  try{b.hide();guard();notice=`Checking supplier update: ${r.title}`;sendState();row={...(previous?.rows?.find(x=>x.url===r.url)??{}),url:r.url,title:r.title,status:'needs-review',checkedAt:new Date().toISOString()};delete row.error;delete row.change;delete row.remote;delete row.capture;
+   try{const old=previous?.rows?.find(x=>x.url===r.url&&x.recordSHA256===baseline.recordSHA256);let raw;
     await navigate(b,r.url);const capture=await captureReassessmentCatalogue(r.url,baseline.planHash,{read:async()=>{raw=await evalPage(b,planScript(r.url));return raw;},reload:()=>navigate(b,r.url),pause:delay,guard});guard();
     row.recordSHA256=baseline.recordSHA256;row.verifiedPlan=baseline.verifiedPlan??old?.verifiedPlan??null;row.headerBaseline=old?.headerBaseline??{};row.capture={matched:capture.matched,stable:capture.stable,observations:capture.observations};
     if(!capture.stable)throw Error('Catalogue did not stabilise; no changes accepted.');
@@ -675,20 +666,28 @@ async function checkSupplierUpdates(){
     for(const [id,h] of Object.entries(headers))if(h.status===200&&!row.headerBaseline[id]&&capture.matched)row.headerBaseline[id]=h;
     change.targetIds=[...new Set([...change.targetIds,...row.remote.changed,...row.remote.possibleRestored])];if(row.status==='unchanged'&&(row.remote.changed.length||row.remote.possibleRestored.length))row.status='possible-content-change';
    }catch(e){guard();row.status='needs-review';row.error=updateError(e);}
-   report.rows.push(row);
-  }report.complete=true;return summarizeUpdateReport(report);
-  }finally{if(!report.complete){const seen=new Set(report.rows.map(r=>r.url));for(const r of targets.filter(x=>!seen.has(x.url)))report.rows.push({...(previous?.rows?.find(x=>x.url===r.url)??{}),url:r.url,title:r.title,status:'needs-review',error:'Not checked in this scan.'});}await saveUpdateReport(settingsDirectory(),settings.libraryRoot,report);try{await navigate(b,SUPPLIER_HOME);}catch{}notice=report.complete?'Supplier update scan finished. No permanent files changed.':'Supplier update scan interrupted; partial observations saved.';}
- });
- }finally{if(trialController===controller)trialController=null;sendState();}
+   report.complete=true;return {report,row};
+  }finally{if(row){if(!report.complete){row.status='needs-review';row.error='Selected bundle check interrupted.';}report.rows.push(row);await saveUpdateReport(settingsDirectory(),settings.libraryRoot,report);}}
 }
-async function savedSupplierUpdates(){const s=loadSettings();return s?summarizeUpdateReport(await loadUpdateReport(settingsDirectory(),s.libraryRoot)):null;}
-async function stageSupplierUpdate(raw,deep=false){
- const url=bundleUrl(raw),settings=loadSettings();if(!settings||busy||activeBatch)throw Error('Wait for the current operation.');
+async function updateSavedBundle(raw,deep=false){
+ const url=bundleUrl(raw),settings=loadSettings();if(!settings||busy||activeBatch)throw Error('Save storage settings and wait for the current operation.');
+ const decision=previewRoutineQueue().rows.find(r=>r.url===url);if(decision?.state!=='completed')throw Error('Only a completed, included owned bundle can be updated.');
  const entry=legacyQueueEvidence(settings).inv.bundles.find(e=>bundleUrl(e.url)===url&&e.status==='completed');if(!entry)throw Error('Completed desktop bundle required.');
- const report=await loadUpdateReport(settingsDirectory(),settings.libraryRoot),row=report?.rows.find(r=>r.url===url),baseline=await readUpdateBaseline(settings.libraryRoot,entry);
+ if(!entry.desktop_publication_record)return {status:'needs-review',bundle:url,limitation:'Legacy bundle has no verified desktop publication baseline. Complete legacy verification during the planned library rebuild before updating. No files changed.'};
+ return withSupplier(async b=>{const controller=new AbortController();trialController=controller;const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update stopped or settings changed.');};
+  try{guard();const baseline=await readUpdateBaseline(settings.libraryRoot,entry);guard();if(deep)return await stageSupplierUpdate(b,url,true,settings,entry,baseline,null,null,controller);
+   const {report,row}=await checkBundleUpdate(b,url,settings,entry,baseline,controller);guard();const summary=summarizeUpdateReport({...report,rows:[row]}).rows[0];
+   const result={bundle:url,status:row.status,change:summary,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false};
+   if(row.status==='needs-review')return {...result,error:row.error??'Supplier catalogue or supplementary scope requires review.'};
+   if(!row.change?.targetIds?.length)return {...result,status:row.status==='unchanged'?'unchanged':'needs-review',limitation:row.status==='unchanged'?'No advertised changes detected. Silent archive changes without changed metadata require Deep Verify in Advanced Tools.':'Supplier metadata changed without a safe download scope. Review required; existing files preserved.'};
+   return await stageSupplierUpdate(b,url,false,settings,entry,baseline,report,row,controller);
+  }finally{if(trialController===controller)trialController=null;try{await navigate(b,SUPPLIER_HOME);}catch{}sendState();}
+ });
+}
+async function stageSupplierUpdate(b,url,deep,settings,entry,baseline,report,row,controller){
  if(!deep&&(!row?.change?.targetIds?.length||row.recordSHA256!==baseline.recordSHA256||!row.capture?.stable||row.status==='needs-review'))throw Error('Run a fresh update check first; no verified target scope.');
- const approval=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',deep?'Deep verify':'Process update'],defaultId:0,cancelId:0,message:deep?'Download every advertised source for deep verification?':'Download affected supplier sources only?',detail:deep?'Fresh staging only; no permanent changes.':'Verified additive changes may be published and committed automatically; no old files will be removed or overwritten. Ambiguous changes stay staged for review.'});if(approval.response!==1)return {status:'cancelled'};
- return withSupplier(async b=>{const controller=new AbortController();trialController=controller;const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update staging stopped or settings changed.');};
+ const approval=await dialog.showMessageBox(dashboard,{type:'question',buttons:['Cancel',deep?'Deep verify':'Process update'],defaultId:0,cancelId:0,message:deep?'Download every advertised source for deep verification?':'Download affected supplier sources only?',detail:deep?'Fresh staging only; no permanent changes.':'Verified additive changes may be published and committed automatically; no old files will be removed or overwritten. Ambiguous changes stay staged for review.'});if(approval.response!==1||controller.signal.aborted)return {status:'cancelled',bundle:url};
+ const guard=()=>{if(quitting||controller.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Update staging stopped or settings changed.');};
   const runDir=join(settingsDirectory(),'Queue Runs',randomUUID());mkdirSync(runDir,{recursive:true});const evidencePath=join(runDir,'supplier-update.json');const result={schemaVersion:1,bundle:url,status:'needs-review',stage:'supplier-update-staging',publicationPerformed:false,managementUpdated:false,cleanupPerformed:false,evidencePath};
   try{guard();const verified=await permanentRecoveryBaseline(entry.desktop_publication_record,{...settings,expectedBundlePath:entry.bundle_path});guard();if(verified.recordSHA256!==baseline.recordSHA256)throw Error('Publication changed since scan.');let raw;
    const readFresh=async(expected)=>{await navigate(b,url);const c=await captureReassessmentCatalogue(url,expected,{read:async()=>{raw=await evalPage(b,planScript(url));return raw;},reload:()=>navigate(b,url),pause:delay,guard});if(!c.stable||!c.supplementary.complete)throw Error('Catalogue not stable or supplementary scope incomplete.');const fresh=privatePlan(raw,url);if(JSON.stringify(fresh.plan)!==JSON.stringify(c.plan))throw Error('Capture identity changed.');return {fresh,c};};
@@ -699,9 +698,8 @@ async function stageSupplierUpdate(raw,deep=false){
    const oldPlan=baseline.verifiedPlan??row?.verifiedPlan??(c.matched&&expected===verified.planHash?c.plan:null),scope=!deep?additiveScope(oldPlan,c.plan,verified.outstanding.completion,ids):null;
    if(scope){guard();result.stage='supplier-update-publication-preview';const p=await prepareAdditiveUpdate(c.plan,oldPlan,verified,checked,options.catalogue,last.c.supplementary,ids,options);guard();result.stage='supplier-update-publication';result.publication=await publishVerified(p,p.approvalToken,options);result.publicationPerformed=true;guard();const journal=await readPublicationJournal(result.publication.receiptPath,options);result.managementRecord=await recordPublication(result.publication.receiptPath,{...options,expectedJournalSHA256:journal.journalSHA256});guard();result.stage='supplier-update-management';const preview=await previewManagementReconciliation(result.managementRecord.recordPath,options,options.catalogue);guard();result.managementTransaction=await applyManagementReconciliation(result.managementRecord.recordPath,options,options.catalogue,preview.previewSHA256);result.managementUpdated=result.managementTransaction.transactionVerified===true;result.filesVerified=result.managementTransaction.filesVerified;result.newFiles=p.rows.length-verified.filesVerified;guard();result.stage='supplier-update-cleanup';const clean=await prepareCleanupExecution(result.managementRecord.recordPath,options);guard();result.cleanup=await applyCleanupExecution(result.managementRecord.recordPath,options,clean.approvalToken);result.cleanupPerformed=result.cleanup.cleanupVerified===true;result.status=result.managementUpdated&&result.cleanupPerformed?'completed':'needs-review';delete result.limitation;if(result.status==='completed'){const updatedEntry=legacyQueueEvidence(settings).inv.bundles.find(e=>bundleUrl(e.url)===url);const updated=await readUpdateBaseline(settings.libraryRoot,updatedEntry);const updatedRow={...row,status:'unchanged',recordSHA256:updated.recordSHA256,verifiedPlan:c.plan,observedPlan:c.plan,headerBaseline:{},change:{...compareSupplierUpdate(c.plan,updated,last.c.supplementary,{verifiedPlan:c.plan}),targetIds:[]},remote:{changed:[],possibleRestored:[]},lastAppliedAt:new Date().toISOString()};report.rows=report.rows.map(r=>r.url===url?updatedRow:r);await saveUpdateReport(settingsDirectory(),settings.libraryRoot,report);}}
 
-  }catch(e){result.status='needs-review';result.error=updateError(e);}finally{trialController=null;writeFileSync(evidencePath,JSON.stringify(result,null,2),{flag:'wx'});try{await navigate(b,SUPPLIER_HOME);}catch{}}
+  }catch(e){result.status='needs-review';result.error=updateError(e);}finally{writeFileSync(evidencePath,JSON.stringify(result,null,2),{flag:'wx'});}
   return {status:result.status,stage:result.stage,filesVerified:result.filesVerified,newMembers:result.newMembers,error:result.error,limitation:result.limitation,evidencePath,publicationPerformed:result.publicationPerformed,managementUpdated:result.managementUpdated,cleanupPerformed:result.cleanupPerformed,newFiles:result.newFiles};
- });
 }
 function classificationRows(){const settings=loadSettings();if(!settings)return [];const data=loadSnapshot(settingsDirectory(),settings.libraryRoot);const local=localInventory();let evidence=null;try{if(local.available)evidence=legacyQueueEvidence(settings);}catch{}const rows=savedBundleRows(data,local.records,(url,old)=>{if(!evidence)throw new Error('Legacy queue unavailable.');assertLegacyReady(settings,url,old,evidence);});if(!data)return rows;try{return dashboardQueueRows(rows,reviewAwareQueue(data,settings,evidence,null));}catch(e){return dashboardQueueRows(rows,null,e.message);}}
 
@@ -718,9 +716,8 @@ async function start(){
  handle('settings:choose',async()=>{const r=await dialog.showOpenDialog(dashboard,{properties:['openDirectory','createDirectory']});return r.canceled?null:r.filePaths[0];});
  handle('settings:save',(value)=>{if(busy||activeBatch)throw new Error('Wait for the current browser operation to finish.');reviewedPlan=null;const root=normalizeRoot(value?.libraryRoot);if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Select an existing library directory.');const data=saveSettings(value);return {...data,existingInventory:existsSync(win32.join(data.libraryRoot,'Loot Studios','_Management','inventory.json'))};});
  handle('catalogue:sync',syncCatalogue);
- handle('catalogue:check-updates',checkSupplierUpdates);
- handle('catalogue:saved-updates',savedSupplierUpdates);
- handle('catalogue:stage-update',(url,deep)=>stageSupplierUpdate(url,deep===true));
+ handle('catalogue:update-saved',url=>updateSavedBundle(url));
+ handle('catalogue:deep-verify-saved',url=>{if(loadSettings()?.enableAdvancedDiagnostics!==true)throw Error('Enable Advanced Diagnostics first.');return updateSavedBundle(url,true);});
  handle('catalogue:preview',previewBundle);
  handle('catalogue:plan',previewDownloadPlan);
  handle('catalogue:queue-preview',previewRoutineQueue);

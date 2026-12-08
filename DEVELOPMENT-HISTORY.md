@@ -614,3 +614,8 @@ Treat verified absent scale as a null scale (not a wildcard), omit the scale pat
 ## 1.0.7 — Arthurian Collapse regression review
 
 Restore general corroborated component-set matching, distinct scales, embedded reference/guide retention, official supplementary uploads and isolated partial recovery. Actual report replay preserves 614 existing placements and plans 666 of 721 members, with 55 accounted exclusions. Three missing bust archives and uninspected Prop aggregate still require supplier delivery evidence; actual supplementary and Windows acceptance pending. No new deletion authority. See RELEASE-AUDIT.md.
+
+
+## 1.0.8 — Historical regression and reliability audit
+
+Verified the supplied complete Git bundle from 0.9.9 (`531680d3`) to 1.0.7 (`8dab9799`), with 28 commits inclusive. The 1.0.7 source ZIP matches the committed files byte-for-byte; Git also supplies the dependency lockfile and Git metadata files. Reproduced the 627-test baseline. Corrected the routine-v2 optional/required coverage leak, ambiguous alternative scope, historical empty placeholder accounting, independent fallback recovery, deferred comparison scope handling and shared slicer verification enforcement. Updated lockfile version without dependency upgrades. Added seven regression tests and strengthened the existing filesystem CHITUBOX test. All 634 tests passed. See RELEASE-AUDIT.md for historical findings, scope and limitations. No live supplier or Windows acceptance is claimed.

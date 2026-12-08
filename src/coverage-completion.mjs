@@ -3,6 +3,7 @@ import {ownerAdvertisedReference,nonApplicableEmptyAggregate,validNonApplicableR
 import {ownerReferenceExceptions,unresolvedCatalogueIssues} from './owner-reference-exceptions.mjs';
 import {createHash} from 'node:crypto';
 import {auditCandidates} from './coverage-audit.mjs';
+import {catalogueAlternativeContexts} from './catalogue-coverage-scope.mjs';
 import {coverageReferenceEvidence} from './reference-defer.mjs';
 import {isAccountedExclusion,isDuplicateExclusion,isWindowsMetadataPath,explicitScaleLabels,statueTitle} from './organisation-policy.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -20,28 +21,8 @@ const matches=(c,r,source,member)=>c.kind==='individual'?r.role==='print'&&(r.su
 // redundant members. A fallback must match the original selected bulk scope.
 function catalogueAudit(plan,dest){return auditCandidates(plan,{...dest,results:dest.results.filter(r=>fp(r)&&(r.destinationStatus==='planned'||isDuplicateExclusion(r,dest.results)))}).rows;}
 function catalogueCovered(source,audit){
- if(source.selection==='selected'||!source.contexts.length||source.contexts.some(c=>!['individual','category-archive','bundle-archive'].includes(c.kind)))return null;
- const individual=audit.filter(r=>r.context.kind==='individual');
- const covered=r=>['direct-evidence','bulk-variant-present'].includes(r.status)&&r.matchingFiles.length>0&&r.matchingFiles.every(k=>typeof k==='string'&&k.length>0);
- const groups=source.contexts.filter(c=>c.kind==='category-archive'&&c.group);
- const required=[];
- for(const c of source.contexts){
-  if(c.kind==='individual'){
-   const rows=individual.filter(r=>r.id===source.id&&JSON.stringify(r.context)===JSON.stringify(c));
-   if(rows.length!==1||!rows.every(covered))return null;required.push(...rows);continue;
-  }
-  const groupScope=individual.filter(r=>r.context.group===c.group);
-  const mixed=c.kind==='category-archive'&&!!c.group&&!c.material&&!!c.scale&&groupScope.length>0&&groupScope.every(r=>['Resin','FDM'].includes(r.context.material)&&r.context.scale&&r.context.variant&&!r.context.variant.includes('(review)'))&&new Set(groupScope.map(r=>r.context.material)).size>1;
-  if((!c.material&&!mixed)||!c.variant||c.variant.includes('(review)'))return null;
-  // Some category aggregate URLs also appear in the bundle-wide controls
-  // without a scale. Use their explicit named group scope, not a wildcard.
-  if(c.kind==='bundle-archive'&&!c.scale){if(!groups.some(g=>g.material===c.material&&g.variant===c.variant&&g.scale===c.scale))return null;continue;}
-  if(c.kind==='category-archive'&&!c.group)return null;
-  const scope=individual.filter(r=>{const x=r.context;return (mixed||x.material===c.material)&&(c.kind==='bundle-archive'||x.group===c.group)&&(c.scale===null||c.scale===x.scale||(x.scale===null&&((statueTitle(x.model)&&c.scale==='Statue')||explicitScaleLabels(r.filename).length===1&&explicitScaleLabels(r.filename)[0]===c.scale)))&&(c.variant==='Aggregate'||c.variant===x.variant);});
-  if(!scope.length||!scope.every(covered))return null;required.push(...scope);
- }
- const contexts=[...new Map(required.map(r=>[JSON.stringify([r.id,r.context]),{id:r.id,context:r.context,matchingFiles:r.matchingFiles}])).values()];
- return contexts.length?{id:source.id,filename:source.filename,status:'catalogue-covered',members:contexts.length,contexts,basis:'Verified model/material/scale/variant catalogue coverage; alternative archive bytes and component equivalence not tested.'}:null;
+ const contexts=catalogueAlternativeContexts(source,audit);
+ return contexts?{id:source.id,filename:source.filename,status:'catalogue-covered',members:contexts.length,contexts,basis:'Verified model/material/scale/variant catalogue coverage; alternative archive bytes and component equivalence not tested.'}:null;
 }
 export function completionTargets(plan,destinations,already=[]){
  const present=new Set([...destinations.results.map(r=>r.sourceId),...already.map(r=>r.sourceId)]),audit=catalogueAudit(plan,destinations);
@@ -58,8 +39,9 @@ export function assessCompletion(plan,dest,review,supplementary,comparison=[]){
  if(unresolved.length){reasons.push('Supplier catalogue has unresolved links.');}
  if(!plan.modelCount||new Set(plan.rows.flatMap(r=>r.contexts.filter(c=>c.kind==='individual').map(c=>c.modelId))).size!==plan.modelCount)reasons.push('Individual model catalogue not established.');
  const coverage=review.coverage?.rows??[];const exceptions=ownerReferenceExceptions(plan),catalogue=catalogueAudit(plan,dest);
+ const invalidDirect=(c,direct,contexts)=>direct.some(r=>!isAccountedExclusion(r,dest.results)&&(!fp(r)||r.destinationStatus!=='planned'||r.status!=='classified'))||contexts.some(r=>r.status!=='direct-evidence')||c.contexts.some(x=>['individual','bundle-archive','category-archive'].includes(x.kind))&&!direct.some(r=>r.role==='print'&&fp(r)&&(r.destinationStatus==='planned'&&r.status==='classified'||isDuplicateExclusion(r,dest.results)));
  for(const c of plan.rows){const direct=dest.results.filter(r=>r.sourceId===c.id),members=comparison.filter(r=>r.sourceId===c.id);const contexts=coverage.filter(r=>r.id===c.id);const expectedContexts=c.contexts.filter(x=>['individual','reference','supplement'].includes(x.kind));if(contexts.length!==expectedContexts.length||expectedContexts.some(x=>contexts.filter(y=>JSON.stringify(y.context)===JSON.stringify(x)).length!==1)){reasons.push('Coverage context mismatch: '+c.filename);continue;}
-  if(direct.length&&!members.length){if(direct.some(r=>!fp(r)||r.destinationStatus!=='planned'&&!isAccountedExclusion(r,dest.results))||contexts.some(r=>r.status!=='direct-evidence'))reasons.push('Unresolved direct content: '+c.filename);else sources.push({id:c.id,filename:c.filename,status:'verified-source',members:direct.length});continue;}
+  if(direct.length&&!members.length){if(invalidDirect(c,direct,contexts))reasons.push('Unresolved direct content: '+c.filename);else sources.push({id:c.id,filename:c.filename,status:'verified-source',members:direct.length});continue;}
   if(!members.length){
    const accounted=catalogueCovered(c,catalogue);
    if(accounted){sources.push(accounted);continue;}
@@ -72,7 +54,7 @@ export function assessCompletion(plan,dest,review,supplementary,comparison=[]){
    if(eligible){const exception={id:c.id,filename:c.filename,models:contexts.map(x=>({modelId:x.context.modelId,model:x.context.model})),evidence:contexts.map(coverageReferenceEvidence),...(sole?{basis:'All advertised official render URLs for these model IDs point to this source; fresh metadata and authenticated-session checks returned 404.'}:{ownerEvidence,basis:'Owner confirmed official reference unavailable for the exact reviewed catalogue; all selected image attempts returned 404.'})};exceptions.push(exception);sources.push({id:c.id,filename:c.filename,status:'unavailable-reference-exception',members:0});continue;}
    reasons.push('Unverified source: '+c.filename);if(c.contexts.some(x=>x.kind==='reference'||x.kind==='supplement'))missingContent.push({id:c.id,filename:c.filename,reason:'Advertised required asset is absent from planned files.'});continue;
   }
-  if(direct.length&&(direct.some(r=>!fp(r)||r.destinationStatus!=='planned'&&!isAccountedExclusion(r,dest.results))||contexts.some(r=>r.status!=='direct-evidence'))){reasons.push('Unresolved direct content: '+c.filename);continue;}
+  if(direct.length&&invalidDirect(c,direct,contexts)){reasons.push('Unresolved direct content: '+c.filename);continue;}
   const matched=[],used=new Set();const redundant=dest.results.filter(r=>isDuplicateExclusion(r,dest.results));
   for(const m of members){if(!fp(m)){reasons.push('Invalid comparison fingerprint: '+c.filename);continue;}if(isWindowsMetadataPath(m.originalPath))continue;
    const compatible=r=>r.bytes===m.bytes&&r.sha256===m.sha256&&r.originalPath.split('.').at(-1).toLowerCase()===m.originalPath.split('.').at(-1).toLowerCase()&&c.contexts.some(ctx=>matches(ctx,r,c,m));

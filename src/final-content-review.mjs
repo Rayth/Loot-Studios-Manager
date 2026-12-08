@@ -5,6 +5,7 @@ import {fingerprint} from './archive-extraction.mjs';
 const categories=new Set(['Fantasy','Sci-Fi','Freebies','Loot Rewards','Bonus Bundles','Welcome Packs','Special Projects']);
 const same=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
 const key=r=>r.fileKey??r.extractedName;
+export const requiresSlicerVerification=row=>!!row.publicationChecks?.length||/\.(lys|lyt|chitubox|chitubox2|chituboxpro|chitu|cbddlp|3mf)$/i.test(row.originalPath??'')||['Lychee','Chitubox','3MF'].includes(row.variant)||['Lychee','Chitubox'].includes(row.kind);
 export function slicerPolicy(row){
  const ext=extname(row.originalPath).toLowerCase();
  if(row.kind==='Lychee'&&ext==='.lys'&&row.status==='classified'&&row.variant==='Lychee')return {status:'self-contained-by-format',basis:'Official Lychee Export Scene documentation: LYS contains objects and preparation data.',source:'https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/',functionalTested:false};
@@ -33,7 +34,7 @@ export async function compareLibraryFiles(root,rows,{exclude=[],progress=()=>{},
 export async function finalContentReview(report,audit,{progress=()=>{},scan=compareLibraryFiles}={}){
  if(report.bundle!==audit.bundle||report.planHash!==audit.planHash||report.libraryRoot!==audit.libraryRoot||report.publicationPerformed!==false||audit.publicationPerformed!==false||report.filesVerified!==report.results.length||audit.filesVerified!==report.filesVerified||report.planned!==audit.planned)throw Error('Incompatible final review evidence.');
  const rows=report.results.filter(r=>r.destinationStatus==='planned');
- const dependencies=rows.filter(r=>r.publicationChecks?.length).map(r=>({fileKey:key(r),sha256:r.sha256,originalPath:r.originalPath,proposedPath:r.proposedPath,...slicerPolicy(r)}));
+ const dependencies=rows.filter(requiresSlicerVerification).map(r=>({fileKey:key(r),sha256:r.sha256,originalPath:r.originalPath,proposedPath:r.proposedPath,...slicerPolicy(r)}));
  const rel=win32.relative(report.libraryRoot,report.bundlePath).split('\\');if(rel[0]!=='Loot Studios'||!categories.has(rel[1])||rel.length<3||rel.some(s=>!s||s==='..'||s==='.'||/[/:]/.test(s)))throw Error('Unsafe bundle scope.');
  const root=join(report.libraryRoot,'Loot Studios'),exclude=join(report.libraryRoot,...rel);
  progress({entries:0,files:0,hashed:0});

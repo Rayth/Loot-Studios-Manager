@@ -236,6 +236,8 @@ test('CHITUBOX publication keeps exact bytes and rejects missing dependency evid
  await writeFile(join(f.recovery,r.extractedName),content);f.report.results[1]=r;f.row.material='Resin';f.row.scale='32 mm';
  const evidence={fileKey:r.fileKey,sha256:r.sha256,originalPath:r.originalPath,proposedPath:r.proposedPath,...slicerPolicy(r)};
  assert.equal(evidence.status,'self-contained-by-format');await assert.rejects(preparePublication(f.report,f.review,f.options),/Slicer dependencies unresolved/);
+ delete r.publicationChecks;await assert.rejects(preparePublication(f.report,f.review,f.options),/Slicer dependencies unresolved/);
+ r.material='FDM';f.review.dependencies=[evidence];await assert.rejects(preparePublication(f.report,f.review,f.options),/Slicer dependencies unresolved/);r.material='Resin';
  f.review.dependencies=[evidence];const p=await preparePublication(f.report,f.review,f.options);assert.equal(p.outstanding.dependencies[0].functionalTested,false);
  await writeFile(join(f.recovery,r.extractedName),'bad');await assert.rejects(publishVerified(p,p.approvalToken,{space}));await writeFile(join(f.recovery,r.extractedName),content);
  const {r:publishedResult,opts}=await published(f);const stored=await recordPublication(publishedResult.receiptPath,opts);assert.equal(stored.filesVerified,2);assert.equal(await readFile(r.proposedPath,'utf8'),content);const saved=JSON.parse(await readFile(stored.recordPath,'utf8'));assert.equal(saved.approvedPlan.rows.find(x=>x.variant==='Chitubox').sha256,sha(content));

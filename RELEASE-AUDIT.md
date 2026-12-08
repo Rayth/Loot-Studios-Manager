@@ -1,3 +1,54 @@
+# v1.0.8 — historical regression and reliability audit
+
+## Provenance and scope
+
+The owner supplied a Git bundle and a separate initial audit. The bundle was cloned locally and checked using Git object verification. The requested history contains 28 commits inclusive of v0.9.9 `531680d3` and v1.0.7 `8dab9799`. The files in the previous source ZIP matched Git HEAD byte-for-byte. The checkout additionally contains `package-lock.json`, `.gitignore` and `.gitattributes`. No remote changes were made. The unmodified v1.0.7 baseline passed 627 tests before implementation.
+
+This release addresses the identified integration gaps, with targeted inspection of historical source and callers. It is not an exhaustive semantic proof of every intermediate change, nor a supplier-wide acceptance test. The historical PowerShell pipeline and its original full acceptance records are not included in the supplied history.
+
+## Findings and disposition
+
+| Finding | Historical evidence | v1.0.8 disposition |
+|---|---|---|
+| 001 — CHITUBOX integration | At v0.9.9 classification recognised projects but final review did not permit CHITUBOX or FDM 3MF. RC2 added FDM 3MF, v1.0.6 added CHITUBOX. | Keep existing approved format policy. Review and publication use a common verification predicate, independent of optional publicationChecks. Additive updates and historical coverage recovery use the same detector. Missing, mismatched and wrong-format publication evidence stays blocked. |
+| 002 — Missing scale | v0.9.9 treated absence and conflict as review; v1.0.2 added legitimate null scales. | Retain scale-less paths; shared catalogue alternative scope uses exact null, explicit corroborated scale or narrowly named legacy category identity. Not a wildcard. |
+| 003 — Empty fingerprints | v0.9.9 duplicate comparison rejected zero-byte candidates. v1.0.5/6 addressed verified empty placeholders and retained unknown empty members. | Historical completion now accounts for verified excluded placeholders without requiring positive bytes. Placeholder does not establish printable coverage. Unknown/invalid empty members remain unresolved. |
+| 004 — Coupled recovery | v0.9.9 and subsequent routine processing required all extracted members to be accounted; v0.9.23 introduced partial publication without fully decoupling recovery. v1.0.7 relaxed the guard only for certain unresolved members. | Partial routine recovery permits independently audited fallbacks when other extracted identities are verified but need classification. Source and plan binding, unique identity and fingerprint validity are retained. Strict manual review guard remains unchanged. A comparison overlap defers only the overlapping candidate, not the entire recovery. |
+| 005 — Separate completion paths | v0.9.23 `8c55cd5` introduced routine-v2. It skipped a source if any optional recovery entry shared its ID and allowed any planned file to count as verified source. | Required archive evidence is checked separately from optional assets, including selected individual direct coverage. The historical completion path also rejects optional-only printable archive evidence. Both paths share alternative scope. Partial publication is retained. |
+| 006 — Null-scale alternatives | v0.9.23 routine alternative matching used `!c.scale` and still did so at v1.0.7. | Tested: unscaled Prop alternatives cannot be waived by scaled models. Explicit labelled and exact unscaled scope retain catalogue coverage. Narrow legacy named aggregate rules preserve existing Torzadur and Kragudur behaviour; ambiguous scope requires inspection. |
+| 007 — Stable release history | RC2 `3e18921` to stable `9237875` changed documentation, package version and packaging tests, not runtime modules. | Confirmed. Previously reported failures cannot all be attributed to the stable commit. No revert to the old pipeline. |
+| 008 — Lockfile | HEAD package.json 1.0.7, package-lock.json and root entry 1.0.0. | Both now 1.0.8; dependency declarations and locked resolutions unchanged. Lockfile included in source release. |
+
+### Changed runtime modules
+
+- `catalogue-coverage-scope.mjs` (new), `coverage-completion.mjs`, `routine-partial.mjs`: common alternative scope and required/optional accounting.
+- `routine-processing.mjs`, `variant-recovery.mjs`, `recovered-integration.mjs`, `desktop/main.mjs`: targeted independent recovery; revalidation of deferred scope at integration.
+- `final-content-review.mjs`, `publication.mjs`, `additive-supplier-update.mjs`, `legacy-coverage-recovery.mjs`: shared slicer-verification detection and publication check.
+
+No existing inventory, library, staging directory or remote repository was changed. Retain exact identity, SHA-256, archive provenance, collision and transaction safeguards. The two completion policies still have deliberately different optional-content semantics; they are not rewritten into one policy. Existing completion receipts remain compatible; prior completed bundles have not been re-audited against their actual bytes.
+
+## Executable regression evidence
+
+Unmodified checkout: 627/627 passed. Final release: 634/634 passed, no failures or skipped tests. Seven additional tests:
+
+1. Both completion policies reject scaled coverage for null-scale Prop alternative and accept exact unscaled coverage.
+2. Both policies reject selected print archive containing only optional image; routine recovery remains required when that image itself needs review.
+3. Historical completion accepts only the verified supplier placeholder exclusion.
+4. Overlapping comparison candidate does not block independent audited fallback selection; unaudited deferred scope rejected.
+5. Real Arthurian report replay with controlled mutation: one unrelated verified print marked unresolved; routine review still reaches missing-variant recovery. Wrong hash/source ID/filename blocked. Recovery callback is a controlled fixture, not a live supplier transfer.
+6. Integration of independent recovered scope preserves unresolved comparison candidate; mismatched deferred scope rejected (synthetic controlled classification fixture).
+7. Package-lock root metadata matches package version and dependency declarations.
+
+Strengthened the existing CHITUBOX filesystem publication test: no flag still requires proof, and wrong material with an otherwise plausible receipt is rejected. Uses synthetic project bytes, not a functional slicer scene.
+
+All prior historical tests rerun, including the Arthurian recorded 721-member extraction (666 planned, 55 exclusions, 614 prior placements preserved, three missing individual archives and one uninspected aggregate still outstanding). Vampires in Panshaw and earlier reported failure fixtures remain covered. Filesystem publication, recovery, update and cleanup tests are controlled local tests; report replays use recorded fingerprints, not the original archive bytes. Existing populated library comparisons and actual supplier responses are not proven by these fixtures.
+
+## Remaining limitations / release acceptance
+
+Node 22.16.0 Linux with `NODE_OPTIONS=--experimental-strip-types` was used for executable tests; supported deployment is Node >=24 and Windows. The Windows installer was not built or launched. No live supplier archive acquisition, populated library scan, or functional slicer project import occurred. Comparison candidates attempted in a separate trial remain deferred until their evidence can be integrated or independently recovered; this release prevents that overlap blocking unrelated candidates, not a general cross-trial import. A historical completed record is not silently invalidated, and no automatic retrospective cleanup is added. Actual Arthurian missing archive contents must be recovered and verified. Do not claim unrestricted batch readiness from the automated test count.
+
+---
+
 # v1.0.7 regression audit — Arthurian Collapse
 
 The original successful development processing was reported as 646 permanent files. This was a different processing pipeline; the original archives and complete legacy acceptance records are not accessible in this audit. No exact regression commit or equality with the old final manifest is asserted.

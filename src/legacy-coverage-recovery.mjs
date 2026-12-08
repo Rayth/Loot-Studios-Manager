@@ -7,7 +7,7 @@ import {coverageReferenceEvidence} from './reference-defer.mjs';
 import {assessCompletion,verifiedCompletion,filesHash,completionTargets} from './coverage-completion.mjs';
 import {permanentRecoveryBaseline} from './staging-cleanup.mjs';
 import {createTrialDirectory} from './download-engine.mjs';
-import {compareLibraryFiles} from './final-content-review.mjs';
+import {compareLibraryFiles,requiresSlicerVerification} from './final-content-review.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Older desktop publications were intentionally partial, even where all
@@ -32,7 +32,7 @@ export function legacyCoverageAssessment(plan,baseline,supplementary,libraryComp
  for(const r of coverage.rows){const old=oldCoverage.find(x=>x.id===r.id&&same(x.context,r.context));if(r.status==='missing-or-unclassified'&&coverageReferenceEvidence(old))r.referenceNotFound=old.referenceNotFound;}
  // Prior publication permitted only resolved slicer dependencies; verify the
  // recorded dependency fingerprints, rather than declaring them tested anew.
- const dependencyRows=rows.filter(r=>/\.(lys|chitubox|chituboxpro|cbddlp|3mf)$/i.test(r.originalPath));
+ const dependencyRows=rows.filter(requiresSlicerVerification);
  if(prior.dependencies.some(d=>d.status!=='self-contained-by-format'||!rows.some(r=>r.fileKey===d.fileKey&&r.sha256===d.sha256&&r.path===d.proposedPath))||dependencyRows.some(r=>!prior.dependencies.some(d=>d.fileKey===r.fileKey&&d.sha256===r.sha256&&d.proposedPath===r.path)))return blocked('Prior slicer dependency proof is incomplete.');
  const dest={bundle:plan.bundle,planHash:baseline.planHash,results:rows,filesVerified:rows.length,planned:rows.length,reviewCount:0,excluded:0};
  const review={bundle:plan.bundle,planHash:baseline.planHash,coverage,libraryComparison,dependencyCounts:{unverified:0},crossBundle};

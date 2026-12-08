@@ -1,3 +1,21 @@
+# Loot Studios Library Manager 1.0.8
+
+## Regression and reliability release
+
+Based on the exact v1.0.7 Git commit (`8dab979`) and the user-provided historical Git bundle. No feature, library layout, dependency-version, application-data path or installer-layout changes.
+
+- Separate required printable archive coverage from optional image/document recovery, including selected archives containing only optional assets.
+- Share evidence-based alternative archive scope matching between both completion policies; missing scale is not a general wildcard.
+- Account for verified empty supplier placeholders in historical completion without allowing them to satisfy printable coverage.
+- Permit independent audited fallback recovery when another verified extracted member still needs classification. Preserve the unresolved member and all existing publication safeguards.
+- Defer overlapping comparison candidates individually, allowing other recovery targets to proceed. Deferred candidates remain outstanding; this does not import unrelated comparison archives into permanent publication.
+- Require slicer dependency evidence based on actual format and classification, not solely an optional metadata flag. Apply the same detection to review, publication, additive update and historical coverage recovery.
+- Synchronise package and lockfile version metadata; retain dependency resolutions.
+
+Verification: all 634 tests passed (627 baseline tests plus seven new tests), using Node 22.16.0 with experimental TypeScript stripping. See RELEASE-AUDIT.md for evidence and limitations. Node 24+, Windows packaging and live acceptance remain required. Keep the existing library, staging and per-user data; do not reset or delete them. No repository push was performed.
+
+---
+
 # Loot Studios Library Manager 1.0.7
 
 Maintenance source release — 8 December 2026

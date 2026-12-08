@@ -510,9 +510,11 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  };
  return {evidence:{...evidence,status:'comparison-verified',classificationChanged:resolved.resolution.classificationChanged,comparison:resolved.comparison,resolution:resolved.resolution},prepared:{destinations:resolved.destinations,audit:resolved.audit}};
  }:undefined,recover:async(prepared,boundary)=>{
- const target=missingVariantPlan(fresh.plan,prepared.audit,{allowSelectedMissing:automatic&&finish});if(!target){if(automatic)return {evidence:{status:'selected-delivery-recovery-required'}};throw Error('Missing-variant audit changed.');}
- const existingComparison=target.recoveryScope.candidateIds.filter(id=>comparedCandidateIds.has(id));
- if(existingComparison.length)return {evidence:{status:'comparison-reuse-required',candidateIds:target.recoveryScope.candidateIds,existingComparisonCandidates:existingComparison,reason:'Verified comparison archives retained; cross-trial recovery reuse requires additional integration.'}};
+ const deferCandidateIds=automatic&&finish?prepared.audit.coverage.fallbackCandidates.filter(id=>comparedCandidateIds.has(id)):[];
+ const target=missingVariantPlan(fresh.plan,prepared.audit,{allowSelectedMissing:automatic&&finish,deferCandidateIds});if(!target){if(automatic)return {evidence:{status:deferCandidateIds.length?'comparison-reuse-required':'selected-delivery-recovery-required',existingComparisonCandidates:deferCandidateIds}};throw Error('Missing-variant audit changed.');}
+ // Do not abandon unrelated recovery just because another candidate has
+ // already been attempted in a separate comparison trial. The deferred
+ // candidates retain their outstanding coverage and comparison evidence.
  if(target.rows.some(r=>r.selection==='selected'&&!fresh.urls.has(r.id)))throw Error('Missing approved delivery URL for fallback.');
  const candidates=target.rows.filter(r=>r.selection==='selected');
  const prior=await findRecoveryTrials(settings.downloadRoot,settings.libraryRoot,target);
@@ -526,7 +528,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  await boundary('recovery-extraction');const dirs=await findExtractionReports(target,child,options);
  if(dirs.length>1)return {evidence:{...evidence,status:'manual-extraction-selection-required'}};
  const extraction=dirs.length?{extractionDirectory:dirs[0].directory,reused:true}:await extractRecoveryTrial(target,child,options);
- await boundary('recovery-integration');const integrated=await integrateRecoveryTrials(fresh.plan,prepared.audit,dir,prepared.destinations.extractionDirectory,target,child,extraction.extractionDirectory,record,{...options,resolveBase:revalidateResolvedBase});
+ await boundary('recovery-integration');const integrated=await integrateRecoveryTrials(fresh.plan,prepared.audit,dir,prepared.destinations.extractionDirectory,target,child,extraction.extractionDirectory,record,{...options,resolveBase:revalidateResolvedBase,deferCandidateIds});
  return {evidence:{...evidence,status:'integrated',extractionDirectory:extraction.extractionDirectory,recoveredFiles:integrated.recoveredFiles},integrated};
  },progress:stage=>{notice='Routine processing: '+stage;sendState();}});
  if(finish){

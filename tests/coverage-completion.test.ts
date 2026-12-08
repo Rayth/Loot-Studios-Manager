@@ -19,3 +19,27 @@ test('category aggregate cannot hide a second missing model in its scope',()=>{c
 test('unverified selected source is not waived by alternate bulk presence',()=>{const f=fixture();f.plan.rows[1].selection='selected';f.dest.planHash=f.review.planHash=f.supplementary.planHash=sha(JSON.stringify(f.plan));assert.deepEqual(completionTargets(f.plan,f.dest),[b]);assert.equal(assessCompletion(f.plan,f.dest,f.review,f.supplementary).complete,false);});
 test('already discovered different individual contents are not masked by catalogue coverage',()=>{const f=fixture(),m={...f.member,sha256:sha('new')};assert.deepEqual(completionTargets(f.plan,f.dest,[m]),[]);const e=assessCompletion(f.plan,f.dest,f.review,f.supplementary,[m]);assert.equal(e.complete,false);assert.equal(e.missingContent.length,1);assert.equal(e.missingContent[0].sha256,m.sha256);});
 test('catalogue-covered prior sources are not reported as unverified on permanent reassessment',()=>{const f=fixture(),e=assessCompletion(f.plan,f.dest,f.review,f.supplementary);const r=reassessPermanentCatalogue(f.plan,{bundle,recoveryBaselineVerified:true,files:[f.row],filesVerified:1,planHash:f.planHash,outstanding:{coverage:f.review.coverage,completion:e}},f.supplementary);assert.equal(r.unverifiedSources.length,0);assert.equal(r.sameSourceIdDoesNotProveUnchangedBytes,true);});
+
+test('both completion policies reject null-scale alternative as wildcard, accept exact unscaled scope',async()=>{
+ const {routineCoverage}=await import('../src/routine-partial.mjs');const f=fixture(),id='e'.repeat(24);const c={kind:'category-archive',group:'Group',material:'Resin',scale:null,variant:'Aggregate',field:'all'};
+ f.plan.rows.push({id,filename:'All_Group_Prop.zip',selection:'alternative',contexts:[c],proposedCoverage:[]});
+ const bind=()=>f.dest.planHash=f.review.planHash=f.supplementary.planHash=sha(JSON.stringify(f.plan));bind();
+ assert.deepEqual(completionTargets(f.plan,f.dest),[id]);assert.equal(assessCompletion(f.plan,f.dest,f.review,f.supplementary).complete,false);assert.equal(routineCoverage(f.plan,f.dest,f.review,f.supplementary).complete,false);
+ f.plan.rows[0].contexts[0].scale=null;f.plan.rows[1].contexts[0]={...ctx,scale:null};f.plan.rows[1].filename='Model_Prop_NoSupports.zip';f.row.scale=null;f.review.coverage.rows[0].context=f.plan.rows[1].contexts[0];bind();
+ assert.deepEqual(completionTargets(f.plan,f.dest),[]);assert.equal(assessCompletion(f.plan,f.dest,f.review,f.supplementary).complete,true);assert.equal(routineCoverage(f.plan,f.dest,f.review,f.supplementary).complete,true);
+});
+test('optional image inside selected printable archive cannot waive missing required source in either completion policy',async()=>{
+ const {routineCoverage}=await import('../src/routine-partial.mjs');const f=fixture(),id='e'.repeat(24);
+ f.plan.rows.push({id,filename:'Other.zip',selection:'selected',contexts:[{kind:'bundle-archive',material:'Resin',scale:'75 mm',variant:'Aggregate'}],proposedCoverage:[]});
+ f.dest.planHash=f.review.planHash=f.supplementary.planHash=sha(JSON.stringify(f.plan));
+ const image={...f.row,sourceId:id,sourceFilename:'Other.zip',kind:'image',role:'reference',originalPath:'cover.png',extractedName:'000002.png',proposedPath:'library/cover.png'};
+ f.dest.results.push(image);f.dest.planned++;
+ assert.equal(assessCompletion(f.plan,f.dest,f.review,f.supplementary).complete,false);
+ let r=routineCoverage(f.plan,f.dest,f.review,f.supplementary);assert.equal(r.complete,false);assert(r.missingContent.some(x=>x.id===id));
+ image.destinationStatus='review';f.dest.planned--;f.dest.reviewCount++;r=routineCoverage(f.plan,f.dest,f.review,f.supplementary);assert.equal(r.complete,false);assert(r.missingContent.some(x=>x.id===id));assert(r.optionalRecovery.some(x=>x.id===id));
+});
+test('verified empty supplier placeholder is accounted in historical completion without fulfilling printable coverage',()=>{
+ const f=fixture(),placeholder={...f.row,role:'supplier-empty-placeholder',status:'excluded',destinationStatus:'excluded',originalPath:'There are no files that would go in this folder.txt',extractedName:'000002.txt',proposedPath:null,bytes:0,sha256:sha(''),archiveCRCVerified:true,expectedCRC32:'00000000',crc32:'00000000'};
+ f.dest.results.push(placeholder);assert.equal(assessCompletion(f.plan,f.dest,f.review,f.supplementary).complete,true);
+ placeholder.archiveCRCVerified=false;assert.equal(assessCompletion(f.plan,f.dest,f.review,f.supplementary).complete,false);
+});

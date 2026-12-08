@@ -3,12 +3,11 @@ import {isAccountedExclusion,isDuplicateExclusion} from './organisation-policy.m
 import {auditCandidates} from './coverage-audit.mjs';
 import {nonApplicableEmptyAggregate} from './supplier-observations.mjs';
 import {filesHash} from './coverage-completion.mjs';
+import {catalogueAlternativeContexts} from './catalogue-coverage-scope.mjs';
 import {legacyAggregateCoverage} from './legacy-aggregate-identity.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const key=r=>r.fileKey??r.extractedName;
 const optional=c=>['reference','supplement'].includes(c.kind);
-const covered=r=>['direct-evidence','bulk-variant-present'].includes(r.status);
-function alternativeCovered(source,coverage){return source.contexts.every(c=>{if(!['category-archive','bundle-archive'].includes(c.kind))return false;if(c.kind==='bundle-archive'&&c.scale===null&&!source.contexts.some(g=>g.kind==='category-archive'&&g.group&&g.material===c.material&&g.scale===c.scale&&g.variant===c.variant))return false;const scope=coverage.filter(r=>r.context.kind==='individual'&&(!c.group||c.group===r.context.group)&&(!c.material||c.material===r.context.material)&&(!c.scale||c.scale===r.context.scale)&&(c.variant==='Aggregate'||c.field==='all'||c.variant===r.context.variant||c.field==='slicer'&&r.context.field==='slicer'||c.variant==='Presupported'&&r.context.variant?.startsWith('Presupported')));return scope.length>0&&scope.every(covered);});}
 // Routine-only policy. An alternative delivery is not an extra required file.
 // All advertised individual model contexts still need verified placement evidence.
 export function routineCoverage(plan,dest,review,supplementary){
@@ -22,18 +21,26 @@ export function routineCoverage(plan,dest,review,supplementary){
  for(const issue of plan.issues??[]){if(/^Confirm supplementary content/.test(issue)&&supplementary?.complete&&supplementary.controlCount===0)continue;if(/^Reference image candidate unavailable:|^Supplementary viewer link|^Confirm supplementary content|^Unverified (?:reference|supplement)/i.test(issue))optionalRecovery.push({reason:issue});else if(/^No verified print archive candidate:|^Unverified |^Unclassified aggregate group:/.test(issue))missingContent.push({reason:issue});}
  if(!supplementary?.complete)optionalRecovery.push({reason:'Supplementary availability not confirmed',controls:supplementary?.unresolvedControls??[]});
  const represented=new Set(coverage.rows.filter(r=>r.context.kind==='individual').map(r=>r.context.modelId));if(plan.modelCount===0&&legacyAggregateCoverage(plan,dest)){optionalRecovery.push({reason:'Legacy aggregate-only catalogue: no separately advertised model reference image'});}else if(!plan.modelCount||represented.size!==plan.modelCount)missingContent.push({reason:'Individual model catalogue incomplete'});
- for(const source of plan.rows){const contexts=coverage.rows.filter(r=>r.id===source.id);const direct=rows.filter(r=>r.sourceId===source.id);const failed=missingContent.some(r=>r.id===source.id)||optionalRecovery.some(r=>r.id===source.id);if(failed)continue;
+ for(const source of plan.rows){
+  const contexts=coverage.rows.filter(r=>r.id===source.id),required=source.contexts.some(c=>!optional(c));
+  const direct=rows.filter(r=>r.sourceId===source.id&&(!required||r.role==='print'));
+  if(missingContent.some(r=>r.id===source.id))continue;
   const nonApplicable=nonApplicableEmptyAggregate(plan,source,coverage.rows);if(nonApplicable){sources.push(nonApplicable);continue;}
-  const redundant=dest.results.filter(r=>r.sourceId===source.id&&r.role==='print'&&isDuplicateExclusion(r,dest.results));
-  if(direct.length)sources.push({id:source.id,filename:source.filename,status:'verified-source',members:direct.length});
-  else if(redundant.length)sources.push({id:source.id,filename:source.filename,status:'verified-source',members:redundant.length,basis:'All printable source members are accounted for by exact verified placements'});
-  else if(contexts.length&&contexts.every(r=>['direct-evidence','bulk-variant-present'].includes(r.status)))sources.push({id:source.id,filename:source.filename,status:'catalogue-covered',members:contexts.length,contexts:contexts.map(r=>({id:r.id,context:r.context,matchingFiles:r.matchingFiles}))});
-  else if(source.selection!=='selected'&&!contexts.length&&alternativeCovered(source,coverage.rows))sources.push({id:source.id,filename:source.filename,status:'alternative-not-required',members:0});
-  else if(source.contexts.some(c=>!optional(c)))missingContent.push({id:source.id,filename:source.filename,reason:'Selected printable archive has no verified placement'});
+  const redundant=dest.results.filter(r=>r.sourceId===source.id&&(!required||r.role==='print')&&isDuplicateExclusion(r,dest.results));
+  // Optional assets in a printable archive cannot prove the archive delivered
+  // any printable content, nor can they suppress its missing-source check.
+  // Selected individual deliveries require their own direct print evidence.
+  const requiredContexts=contexts.filter(r=>!optional(r.context));
+  const selectedMissing=required&&source.selection==='selected'&&(!direct.length&&!redundant.length||requiredContexts.some(r=>r.status!=='direct-evidence'));
+  if(selectedMissing){missingContent.push({id:source.id,filename:source.filename,reason:'Selected printable archive has no verified placement'});continue;}
+  if(direct.length||redundant.length)sources.push({id:source.id,filename:source.filename,status:'verified-source',members:direct.length+redundant.length,...(!direct.length?{basis:'All printable source members are accounted for by exact verified placements'}:{})});
+  else if(requiredContexts.length&&requiredContexts.every(r=>['direct-evidence','bulk-variant-present'].includes(r.status)))sources.push({id:source.id,filename:source.filename,status:'catalogue-covered',members:requiredContexts.length,contexts:requiredContexts.map(r=>({id:r.id,context:r.context,matchingFiles:r.matchingFiles}))});
+  else if(required&&source.selection!=='selected'&&!contexts.length&&catalogueAlternativeContexts(source,coverage.rows))sources.push({id:source.id,filename:source.filename,status:'alternative-not-required',members:0});
+  else if(required)missingContent.push({id:source.id,filename:source.filename,reason:'Selected printable archive has no verified placement'});
  }
  if(missingContent.length)reasons.push('Printable content requires recovery or classification.');
  if(!rows.some(r=>r.role==='print'))reasons.push('No verified printable content.');
- if(!review.libraryComparison?.complete||review.libraryComparison.matches?.length||review.dependencyCounts?.unverified||review.crossBundle?.candidates?.length)reasons.push('Library or dependency review outstanding.');
+ if(!review.libraryComparison?.complete||review.libraryComparison.issueCount>0||review.libraryComparison.matches?.length||review.dependencyCounts?.unverified||review.crossBundle?.candidates?.length)reasons.push('Library or dependency review outstanding.');
  const body={schemaVersion:1,policy:'routine-v2',bundle:plan.bundle,planHash:dest.planHash,filesSHA256:filesHash(rows),sourceIds:plan.rows.map(r=>r.id),sources,exceptions:[],missingContent,optionalRecovery,supplementary:supplementary??null,reasons,complete:reasons.length===0};return {...body,evidenceSHA256:hash(body)};
 }
 // Select only individually safe files. Retain entire staging scopes containing

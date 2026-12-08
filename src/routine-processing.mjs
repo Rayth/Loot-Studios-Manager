@@ -1,10 +1,27 @@
-import {isAccountedExclusion} from './organisation-policy.mjs';
+import {isAccountedExclusion,isVerifiedEmptyMember} from './organisation-policy.mjs';
 import {deferredReferenceTransfers} from './reference-defer.mjs';
 import {createHash} from 'node:crypto';
 const hash=plan=>createHash('sha256').update(JSON.stringify(plan)).digest('hex');
 // One reviewed queue item only. All filesystem operations are the existing
 // staging primitives, with fresh queue guards at every phase boundary.
-export function canRecoverRoutine(destinations,{allowOptionalReview=false,plan=null}={}){return Array.isArray(destinations.results)&&destinations.results.length===destinations.filesVerified&&destinations.results.every(r=>(r.destinationStatus==='planned'&&r.status==='classified')||isAccountedExclusion(r,destinations.results)||allowOptionalReview&&r.destinationStatus==='review'&&Number.isSafeInteger(r.bytes)&&r.bytes>0&&/^[a-f0-9]{64}$/.test(r.sha256??'')&&(['image','documentation'].includes(r.kind)||plan?.rows.some(s=>s.id===r.sourceId&&s.selection==='selected'&&!s.proposedCoverage?.length&&s.contexts.every(c=>['bundle-archive','category-archive'].includes(c.kind))&&plan.issues.includes('Review bulk archive without individual coverage: '+s.filename))));}
+export function canRecoverRoutine(destinations,{allowOptionalReview=false,plan=null}={}){
+ const rows=destinations.results;
+ if(!Array.isArray(rows)||rows.length!==destinations.filesVerified)return false;
+ const accounted=r=>r.destinationStatus==='planned'&&r.status==='classified'||isAccountedExclusion(r,rows);
+ if(!allowOptionalReview)return rows.every(accounted);
+ // In routine partial mode an unresolved member is not an authority to
+ // publish, but it cannot prevent fetching other independently audited
+ // official fallbacks. All extracted identities remain bound to the base
+ // plan. MissingVariantPlan independently validates the exact target scope.
+ if(!plan||destinations.bundle!==plan.bundle||destinations.planHash!==hash(plan)||destinations.coverageVerified!==false||destinations.publicationPerformed!==false)return false;
+ const sources=new Map(plan.rows.filter(s=>s.selection==='selected').map(s=>[s.id,s]));
+ const seen=new Set();
+ return rows.every(r=>{
+  const key=r.fileKey??r.extractedName,source=sources.get(r.sourceId);
+  if(!key||seen.has(key)||!source||source.filename!==r.sourceFilename||!Number.isSafeInteger(r.bytes)||!(r.bytes>0&&/^[a-f0-9]{64}$/.test(r.sha256??'')||isVerifiedEmptyMember(r)))return false;
+  seen.add(key);return accounted(r)||r.destinationStatus==='review';
+ });
+}
 export async function runRoutineReview(plan,transfer,{signal,guard,findExtractions,extract,prepare,review,recover,compare,allowPartial=false,progress=()=>{}}){
  const report={schemaVersion:1,bundle:plan.bundle,planHash:hash(plan),stagingDirectory:transfer.stagingDirectory,plan,transfers:transfer,extraction:null,destinations:null,audit:null,finalReview:null,stage:'transfer',status:'held',coverageVerified:false,publicationPerformed:false,managementUpdated:false,cleanupPerformed:false};
  const boundary=async stage=>{report.stage=stage;if(signal?.aborted)throw Error('Stop requested; verified staging retained.');await guard();if(signal?.aborted)throw Error('Stop requested; verified staging retained.');progress(stage);};
@@ -26,8 +43,8 @@ export async function runRoutineReview(plan,transfer,{signal,guard,findExtractio
    }
    if(report.classificationComparison?.blocked&&!allowPartial)throw Error('Classification comparison could not be safely completed; staging retained. '+(report.classificationComparison.error??''));
   }
-  // Only fully planned content may drive automatic fallback selection.
-  // Unknown archive contents stop recovery.
+  // Partial routine recovery fetches audited independent candidates; unresolved
+  // members remain in the base evidence and cannot be published by this stage.
   if(recover&&prepared.audit.coverage?.fallbackCandidates?.length&&canRecoverRoutine(prepared.destinations,{allowOptionalReview:allowPartial,plan})){
    await boundary('missing-variant-recovery');let recovered;try{recovered=await recover(prepared,boundary);}catch(e){if(!allowPartial||signal?.aborted)throw e;await guard();recovered={evidence:{status:'recovery-retained',error:String(e.message??e).replace(/https?:\/\/[^\s]+/g,'[URL redacted]')}};}
    report.recovery=recovered.evidence;

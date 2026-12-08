@@ -6,7 +6,7 @@ import {auditCandidates,inspectExistingPath} from './coverage-audit.mjs';
 import {planFileDestinations} from './file-destinations.mjs';
 import {permanentRecoveryBaseline} from './staging-cleanup.mjs';
 import {fingerprint} from './archive-extraction.mjs';
-import {compareLibraryFiles,slicerPolicy} from './final-content-review.mjs';
+import {compareLibraryFiles,slicerPolicy,requiresSlicerVerification} from './final-content-review.mjs';
 import {unresolvedCatalogueIssues} from './owner-reference-exceptions.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -60,7 +60,7 @@ export async function prepareAdditiveUpdate(plan,previousPlan,baseline,checked,r
  rows.push(...additions);const dest={bundle:plan.bundle,results:rows.map(r=>({...r,status:'classified',destinationStatus:'planned',sourceFilename:plan.rows.find(s=>s.id===r.sourceId)?.filename}))},coverage=auditCandidates(plan,dest);
  for(const id of ids){const expected=plan.rows.find(r=>r.id===id),matches=coverage.rows.filter(r=>r.id===id);if(matches.length!==expected.contexts.length||matches.some(r=>r.status!=='direct-evidence'))throw Error('New source coverage incomplete.');}
  // Preserve existing evidence, and verify new dependencies by existing format policy.
- const newDeps=additions.filter(r=>/\.(lys|chitubox|3mf)$/i.test(r.originalPath)).map(r=>{const classified=planned.results.find(p=>p.sourceId===r.sourceId&&p.extractedName===r.extractedName);const policy=slicerPolicy(classified);if(policy.status!=='self-contained-by-format')throw Error('Unresolved update slicer dependencies: '+r.originalPath);return {fileKey:r.fileKey,sha256:r.sha256,originalPath:r.originalPath,proposedPath:r.proposedPath,...policy};});
+ const newDeps=additions.filter(requiresSlicerVerification).map(r=>{const classified=planned.results.find(p=>p.sourceId===r.sourceId&&p.extractedName===r.extractedName);const policy=slicerPolicy(classified);if(policy.status!=='self-contained-by-format')throw Error('Unresolved update slicer dependencies: '+r.originalPath);return {fileKey:r.fileKey,sha256:r.sha256,originalPath:r.originalPath,proposedPath:r.proposedPath,...policy};});
  const body={...prior,planHash:hash(plan),sourceIds:plan.rows.map(r=>r.id),sources:plan.rows.map(r=>ids.includes(r.id)?{id:r.id,filename:r.filename,status:'verified-source',members:additions.filter(a=>a.sourceId===r.id).length}:prior.sources.find(s=>s.id===r.id)).filter(Boolean),...(prior.policy==='routine-v2'?{optionalRecovery:prior.optionalRecovery.filter(e=>!ids.includes(e.id))}:{}),exceptions:prior.exceptions.filter(e=>!ids.includes(e.id)),filesSHA256:filesHash(rows),supplementary};delete body.evidenceSHA256;const completion={...body,evidenceSHA256:hash(body)};verifiedCompletion(completion,plan.bundle,hash(plan),rows);
  const bytesToCopy=additions.reduce((n,r)=>n+r.bytes,0),space=await statfs(options.libraryRoot,{bigint:true});if(space.bavail*space.bsize<BigInt(bytesToCopy)+1024n**3n)throw Error('Insufficient update publication space.');
  const rechecked=await permanentRecoveryBaseline(baseline.recordPath,options);if(rechecked.recordSHA256!==baseline.recordSHA256||rechecked.manifestSHA256!==baseline.manifestSHA256||!same(rechecked.managementHashes,baseline.managementHashes))throw Error('Permanent baseline changed during update planning.');

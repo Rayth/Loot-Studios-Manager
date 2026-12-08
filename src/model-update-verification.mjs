@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {reference404Evidence} from './reference-defer.mjs';
 import {validNonApplicableReceipt} from './supplier-observations.mjs';
-import {isWindowsMetadataPath,explicitScaleLabels,statueTitle} from './organisation-policy.mjs';
+import {isMetadataExclusion,isWindowsMetadataPath,explicitScaleLabels,statueTitle} from './organisation-policy.mjs';
 import {auditCandidates} from './coverage-audit.mjs';
 const hash=p=>createHash('sha256').update(JSON.stringify(p)).digest('hex');
 const modelKinds=new Set(['individual','category-archive','bundle-archive']);
@@ -60,7 +60,7 @@ export function compareModelUpdate(plan,baseline,scope,members,transfers){
  const deferred=[];
  for(const r of baseline.outstanding?.completion?.optionalRecovery??[])if(r.id)knownExceptions.add(r.id);
  for(const id of scope.ids){const t=transfers.filter(x=>x.id===id);if(t.length!==1){issues.push('Missing or ambiguous transfer: '+id);continue;}if(t[0].status==='verified-transfer'){if(!members.some(m=>m.sourceId===id&&fp(m)&&!isWindowsMetadataPath(m.originalPath)))issues.push('No verified content: '+id);continue;}if(refSources.has(id)&&knownExceptions.has(id)&&reference404Evidence(plan.rows.find(r=>r.id===id),t[0])){deferred.push(id);continue;}issues.push('Unverified transfer: '+id);}
- for(const m of members){if(isWindowsMetadataPath(m.originalPath)&&m.role==='windows-metadata')continue;if(!fp(m)||m.status!=='classified'||!(['print','reference'].includes(m.role)||m.role==='supplement'&&m.modelId==='@bundle-cover')||!(m.role==='print'?printIds:refSources).has(m.sourceId)){issues.push('Unresolved archive member: '+m.originalPath);continue;}
+ for(const m of members){if(isWindowsMetadataPath(m.originalPath)&&m.role==='windows-metadata'||isMetadataExclusion({...m,destinationStatus:'excluded'}))continue;if(!fp(m)||m.status!=='classified'||!(['print','reference'].includes(m.role)||m.role==='supplement'&&m.modelId==='@bundle-cover')||!(m.role==='print'?printIds:refSources).has(m.sourceId)){issues.push('Unresolved archive member: '+m.originalPath);continue;}
   const found=baseline.files.filter(f=>compatible(f,m));if(found.length){for(const f of found)seen.add(f.path);matches.push({sourceId:m.sourceId,originalPath:m.originalPath,paths:found.map(f=>f.path),sha256:m.sha256});}else newMembers.push(m);
  }
  const unobserved=modelFiles.filter(f=>!seen.has(f.path));

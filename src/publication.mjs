@@ -1,5 +1,5 @@
 import {verifiedCompletion} from './coverage-completion.mjs';
-import {fullyAccounted,isMetadataExclusion,isDuplicateExclusion,accountedSourceRows} from './organisation-policy.mjs';
+import {fullyAccounted,isMetadataExclusion,isPolicyExcludedSource,isDuplicateExclusion,accountedSourceRows} from './organisation-policy.mjs';
 import {blockingMissingCoverage} from './reference-defer.mjs';
 import {lstat,realpath,mkdir,open,copyFile,statfs} from 'node:fs/promises';
 import {constants} from 'node:fs';
@@ -27,7 +27,7 @@ export async function preparePublication(report,review,{libraryRoot,downloadRoot
  const baseParts=sourceParts(downloadRoot,report.extractionDirectory);if(!equal(dirname(report.extractionDirectory),report.stagingDirectory))throw Error('Invalid base staging scope.');await parents(downloadRoot,baseParts);
  const seen=new Set(),keys=new Set(),rows=[],policyExcluded=[],redundantSources=[];
  for(const r of report.results){
-  if(isMetadataExclusion(r)){const key=r.fileKey??r.extractedName,sourceDirectory=r.sourceExtractionDirectory??report.extractionDirectory;if(keys.has(key)||!/^[a-f0-9]{24}$/.test(r.sourceId)||!/^[a-f0-9]{64}$/.test(r.sourceSHA256)||!/^[a-f0-9]{64}$/.test(r.sha256)||!Number.isSafeInteger(r.bytes)||r.bytes<1||!/^\d{6}\.db$/.test(r.extractedName)||![r.extractedName,'base:'+r.extractedName,'recovery:'+r.extractedName].includes(key)||((key.startsWith('recovery:'))===equal(sourceDirectory,report.extractionDirectory)))throw Error('Invalid excluded metadata identity.');keys.add(key);const e={fileKey:key,sourceDirectory,extractedName:r.extractedName,sourceId:r.sourceId,sourceSHA256:r.sourceSHA256,originalPath:r.originalPath,bytes:r.bytes,sha256:r.sha256,role:'windows-metadata'};await verifySource(downloadRoot,e);policyExcluded.push(e);continue;}
+  if(isMetadataExclusion(r)){const key=r.fileKey??r.extractedName,sourceDirectory=r.sourceExtractionDirectory??report.extractionDirectory;if(keys.has(key)||!/^[a-f0-9]{24}$/.test(r.sourceId)||!/^[a-f0-9]{64}$/.test(r.sourceSHA256)||!isPolicyExcludedSource(r)||![r.extractedName,'base:'+r.extractedName,'recovery:'+r.extractedName].includes(key)||((key.startsWith('recovery:'))===equal(sourceDirectory,report.extractionDirectory)))throw Error('Invalid excluded metadata identity.');keys.add(key);const e={fileKey:key,sourceDirectory,extractedName:r.extractedName,sourceId:r.sourceId,sourceSHA256:r.sourceSHA256,originalPath:r.originalPath,bytes:r.bytes,sha256:r.sha256,role:r.role};await verifySource(downloadRoot,e);policyExcluded.push(e);continue;}
   if(isDuplicateExclusion(r,report.results)){
    const key=r.fileKey??r.extractedName,sourceDirectory=r.sourceExtractionDirectory??report.extractionDirectory;
    if(keys.has(key)||![r.extractedName,'base:'+r.extractedName,'recovery:'+r.extractedName].includes(key)||((key.startsWith('recovery:'))===equal(sourceDirectory,report.extractionDirectory)))throw Error('Invalid redundant source identity.');keys.add(key);

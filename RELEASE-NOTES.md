@@ -1,4 +1,4 @@
-# Loot Studios Library Manager 1.0.4
+# Loot Studios Library Manager 1.0.5
 
 Maintenance source release — 7 December 2026
 
@@ -13,6 +13,11 @@ Independent Windows x64 desktop manager for model bundles owned on Loot Studios.
 - Content-aware bundle updates and verified redundant freebie/reward supersession; no automatic deletion of unique or unverified content.
 - FDM 3MF and Resin workflows, hash-based redundant asset handling, preservation of distinct FDM references, actual withholding reasons in Review.
 - Custom Windows icon and per-user NSIS installer preserving application data and the separately configured model library.
+
+## Changes in 1.0.5
+
+- Account for verified zero-byte supplier folder placeholders without publishing them. Preserve all printable file verification and cleanup safeguards.
+- Add regression coverage from the Vampires in Panshaw blocked run.
 
 ## Changes in 1.0.4
 

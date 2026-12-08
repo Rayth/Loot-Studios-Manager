@@ -1,6 +1,6 @@
-# Loot Studios Library Manager 1.0.5
+# Loot Studios Library Manager 1.0.6
 
-Maintenance source release — 7 December 2026
+Maintenance source release — 8 December 2026
 
 Independent Windows x64 desktop manager for model bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios.
 
@@ -13,6 +13,15 @@ Independent Windows x64 desktop manager for model bundles owned on Loot Studios.
 - Content-aware bundle updates and verified redundant freebie/reward supersession; no automatic deletion of unique or unverified content.
 - FDM 3MF and Resin workflows, hash-based redundant asset handling, preservation of distinct FDM references, actual withholding reasons in Review.
 - Custom Windows icon and per-user NSIS installer preserving application data and the separately configured model library.
+
+## Changes in 1.0.6
+
+- Correct the missing legacy CHITUBOX publication policy using official format documentation. Preserve exact verified project bytes; no functional slicer test is implied.
+- Apply the same format-level policy to independently verified additive updates. Account for identical CHITUBOX source members only when their approved placements and fingerprints agree.
+- Isolate verified zero-byte unknown archive members for recovery rather than blocking valid files, while retaining the invalid-fingerprint safety stop.
+- Recognise a selected archive whose printable members are all proven redundant; do not mark it missing.
+- Replay Vampires in Panshaw from original extraction through independent comparison, targeted recovery, final review and completion. Replay verifies 325 placements (277 previously published, 48 additional CHITUBOX projects), one placeholder exclusion and all 221 catalogue sources accounted for. Optional Extra Content inspection remains outstanding.
+- See `RELEASE-AUDIT.md` for evidence and the release acceptance gate.
 
 ## Changes in 1.0.5
 

@@ -1,4 +1,4 @@
-import {isEmptySupplierPlaceholder,isWindowsMetadataPath,statueTitle,sharedVariation,explicitScaleLabels} from './organisation-policy.mjs';
+import {isVerifiedEmptyMember,isEmptySupplierPlaceholder,isWindowsMetadataPath,statueTitle,sharedVariation,explicitScaleLabels} from './organisation-policy.mjs';
 import {officialAliases,memberLabel,prefixLength,aliasKey} from './model-aliases.mjs';
 import {memberKind} from './archive-inspection.mjs';
 import {legacyAggregateIdentity} from './legacy-aggregate-identity.mjs';
@@ -44,6 +44,7 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false,cata
  const sources=new Map(inspection.results.map(r=>[r.id,r]));let results=extraction.results.map(file=>{
   const source=sources.get(file.sourceId);if(!source)throw Error('Unknown extracted source.');const kind=memberKind(file.originalPath);const row={...file,kind,modelId:null,model:null,group:null,material:null,scale:null,variant:null,role:null,status:'review',reasons:[],evidence:[]};
   if(isEmptySupplierPlaceholder(file)&&file.archiveCRCVerified===true&&file.expectedCRC32==='00000000'&&file.crc32==='00000000')return {...row,status:'excluded',role:'supplier-empty-placeholder',evidence:['Verified empty supplier folder placeholder; not printable or supplementary content']};
+  if(isVerifiedEmptyMember(file))return {...row,reasons:['Verified zero-byte archive member has no usable content; retain for recovery']};
   if(isWindowsMetadataPath(file.originalPath))return {...row,status:'excluded',role:'windows-metadata',evidence:['Owner-approved Windows thumbnail cache exclusion']};
   if(kind==='Lychee Lite (excluded)')return {...row,status:'excluded',role:'policy-excluded',evidence:['Lychee Lite excluded by permanent print scope']};
   if(source.contexts.length===1&&source.contexts[0].kind==='supplement'&&source.contexts[0].asset==='bundle-cover'&&kind==='image'&&source.filename===file.originalPath&&/\.(png|jpe?g|webp)$/i.test(file.originalPath))return {...row,modelId:'@bundle-cover',model:'Bundle Cover',role:'supplement',status:'classified',evidence:['Official My Loots card cover']};

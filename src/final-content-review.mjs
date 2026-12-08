@@ -8,6 +8,7 @@ const key=r=>r.fileKey??r.extractedName;
 export function slicerPolicy(row){
  const ext=extname(row.originalPath).toLowerCase();
  if(row.kind==='Lychee'&&ext==='.lys'&&row.status==='classified'&&row.variant==='Lychee')return {status:'self-contained-by-format',basis:'Official Lychee Export Scene documentation: LYS contains objects and preparation data.',source:'https://docs.mango3d.io/doc/resin-documentation/resin-export/export-scene/',functionalTested:false};
+ if(row.kind==='Chitubox'&&ext==='.chitubox'&&row.status==='classified'&&row.role==='print'&&row.material==='Resin'&&row.variant==='Chitubox')return {status:'self-contained-by-format',basis:'Official CHITUBOX documentation identifies the legacy .chitubox project as containing model and support data. Preserve the complete verified project bytes; no functional import test performed.',source:'https://docs.chitubox.com/en-US/chitubox/latest/introduction',functionalTested:false};
  if(row.kind==='printable'&&ext==='.3mf'&&row.status==='classified'&&row.role==='print'&&row.material==='FDM'&&row.variant==='3MF')return {status:'self-contained-by-format',basis:'3MF packages contain model geometry and project resources; publication preserves the complete verified package without unpacking or editing it. Format-level policy, not a slicer import test.',functionalTested:false};
  return {status:'unverified',basis:'Format or dependencies require separate verification.',functionalTested:false};
 }

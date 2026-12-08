@@ -41,6 +41,7 @@ export function planFileDestinations(report,record){
   if(r.status==='excluded')return row;
   if(r.status!=='classified'){row.destinationReasons.push('File classification requires review');return row;}
   try{
+   if(r.bytes===0)throw Error('Zero-byte content cannot be published');
    if(!r.modelId||!r.model)throw Error('Official model identity required');
    const model=component(r.model),group=r.group&&compact(r.group)!==compact(r.model)?component(r.group):null;
    const legacySingle=r.modelId?.startsWith('legacy-aggregate:')&&r.evidence?.includes('Verified legacy aggregate title, archive and member identity')&&compact(r.model)===compact(record.title)&&!group;

@@ -66,7 +66,8 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false,cata
   const v=variantOf(file.originalPath,kind);const cvs=uniq(context.map(c=>c.variant).filter(x=>x!=='Aggregate'&&!x.includes('(review)')));row.variant=v??(cvs.length===1?cvs[0]:null);
   const pathText=file.originalPath.replace(/[^a-z0-9]/gi,'').toLowerCase();if(/unsupported|nosupport(?:ed|s)?/.test(pathText)&&/supported|readytoslice/.test(pathText.replace(/unsupported|nosupport(?:ed|s)?/g,'')))row.reasons.push('Conflicting support labels in archive path');
   if(!row.variant)row.reasons.push('Print variant not confirmed');
-  if(v&&cvs.length&& !cvs.includes(v)&&!(cvs.includes('Presupported')&&v.startsWith('Presupported'))&&!(cvs.includes('Presupported')&&['Lychee','Chitubox'].includes(v)))row.reasons.push('Print variant conflicts with delivery context');
+  const fdmProjectInUnsupportedDelivery=routine&&v==='3MF'&&row.material==='FDM'&&context.length>0&&context.every(c=>c.kind==='individual'&&c.material==='FDM'&&c.variant==='Unsupported'&&c.field==='unsupported')&&file.archiveCRCVerified===true;
+  if(v&&cvs.length&& !fdmProjectInUnsupportedDelivery&& !cvs.includes(v)&&!(cvs.includes('Presupported')&&v.startsWith('Presupported'))&&!(cvs.includes('Presupported')&&['Lychee','Chitubox'].includes(v)))row.reasons.push('Print variant conflicts with delivery context');
   if(row.material==='Resin'&&row.variant==='3MF')row.reasons.push('3MF in Resin archive requires material review');
   if(row.material==='FDM'&&['Lychee','Chitubox'].includes(row.variant))row.reasons.push('Resin slicer format in FDM archive requires review');
   // Keep one-piece members distinct in coverage and filenames, but in the
@@ -91,13 +92,17 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false,cata
   // evidence; require an explicit Resin context and only aggregate contexts.
   // The independent FDM folder, scope, filename and digest checks below still
   // apply, including when the supplier lists distinct Resin and FDM models.
-  if(!bulk?.contexts?.length||!bulk.contexts.some(c=>c.material==='Resin')||!bulk.contexts.every(c=>(['bundle-archive','category-archive'].includes(c.kind)||c.kind==='individual'&&c.variant==='Aggregate'&&c.field==='all')&&(c.material==='Resin'||c.material===null&&c.kind==='category-archive'&&c.variant==='Aggregate'&&c.field==='all'&&c.group))||r.kind!=='printable'||! /\.stl$/i.test(r.originalPath))return r;
+  if(!bulk?.contexts?.length||!bulk.contexts.some(c=>c.material==='Resin')||!bulk.contexts.every(c=>(['bundle-archive','category-archive'].includes(c.kind)||c.kind==='individual'&&c.variant==='Aggregate'&&c.field==='all')&&(c.material==='Resin'||c.material===null&&c.kind==='category-archive'&&c.variant==='Aggregate'&&c.field==='all'&&c.group))||r.kind!=='printable'||! /\.(?:stl|3mf)$/i.test(r.originalPath))return r;
   const folders=r.originalPath.split('/').slice(0,-1).map(aliasKey);
-  const possible=fdmSources.filter(d=>folders.includes(aliasKey(d.filename.replace(/\.[^.]+$/,'')))&&bulk.contexts.every(c=>(!c.group||c.group===d.contexts[0].group)&&(!c.modelId||c.modelId===d.contexts[0].modelId)&&c.scale===d.contexts[0].scale)&&(variantOf(r.originalPath,r.kind)==='Unsupported'||d.contexts[0].scale===null&&variantOf(r.originalPath,r.kind)===null&&!/supported|readytoslice/i.test(r.originalPath.replace(/[^a-z0-9]/gi,''))));
+  const possible=fdmSources.filter(d=>folders.includes(aliasKey(d.filename.replace(/\.[^.]+$/,'')))&&bulk.contexts.every(c=>(!c.group||c.group===d.contexts[0].group)&&(!c.modelId||c.modelId===d.contexts[0].modelId)&&c.scale===d.contexts[0].scale)&&(variantOf(r.originalPath,r.kind)==='Unsupported'||routine&&variantOf(r.originalPath,r.kind)==='3MF'&&r.archiveCRCVerified===true||d.contexts[0].scale===null&&variantOf(r.originalPath,r.kind)===null&&!/supported|readytoslice/i.test(r.originalPath.replace(/[^a-z0-9]/gi,''))));
   if(possible.length!==1)return r;
-  const d=possible[0],c=d.contexts[0];const match=results.filter(x=>x.sourceId===d.id&&x.status==='classified'&&x.role==='print'&&x.modelId===c.modelId&&x.material==='FDM'&&x.scale===c.scale&&x.variant===c.variant&&x.bytes===r.bytes&&x.sha256===r.sha256&&/^[a-f0-9]{64}$/.test(x.sha256??'')&&Number.isSafeInteger(x.bytes)&&x.bytes>0&&nameOnly(x.originalPath)===nameOnly(r.originalPath));
-  if(match.length!==1)return {...r,status:'review',reasons:['Explicit FDM delivery folder requires identical individual archive member']};
-  const x=match[0];mixedMaterialResolved=true;
+  const d=possible[0],c=d.contexts[0];const match=results.filter(x=>x.sourceId===d.id&&x.status==='classified'&&x.role==='print'&&x.modelId===c.modelId&&x.material==='FDM'&&x.scale===c.scale&&(x.variant===c.variant||routine&&x.variant==='3MF'&&x.archiveCRCVerified===true&&r.archiveCRCVerified===true)&&x.bytes===r.bytes&&x.sha256===r.sha256&&/^[a-f0-9]{64}$/.test(x.sha256??'')&&Number.isSafeInteger(x.bytes)&&x.bytes>0&&nameOnly(x.originalPath)===nameOnly(r.originalPath));
+  // Identical repeated components can occur in separate configuration folders.
+  // If multiple matches exist, require the exact path after the last delivery folder.
+  const relativeMember=p=>{const parts=p.split('/');const folder=aliasKey(d.filename.replace(/\.[^.]+$/,''));const i=parts.slice(0,-1).map(aliasKey).lastIndexOf(folder);return i<0?null:parts.slice(i+1).join('/');};
+  const relative=relativeMember(r.originalPath);const exact=match.length>1&&relative!==null?match.filter(x=>relativeMember(x.originalPath)===relative):match;
+  if(exact.length!==1)return {...r,status:'review',reasons:['Explicit FDM delivery folder requires identical individual archive member']};
+  const x=exact[0];mixedMaterialResolved=true;
   return {...r,modelId:x.modelId,model:x.model,group:x.group,material:x.material,scale:x.scale,variant:x.variant,role:'print',status:'classified',reasons:[],confirmedFilenameAliases:x.confirmedFilenameAliases,evidence:[...(x.evidence??[]),'Verified identical individual FDM member in mixed-material aggregate'],mixedMaterialEvidence:{sourceId:d.id,originalPath:x.originalPath,bytes:x.bytes,sha256:x.sha256}};
  });
  // Routine embedded assets: reuse only exact verified official deliveries, or

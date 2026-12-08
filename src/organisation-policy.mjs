@@ -11,7 +11,7 @@ export function sameDuplicatePlacement(a,b){
  const common=a!==b&&a.role===b.role&&!!a.modelId&&typeof a.proposedPath==='string'&&a.proposedPath===b.proposedPath&&['modelId','supplierModelId','modelVariation','model','group','material','scale','variant','bytes','sha256'].every(k=>a[k]===b[k])&&Number.isSafeInteger(a.bytes)&&a.bytes>0&&/^[a-f0-9]{64}$/.test(a.sha256??'')&&[a,b].every(r=>/^[a-f0-9]{24}$/.test(r.sourceId??'')&&/^[a-f0-9]{64}$/.test(r.sourceSHA256??''))&&rowKey(a)!==rowKey(b)&&(a.sourceId!==b.sourceId||a.originalPath!==b.originalPath);
  if(!common)return false;
  const extensions=ext=>[a,b].every(r=>new RegExp('^\\d{6}\\.('+ext+')$','i').test(r.extractedName??'')&&new RegExp('\\.('+ext+')$','i').test(r.originalPath??''));
- if(a.role==='print')return !!a.material&&(a.scale===null||!!a.scale)&&!!a.variant&&extensions('stl|lys')&&a.originalPath.split('/').at(-1)===b.originalPath.split('/').at(-1);
+ if(a.role==='print')return !!a.material&&(a.scale===null||!!a.scale)&&!!a.variant&&extensions('stl|lys|3mf')&&a.originalPath.split('/').at(-1)===b.originalPath.split('/').at(-1);
  if(a.role==='reference')return extensions('png|jpg|jpeg|webp')&&a.originalPath.split('.').at(-1).toLowerCase()===b.originalPath.split('.').at(-1).toLowerCase();
  if(a.role==='supplement')return a.modelId==='@bundle-supplement'&&extensions('pdf')&&a.originalPath.split('/').at(-1).toLowerCase()===b.originalPath.split('/').at(-1).toLowerCase();
  return false;

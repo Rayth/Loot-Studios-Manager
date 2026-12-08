@@ -1,4 +1,4 @@
-# Loot Studios Library Manager 1.0.3
+# Loot Studios Library Manager 1.0.4
 
 Maintenance source release — 7 December 2026
 
@@ -13,6 +13,13 @@ Independent Windows x64 desktop manager for model bundles owned on Loot Studios.
 - Content-aware bundle updates and verified redundant freebie/reward supersession; no automatic deletion of unique or unverified content.
 - FDM 3MF and Resin workflows, hash-based redundant asset handling, preservation of distinct FDM references, actual withholding reasons in Review.
 - Custom Windows icon and per-user NSIS installer preserving application data and the separately configured model library.
+
+## Changes in 1.0.4
+
+- Match explicit parenthesised material suffixes to the same verified supplier model without changing model folders.
+- Accept CRC-verified 3MF projects in official individual FDM unsupported deliveries, preserving the complete 3MF project.
+- Resolve repeated board components using identical bytes, source context and exact relative delivery paths.
+- Epic Fantasy Chess report replay accounts for 256 members, 208 placements and 48 redundant members; all 195 previous placements preserved.
 
 ## Changes in 1.0.3
 

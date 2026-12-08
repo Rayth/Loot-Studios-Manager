@@ -4,7 +4,7 @@ import {blockingMissingCoverage} from './reference-defer.mjs';
 // publication, management and cleanup primitives. Completion requires proof.
 export async function finishRoutineReview(report,{signal,guardPending,guardRecorded,prepare,approve,authorization,publish,record,previewManagement,applyManagement,prepareCleanup,applyCleanup,progress=()=>{}}){
  const result={...report,publication:null,managementRecord:null,managementTransaction:null,cleanup:null,bundleCompleted:false};
- const boundary=async(stage,guard)=>{result.stage=stage;if(signal?.aborted)throw Error('Stop requested; use retained receipts to resume any unfinished stage.');await guard();if(signal?.aborted)throw Error('Stop requested; use retained receipts to resume any unfinished stage.');progress(stage);};
+ const timing=[];result.commitTiming=timing;const boundary=async(stage,guard)=>{timing.push({stage,at:new Date().toISOString()});result.stage=stage;if(signal?.aborted)throw Error('Stop requested; use retained receipts to resume any unfinished stage.');await guard();if(signal?.aborted)throw Error('Stop requested; use retained receipts to resume any unfinished stage.');progress(stage);};
  const confirm=async(kind,plan,guard)=>{
   if(authorization){
    // In-memory authorization originates from a controlled single-bundle or queue launch,
@@ -42,5 +42,5 @@ export async function finishRoutineReview(report,{signal,guardPending,guardRecor
   result.cleanup=await applyCleanup(result.managementRecord,c);bound(result.cleanup,'cleanupVerified');if(result.cleanup.cleanupPerformed!==true||result.cleanup.recoveryBaselineVerified!==true||result.cleanup.recordSHA256!==result.managementRecord.recordSHA256||result.cleanup.transactionId!==result.managementTransaction.transactionId)fail('Cleanup receipt mismatch.');result.cleanupPerformed=true;
   result.stage='routine-finished';result.status=complete?'completed':result.managementTransaction.coverageReviewRequired?'needs-review':'partially-completed';result.coverageVerified=complete;result.bundleCompleted=complete;if(complete)result.reviewReasons=[];
  }catch(e){result.status=signal?.aborted?'stopped':'held';result.error=String(e.message||e).replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/g,'$1 [redacted]');}
- return result;
+ timing.push({stage:'commit-return',at:new Date().toISOString()});return result;
 }

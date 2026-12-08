@@ -42,7 +42,7 @@ export function auditCandidates(plan,report){
 }
 export function duplicateGroups(rows){const hashes=new Map();for(const r of rows){if(!/^[a-f0-9]{64}$/.test(r.sha256)||!Number.isSafeInteger(r.bytes)||r.bytes<1)throw Error('Invalid verified fingerprint');const key=r.sha256+':'+r.bytes;const group=hashes.get(key)??[];group.push(r);hashes.set(key,group);}return [...hashes.values()].filter(g=>g.length>1).map(g=>({sha256:g[0].sha256,bytes:g[0].bytes,files:g.map(r=>({extractedName:r.extractedName,...(r.fileKey?{fileKey:r.fileKey,sourceExtractionDirectory:r.sourceExtractionDirectory}:{}),originalPath:r.originalPath,proposedPath:r.proposedPath,modelId:r.modelId,material:r.material,scale:r.scale,variant:r.variant})),disposition:'retain-pending-review'}));}
 // No mkdir, link following, overwrite or deletion. Reject non-canonical paths.
-export async function inspectExistingPath(root,segments,expected){
+export async function inspectExistingPath(root,segments,expected,{readFingerprint=fingerprint}={}){
  if(!Array.isArray(segments)||!segments.length||segments.some(s=>typeof s!=='string'||!s||s==='.'||s==='..'||/[\\/:\x00-\x1f]/.test(s)||/[ .]$/.test(s)))throw Error('Unsafe destination components');
  let p=root;try{const st=await lstat(root);if(!st.isDirectory()||st.isSymbolicLink()||!equal(await realpath(root),root))return {status:'unsafe-or-unreadable'};
  for(let i=0;i<segments.length;i++){p=join(p,segments[i]);let st;try{st=await lstat(p);}catch(e){if(e.code==='ENOENT')return {status:'absent'};throw e;}
@@ -50,7 +50,7 @@ export async function inspectExistingPath(root,segments,expected){
   if(i<segments.length-1){if(!st.isDirectory())return {status:'path-conflict'};continue;}
   if(!st.isFile()||st.nlink!==1)return {status:'unsafe-or-unreadable'};
   if(st.size!==expected.bytes)return {status:'different',bytes:st.size};
-  const actual=await fingerprint(p);return {status:actual.sha256===expected.sha256?'identical':'different',bytes:actual.bytes,sha256:actual.sha256};
+  const actual=await readFingerprint(p,{crc:false});return {status:actual.sha256===expected.sha256?'identical':'different',bytes:actual.bytes,sha256:actual.sha256};
  }
  }catch{return {status:'unsafe-or-unreadable'};}
 }

@@ -55,7 +55,7 @@ export function corroborateEmbeddedAssets(rows,plan,sources){
   const fp=x=>x.bytes===r.bytes&&x.sha256===r.sha256;
   if(r.kind==='image'){
    const known=rows.filter(x=>x.status==='classified'&&x.role==='reference'&&sameModel(x,m)&&fp(x)&&/\.png$/i.test(x.originalPath)&&/\.png$/i.test(r.originalPath));
-   if(known.length===1){const x=known[0];return {...r,modelId:m.modelId,model:m.model,group:m.group,role:'reference',status:'classified',reasons:[],referenceLabel:x.referenceLabel,evidence:[...x.evidence,'Verified embedded render matches existing official model asset'],embeddedAssetEvidence:{sourceId:x.sourceId,sha256:x.sha256}};}
+   if(known.length===1){const x=known[0];return {...r,modelId:m.modelId,model:m.model,group:m.group,role:'reference',status:'classified',reasons:[],referenceLabel:x.referenceLabel,archiveReferenceMaterial:x.archiveReferenceMaterial,evidence:[...x.evidence,'Verified embedded render matches existing official model asset'],embeddedAssetEvidence:{sourceId:x.sourceId,sha256:x.sha256}};}
    if(!/\.(png|jpe?g|webp)$/i.test(r.originalPath))return r;
    return {...r,modelId:m.modelId,model:m.model,group:m.group,role:'reference',status:'classified',reasons:[],archiveReferenceMaterial:m.material,evidence:['Verified model-named render beside classified printable members in official archive']};
   }

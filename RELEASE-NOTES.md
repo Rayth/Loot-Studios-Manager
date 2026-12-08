@@ -1,3 +1,19 @@
+# Loot Studios Library Manager 1.0.9
+
+## Recovery performance, review choices and conservative mesh diagnostics
+
+- Restore a missing model/variant choice only when an official catalogue model has an independently verified, same-component FDM Unsupported placement and the bulk member has matching archive/scale evidence. Supply source-derived filename aliases for manual review. In Arthurian Collapse this permits Mordred’s Crown (FDM, 32 mm, Unsupported) and Fantasy Bust Base review decisions.
+- After manual classification, recheck embedded assets with the verified model evidence; identical reference copies can be accounted for by the existing exact fingerprint rules.
+- Keep distinct manually confirmed STL exports in separately named ` - Alternate <12 hex characters>` placements, only where a single independently classified canonical placement and consistent scope support the pairing. No overwrite, no geometry-based exclusion or deletion, no weakening of same-material/scale/variant requirements.
+- Review panel displays read-only binary STL comparison (up to 12 corroborated pairs, 64 MiB per file): exact oriented triangle multiset, triangle count, bounding dimensions, area and signed volume. A match disregards facet order, cyclic vertex order, headers, stored normals and attributes. Different tessellations or unsupported/invalid files do not establish equivalence. Units are intrinsic STL coordinate units; volume is signed, not a watertightness guarantee.
+- For changed recovery plans, reuse intact extracted archive members only when the current inspected archive fingerprint, member path, size, CRC and prior member SHA-256 agree. Create independently verified copies in the new isolated extraction. Missing, modified, ambiguous or unsafe retained bytes fall back to normal extraction; old files are left intact.
+- Cache archive test/listing results within a single run only, with fresh source byte checks. Reuse read-only planning fingerprints when the regular file's identity, size and timestamps remain unchanged. Do not pass planning caches into publication, management or cleanup. Avoid computing CRC where only SHA-256 is required, and remove redundant hashes of the exact same prior-permanent path within publication while retaining independent destination preflight, verification and final checks.
+- Record per-stage timestamps and planning reuse statistics in routine reports. Cleanup authority, persistent verification policies and archive retention safeguards are unchanged. No manual staging deletion is required.
+
+Verification: 643 tests (634 prior tests plus nine new tests) using Node 22.16.0 with experimental TypeScript stripping. Actual v1.0.8 report metadata replay reproduces 669 planned, 56 excluded and nine unresolved members; with eight explicitly saved review decisions, 677 placements, 57 accounted exclusions and no unresolved members. All 669 prior paths/sizes/SHA-256 values are preserved. The replay is not live filesystem acceptance: the actual Crown STL bytes, Windows installer and measured recovery speed remain unverified. See RELEASE-AUDIT.md.
+
+---
+
 # Loot Studios Library Manager 1.0.8
 
 ## Regression and reliability release

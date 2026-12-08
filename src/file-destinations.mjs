@@ -72,7 +72,17 @@ export function planFileDestinations(report,record){
   const directAsset=list.filter(r=>!r.embeddedAssetEvidence&&['reference','supplement'].includes(r.role)&&!r.referenceLabel);
   const canonical=directAsset.length===1?directAsset[0]:independentlyDelivered.length===1?independentlyDelivered[0]:prior.length===1?prior[0]:list[0];
   if((report.resolveRedundantMembers===true||list.some(r=>r.duplicateOf))&&list.every(r=>r===canonical||sameDuplicatePlacement(r,canonical))){for(const r of list)if(r!==canonical){r.destinationStatus='excluded';r.duplicateOf=canonical.fileKey??canonical.extractedName;r.publicationChecks=[];r.destinationReasons=['Byte-identical redundant source member; retain provenance and verify permanent target before cleanup'];}}
-  else for(const r of list)flag(r,'Case-insensitive destination collision; compare hashes and dependencies before resolving');
+  else {
+   // A manual, fingerprint-bound decision may retain a distinct STL export
+   // alongside the independently classified canonical placement. Never overwrite
+   // or discard the existing file, even if a geometric diagnostic matches.
+   const manual=r=>r.evidence?.includes('User-confirmed classification bound to verified source and member SHA-256');
+   const originals=list.filter(r=>!manual(r)),alternate=list.filter(manual),base=originals[0];
+   const distinct=originals.length===1&&alternate.length>0&&base.role==='print'&&base.variant==='Unsupported'&&/\.stl$/i.test(base.originalPath)&&alternate.every(r=>r.role==='print'&&r.variant==='Unsupported'&&/\.stl$/i.test(r.originalPath)&&r.sourceId!==base.sourceId&&['modelId','model','group','material','scale','variant'].every(k=>r[k]===base[k])&&/^[a-f0-9]{64}$/.test(r.sha256)&&r.sha256!==base.sha256);
+   const paths=distinct?alternate.map(r=>path.join(path.dirname(r.proposedPath),component(path.basename(r.finalName,path.extname(r.finalName))+' - Alternate '+r.sha256.slice(0,12)+path.extname(r.finalName)))):[];
+   if(distinct&&new Set(paths.map(p=>p.toLowerCase())).size===paths.length&&paths.every(p=>p.length<=247&&!files.has(p.toLowerCase()))){for(const [i,r] of alternate.entries()){r.proposedPath=paths[i];r.finalName=path.basename(paths[i]);r.evidence=[...(r.evidence??[]),'Retain distinct supplier STL export alongside canonical file; no geometry-based deletion'];files.set(paths[i].toLowerCase(),[r]);}}
+   else for(const r of list)flag(r,'Case-insensitive destination collision; compare hashes and dependencies before resolving');
+  }
  }
  for(const list of models.values())if(new Set(list.map(r=>r.modelId)).size>1)for(const r of list)flag(r,'Different official models share destination folder');
  return {schemaVersion:1,bundle:report.bundle,libraryRoot:report.libraryRoot,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,planHash:report.planHash,bundlePath,plannedAt:new Date().toISOString(),filesVerified:report.filesVerified,...(report.resolveRedundantMembers===true?{resolveRedundantMembers:true}:{}),planned:results.filter(r=>r.destinationStatus==='planned').length,reviewCount:results.filter(r=>r.destinationStatus==='review').length,excluded:results.filter(r=>r.destinationStatus==='excluded').length,dependencyChecks:results.filter(r=>r.publicationChecks.length).length,results,...(report.deferredReferences?.length?{deferredReferences:report.deferredReferences}:{}),issues:report.issues,coverageVerified:false,existingDestinationChecked:false,publicationPerformed:false,previewOnly:true};

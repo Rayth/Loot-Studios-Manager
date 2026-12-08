@@ -5,12 +5,12 @@ import {join,relative,isAbsolute,extname} from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {buildDownloadPlan} from './download-plan.mjs';
-import {approvedCoverURL} from './bundle-cover-url.mjs';
+import {approvedCoverURL,approvedSupplementURL} from './bundle-cover-url.mjs';
 const hosts=new Set(['new-dls.loot-studios.com','old-dls.loot-studios.com','assets.loot-studios.com']);
 const reserve=1024**3;
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const safeError=message=>Object.assign(new Error(message),{safe:true});
-export function approvedUrl(raw){try{const u=new URL(raw);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&(hosts.has(u.hostname)||u.hostname==='app.lootstudios.com'&&approvedCoverURL(raw)))return u;}catch{}throw safeError('Unapproved delivery URL.');}
+export function approvedUrl(raw){try{const u=new URL(raw);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&(hosts.has(u.hostname)||u.hostname==='app.lootstudios.com'&&(approvedCoverURL(raw)||approvedSupplementURL(raw))))return u;}catch{}throw safeError('Unapproved delivery URL.');}
 export function privatePlan(raw,url){const plan=buildDownloadPlan(raw,url);const urls=new Map();const add=s=>{try{const u=approvedUrl(s);urls.set(digest(u.origin+u.pathname).slice(0,24),u.href);}catch{}};const links=ls=>{for(const l of [ls].flat(Infinity))if(l&&typeof l==='object')for(const k of ['all','solid','hollow','slicer','unsupported'])if(typeof l[k]==='string')add(l[k]);};for(const g of raw.groups??[]){links(g.links);for(const m of g.items??[]){links(m.links);for(const s of [...(m.assets?.render?.resin??[]),...(m.assets?.render?.fdm??[])])add(s);}}for(const s of raw.supplementary_candidates??[])add(s.url);if(raw.bundle_cover)add(raw.bundle_cover);const selected=plan.rows.filter(r=>r.selection==='selected');if(!selected.length||selected.some(r=>!urls.has(r.id)))throw safeError('Selected delivery evidence incomplete.');return {plan,urls};}
 export function assertTrialStatus(record,legacy){for(const r of [record,legacy])if(r?.legacyStatus!=null&&r.legacyStatus!=='pending')throw safeError('Only pending bundles can be downloaded in Stage 50B.');}
 export function stagedName(row){if(!/^[a-f0-9]{24}$/.test(row.id))throw safeError('Invalid delivery identity.');const ext=extname(row.filename).toLowerCase();if(!['.zip','.rar','.7z','.png','.pdf','.jpg','.jpeg','.webp'].includes(ext))throw safeError('Unsupported file type.');return row.id+ext;}

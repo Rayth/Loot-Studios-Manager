@@ -1,6 +1,7 @@
 import {isVerifiedEmptyMember,isEmptySupplierPlaceholder,isWindowsMetadataPath,statueTitle,sharedVariation,explicitScaleLabels} from './organisation-policy.mjs';
 import {officialAliases,memberLabel,prefixLength,aliasKey} from './model-aliases.mjs';
 import {memberKind} from './archive-inspection.mjs';
+import {corroboratePrintMembers,corroborateEmbeddedAssets} from './corroborated-members.mjs';
 import {legacyAggregateIdentity} from './legacy-aggregate-identity.mjs';
 const uniq=a=>[...new Set(a.filter(Boolean))];
 const nameOnly=p=>p.split('/').at(-1);
@@ -49,6 +50,7 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false,cata
   if(kind==='Lychee Lite (excluded)')return {...row,status:'excluded',role:'policy-excluded',evidence:['Lychee Lite excluded by permanent print scope']};
   if(source.contexts.length===1&&source.contexts[0].kind==='supplement'&&source.contexts[0].asset==='bundle-cover'&&kind==='image'&&source.filename===file.originalPath&&/\.(png|jpe?g|webp)$/i.test(file.originalPath))return {...row,modelId:'@bundle-cover',model:'Bundle Cover',role:'supplement',status:'classified',evidence:['Official My Loots card cover']};
   if(routine&&source.contexts.every(c=>c.kind==='supplement')&&kind==='documentation'&&/\.pdf$/i.test(file.originalPath))return {...row,modelId:'@bundle-supplement',model:'Supplementary',role:'supplement',status:'classified',evidence:['Official supplementary PDF delivery']};
+  if(routine&&source.contexts.length===1&&source.contexts[0].kind==='supplement'&&source.contexts[0].asset==='statblocks-archive'&&source.verifiedSupplementArchive===true&&source.filename===file.originalPath&&kind==='nested archive'&&/\.zip$/i.test(file.originalPath)&&file.bytes===source.bytes&&file.sha256===source.sha256&&file.sourceSHA256===source.sha256)return {...row,modelId:'@bundle-supplement',model:'Supplementary',role:'supplement',status:'classified',evidence:['Official statblocks archive; complete verified original delivery retained']};
   if(source.contexts.every(c=>c.kind==='supplement'))return {...row,status:'review',role:'supplement',reasons:['Supplementary packaging and scope require separate verification']};
   if(!['printable','Lychee','Chitubox','image','documentation'].includes(kind))return {...row,reasons:['Unsupported or nested archive content requires review']};
   // Owner confirmed the two exact Fafnir supplier entries describe one physical
@@ -107,6 +109,7 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false,cata
   const x=exact[0];mixedMaterialResolved=true;
   return {...r,modelId:x.modelId,model:x.model,group:x.group,material:x.material,scale:x.scale,variant:x.variant,role:'print',status:'classified',reasons:[],confirmedFilenameAliases:x.confirmedFilenameAliases,evidence:[...(x.evidence??[]),'Verified identical individual FDM member in mixed-material aggregate'],mixedMaterialEvidence:{sourceId:d.id,originalPath:x.originalPath,bytes:x.bytes,sha256:x.sha256}};
  });
+ if(routine)results=corroboratePrintMembers(results,plan,sources);
  // Routine embedded assets: reuse only exact verified official deliveries, or
  // a model-named render in an independently corroborated individual folder.
  // Never infer the identity of arbitrary images or documentation.
@@ -128,5 +131,6 @@ export function classifyExtracted(inspection,extraction,plan,{routine=false,cata
    embeddedResolved=true;return {...r,role:'reference',status:'classified',reasons:[],referenceLabel:'FDM',evidence:[...r.evidence,'Model-named FDM reference in corroborated official delivery folder']};
   });
  }
+ if(routine){const before=results;results=corroborateEmbeddedAssets(results,plan,sources);if(results.some((r,i)=>r!==before[i]))embeddedResolved=true;}
  return {schemaVersion:1,bundle:inspection.bundle,libraryRoot:inspection.libraryRoot,stagingDirectory:inspection.stagingDirectory,extractionDirectory:extraction.extractionDirectory,planHash:inspection.planHash,classifiedAt:new Date().toISOString(),filesVerified:results.length,...((mixedMaterialResolved||embeddedResolved)?{resolveRedundantMembers:true}:{}),classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length,results,...(inspection.deferredReferences?.length?{deferredReferences:inspection.deferredReferences}:{}),issues:inspection.issues,coverageVerified:false,publicationPerformed:false};
 }

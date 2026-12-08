@@ -1,4 +1,4 @@
-# Loot Studios Library Manager 1.0.6
+# Loot Studios Library Manager 1.0.7
 
 Maintenance source release — 8 December 2026
 
@@ -13,6 +13,15 @@ Independent Windows x64 desktop manager for model bundles owned on Loot Studios.
 - Content-aware bundle updates and verified redundant freebie/reward supersession; no automatic deletion of unique or unverified content.
 - FDM 3MF and Resin workflows, hash-based redundant asset handling, preservation of distinct FDM references, actual withholding reasons in Review.
 - Custom Windows icon and per-user NSIS installer preserving application data and the separately configured model library.
+
+## Changes in 1.0.7
+
+- Restore verified aggregate component aliases using same-folder and complete matching component-set evidence; retain separate explicit FDM scales even if some meshes share hashes.
+- Retain model-named embedded renders and printing/assembly guides with verified same-folder context, without overwriting official reference images.
+- Allow audited individual recovery despite unrelated optional assets or missing selected deliveries; preserve unresolved coverage and empty archives rather than silently waive it.
+- Inspect unmatched unscaled bundle aggregates rather than treating unrelated scaled coverage as proof. Accept public official magazine PDFs and whole statblock ZIPs from the supplier upload origin only in supplementary context.
+- Retain shared official supplier deliveries independently in regular bundles only with exact provenance, model, placement and freshly verified permanent fingerprints; no new deletion authority.
+- Arthurian Collapse metadata replay accounts for 721 extracted members, 666 placements and 55 exclusions, preserving all 614 prior placements. Three missing bust-base archives and the uninspected Prop archive remain outstanding; supplementary downloads and real Windows recovery remain untested. See `RELEASE-AUDIT.md`.
 
 ## Changes in 1.0.6
 

@@ -2,9 +2,10 @@ import {createHash} from 'node:crypto';
 const hash=plan=>createHash('sha256').update(JSON.stringify(plan)).digest('hex');
 // Only main-process, freshly revalidated audit evidence may be used here.
 // The unchanged base plan remains the identity of the initial staging trial.
-export function missingVariantPlan(plan,audit){
+export function missingVariantPlan(plan,audit,{allowSelectedMissing=false}={}){
  if(!audit||audit.bundle!==plan.bundle||audit.planHash!==hash(plan)||audit.coverageVerified!==false||audit.publicationPerformed!==false||audit.previewOnly!==true||!Array.isArray(audit.coverage?.fallbackCandidates)||!Array.isArray(audit.coverage?.rows))throw Error('Recovery audit is not compatible with the reviewed base plan.');
- const ids=[...new Set(audit.coverage.fallbackCandidates)].sort();
+ const requested=[...new Set(audit.coverage.fallbackCandidates)].sort();
+ const ids=requested.filter(id=>!(allowSelectedMissing&&plan.rows.some(r=>r.id===id&&r.selection==='selected'&&audit.coverage.rows.some(a=>a.id===id&&a.status==='fallback-needed'))));
  if(!ids.length)return null;
  const byId=new Map(plan.rows.map(r=>[r.id,r]));
  if(byId.size!==plan.rows.length)throw Error('Duplicate candidate identity.');

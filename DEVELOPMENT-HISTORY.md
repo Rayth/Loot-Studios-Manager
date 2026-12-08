@@ -609,3 +609,8 @@ Uten Ironhearth live report: zero individual catalogue models, 25 verified STL/L
 ## 1.0.2 — Unscaled model and prop delivery
 
 Treat verified absent scale as a null scale (not a wildcard), omit the scale path component, and preserve it in inventory and publication metadata. Allow same-material unscaled aggregate coverage, verified exact redundant FDM copies, and no-scale review choices. Preserve conflicting-scale safeguards. Regression scenario derived from the user-provided 36 filename list; synthetic catalogue and fingerprints, not actual supplier downloads.
+
+
+## 1.0.7 — Arthurian Collapse regression review
+
+Restore general corroborated component-set matching, distinct scales, embedded reference/guide retention, official supplementary uploads and isolated partial recovery. Actual report replay preserves 614 existing placements and plans 666 of 721 members, with 55 accounted exclusions. Three missing bust archives and uninspected Prop aggregate still require supplier delivery evidence; actual supplementary and Windows acceptance pending. No new deletion authority. See RELEASE-AUDIT.md.

@@ -1,4 +1,4 @@
-# Loot Studios Library Manager — 1.0.6
+# Loot Studios Library Manager — 1.0.7
 
 Independent Windows desktop application for downloading, verifying and organising bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios. The visual Library browser is reserved for a future release; this release covers library management and downloads.
 
@@ -19,9 +19,9 @@ npm test
 npm run dist:win
 ```
 
-The expected installer is `release\Loot-Studios-Library-Manager-1.0.6-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
+The expected installer is `release\Loot-Studios-Library-Manager-1.0.7-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
 
-This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR remains disabled for 1.0.6 after packaging review: the accepted RC2 uses direct TypeScript imports, local file-URL IPC sender validation and a disk-based preload/UI layout. ASAR may support these, but switching to it requires a separate packaged Windows compatibility test. Retaining the accepted layout avoids an untested runtime change; ASAR is not a security boundary. The app's existing per-user data path and supplier session partition are intentionally unchanged.
+This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR remains disabled for 1.0.7 after packaging review: the accepted RC2 uses direct TypeScript imports, local file-URL IPC sender validation and a disk-based preload/UI layout. ASAR may support these, but switching to it requires a separate packaged Windows compatibility test. Retaining the accepted layout avoids an untested runtime change; ASAR is not a security boundary. The app's existing per-user data path and supplier session partition are intentionally unchanged.
 
 ## Using the application
 
@@ -40,7 +40,7 @@ This package is source, not a prebuilt installer. The build is unsigned unless a
 - The exact supplier empty-folder placeholder is accounted for and excluded. Other integrity-verified zero-byte archive members are withheld (never counted as printable coverage or deleted), without stopping safe publication of unrelated files. Invalid fingerprints still fail closed.
 - Exact embedded copies of verified official images and PDFs are deduplicated using verified size, SHA-256 and placement. Corroborated distinct FDM renders are retained alongside the primary reference image. Unidentified assets are retained for optional recovery.
 - Review shows withheld files and their actual reasons, independently of editable classification decisions.
-- To recover a partially published bundle, keep its staging and permanent data, install 1.0.6 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
+- To recover a partially published bundle, keep its staging and permanent data, install 1.0.7 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
 
 ## Data and uninstall
 
@@ -48,7 +48,7 @@ The library contains organised models, covers, supplementary files, management r
 
 ## Final installer smoke test
 
-- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.6`.
+- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.7`.
 - Confirm previous settings, saved catalogue and session persist. Test a new library only after backing up or selecting a separate root. Confirm a complete bundle download and safe partial publication/recovery on Windows.
 - Confirm advanced diagnostics hidden by default for new installs, normal scan and download statuses, Update, Review, and safe cleanup.
 - Close and reopen. Uninstall via Windows Settings, verify the selected library and its management records remain intact, then reinstall and verify retained preferences and library state.

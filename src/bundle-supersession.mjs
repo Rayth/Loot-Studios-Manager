@@ -44,13 +44,23 @@ async function verifiedEntry(entry,options){if(!eligible(entry))throw Error('Com
 export async function resolveSupersessionReview(report,review,record,options){
  const lib=review.libraryComparison;if(!lib?.complete||lib.issueCount||!lib.matches?.length||!Array.isArray(options.legacyInventory?.bundles))return review;
  const current=report.results.filter(r=>r.destinationStatus==='planned'&&r.status==='classified'),entries=options.legacyInventory.bundles;const explained=[],candidates=[],retained=[];
- const grouped=new Map();for(const m of lib.matches){const owners=entries.filter(e=>e.url!==record.url&&typeof e.bundle_path==='string'&&overlaps(e.bundle_path,m.path));if(owners.length!==1)continue;const other=owners[0];if(!(isStandalone(record.category)&&isPreferred(other.category)||isPreferred(record.category)&&isStandalone(other.category))||!eligible(other))continue;const rows=grouped.get(other)??[];rows.push(m);grouped.set(other,rows);}
- for(const [other,matches] of grouped){try{const prior=await verifiedEntry(other,options);const source=isStandalone(record.category)?current:prior.files,target=isStandalone(record.category)?prior.files:current;
+ const grouped=new Map(),shared=[];for(const m of lib.matches){const owners=entries.filter(e=>e.url!==record.url&&typeof e.bundle_path==='string'&&overlaps(e.bundle_path,m.path));if(owners.length!==1)continue;const other=owners[0];if(!(isStandalone(record.category)&&isPreferred(other.category)||isPreferred(record.category)&&isStandalone(other.category)||isPreferred(record.category)&&isPreferred(other.category))||!eligible(other))continue;const rows=grouped.get(other)??[];rows.push(m);grouped.set(other,rows);}
+ for(const [other,matches] of grouped){try{const prior=await verifiedEntry(other,options);
+  if(isPreferred(record.category)&&isPreferred(other.category)){
+   // Shared supplier deliveries (e.g. a reusable bust base) are legitimate
+   // independent contents of regular bundles. Exact source and model identity
+   // plus freshly verified permanent bytes are required; never supersede them.
+   for(const m of matches){const f=prior.files.find(f=>eq(pathOf(f),m.path)&&sameBytes(f,m));if(!f||!f.sourceId||!f.sourceSHA256||!['print','reference'].includes(f.role))continue;
+    const relevant=current.filter(c=>Array.isArray(m.matchingFiles)&&m.matchingFiles.length?m.matchingFiles.some(k=>k.fileKey===(c.fileKey??c.extractedName)):sameBytes(c,m));
+    if(relevant.length&&relevant.every(c=>c.sourceId===f.sourceId&&c.sourceSHA256===f.sourceSHA256&&c.originalPath===f.originalPath&&id(c)===id(f)&&compatibleSupersessionFile(f,c,prior.files,current))){explained.push(m);shared.push({path:m.path,sourceId:f.sourceId,modelId:id(f),otherUrl:other.url,reason:'Exact shared official delivery retained independently; no supersession or deletion'});}
+   }continue;
+  }
+  const source=isStandalone(record.category)?current:prior.files,target=isStandalone(record.category)?prior.files:current;
   // Only release scan matches whose exact placement and supplier identity is proven.
   const known=matches.filter(m=>{const f=prior.files.find(f=>eq(pathOf(f),m.path)&&sameBytes(f,m));return f&&current.some(c=>compatibleSupersessionFile(f,c,prior.files,current));});
   explained.push(...known);const map=replacementMapping(source,target);if(map)candidates.push({sourceUrl:isStandalone(record.category)?record.url:other.url,replacementUrl:isStandalone(record.category)?other.url:record.url});else if(known.length)retained.push({url:other.url,reason:'Partial overlap; unique or ambiguous content retained.'});
  }catch(e){retained.push({url:other.url,reason:String(e.message||e)});}}
- const remaining=lib.matches.filter(m=>!explained.includes(m)),libraryComparison={...lib,matches:remaining,verifiedCrossBundleMatches:explained,retainedOverlaps:retained};
+ const remaining=lib.matches.filter(m=>!explained.includes(m)),libraryComparison={...lib,matches:remaining,verifiedCrossBundleMatches:explained,verifiedSharedSupplierMatches:shared,retainedOverlaps:retained};
  return {...review,libraryComparison,crossBundle:resolveNoExistingMatch(review.crossBundle,libraryComparison),supersessionCandidates:candidates};
 }
 // Re-evaluate after normal publication and cleanup, not from a stale UI plan.

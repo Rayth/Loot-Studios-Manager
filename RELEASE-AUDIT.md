@@ -1,3 +1,26 @@
+# v1.0.7 regression audit — Arthurian Collapse
+
+The original successful development processing was reported as 646 permanent files. This was a different processing pipeline; the original archives and complete legacy acceptance records are not accessible in this audit. No exact regression commit or equality with the old final manifest is asserted.
+
+The actual v1.0.6 report contains 39 verified downloads, 721 extracted members, 614 published placements, 36 excluded members, and 71 withheld entries. The source code requires confirmed model aliases, separates material/scale by delivery context, and previously lacked safe general recognition of embedded render/guide files and unmatched unscaled aggregates. Official upload-origin magazine/statblock URLs were outside the delivery allowlist. Changes use corroborated component sets, original fingerprints, explicit scales and verified official delivery context; no bundle-specific names are hardcoded. The existing 614 path/size/SHA-256 combinations are all preserved in the report replay.
+
+| Actual extraction replay (metadata and recorded fingerprints) | Result |
+|---|---:|
+| Members | 721 |
+| Planned placements | 666 |
+| Accounted exclusions | 55 |
+| Classification review | 0 |
+| Previously published placements preserved | 614 |
+| Additional placements from existing extracted members | 52 |
+| Required missing individual archives | 3 |
+| Uninspected aggregate | 1 |
+
+The two Bahamut base scales have 16 components each, with only five identical component fingerprints between scales. Keep both. The three King's Chest Lychee files are matched by verified one-to-one component sets, not a hardcoded model alias. Embedded renders use stable content-specific names. The original report replay uses an empty inventory and complete mock local scan; real cross-bundle source identity and collisions must still be verified. Missing bust archives, uninspected Prop archive and supplementary assets are not falsely declared complete. Fresh plans select unrepresented unscaled aggregates and official supplementary URLs. If actual Prop contents cannot be classified or verified they remain recovery; empty printable archives are not treated as fulfilled coverage. The statblock extraction test uses controlled fixture transfer/listing evidence, not supplier ZIP bytes. Actual archive, filesystem and Windows installer acceptance remain necessary. Do not reset the library or delete staging.
+
+Regression suite: 627 tests, including seven new tests (actual extraction replay, negative component evidence, official supplementary planning, name-only overlap, shared supplier provenance, partial recovery, and empty archive/whole statblocks extraction). The earlier 620 tests are preserved. Do not certify every owned bundle without representative real archive and full pipeline acceptance.
+
+---
+
 # v1.0.6 release regression audit
 
 ## Root cause and historical comparison

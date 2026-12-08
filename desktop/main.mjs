@@ -510,8 +510,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  };
  return {evidence:{...evidence,status:'comparison-verified',classificationChanged:resolved.resolution.classificationChanged,comparison:resolved.comparison,resolution:resolved.resolution},prepared:{destinations:resolved.destinations,audit:resolved.audit}};
  }:undefined,recover:async(prepared,boundary)=>{
- if(automatic&&prepared.audit.coverage.fallbackCandidates.some(r=>fresh.plan.rows.some(s=>s.id===r&&s.selection==='selected')))return {evidence:{status:'selected-delivery-recovery-required'}};
- const target=missingVariantPlan(fresh.plan,prepared.audit);if(!target)throw Error('Missing-variant audit changed.');
+ const target=missingVariantPlan(fresh.plan,prepared.audit,{allowSelectedMissing:automatic&&finish});if(!target){if(automatic)return {evidence:{status:'selected-delivery-recovery-required'}};throw Error('Missing-variant audit changed.');}
  const existingComparison=target.recoveryScope.candidateIds.filter(id=>comparedCandidateIds.has(id));
  if(existingComparison.length)return {evidence:{status:'comparison-reuse-required',candidateIds:target.recoveryScope.candidateIds,existingComparisonCandidates:existingComparison,reason:'Verified comparison archives retained; cross-trial recovery reuse requires additional integration.'}};
  if(target.rows.some(r=>r.selection==='selected'&&!fresh.urls.has(r.id)))throw Error('Missing approved delivery URL for fallback.');

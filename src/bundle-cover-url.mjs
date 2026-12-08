@@ -12,3 +12,9 @@ export function approvedCoverURL(raw,base='https://app.lootstudios.com'){
   return u.href;
  }catch{return null;}
 }
+// Public supplier magazine/guide PDFs and statblock ZIPs on the same upload
+// origin. This is not a general app-origin archive allowlist.
+export function approvedSupplementURL(raw){
+ if(typeof raw!=='string'||!/^https:\/\/app\.lootstudios\.com\/wp-content\/uploads\/\d{4}\/(?:0[1-9]|1[0-2])\/[^/?#]+$/i.test(raw))return null;
+ try{const u=new URL(raw);if(u.protocol!=='https:'||u.hostname!=='app.lootstudios.com'||u.username||u.password||u.port||u.search||u.hash)return null;const leaf=decodeURIComponent(u.pathname.split('/').at(-1));if(!leaf||/[<>:"/\\|?*\x00-\x1f\x7f]/.test(leaf)||/[ .]$/.test(leaf))return null;if(!/\.pdf$/i.test(leaf)&&!/^stat[ _-]*blocks?(?:[ _.-][a-z0-9_-]+)*\.zip$/i.test(leaf))return null;return u.href;}catch{return null;}
+}

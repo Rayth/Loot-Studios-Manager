@@ -1,4 +1,4 @@
-# Loot Studios Library Manager — 1.0.10
+# Loot Studios Library Manager — 1.0.11
 
 Independent Windows desktop application for downloading, verifying and organising bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios. The visual Library browser is reserved for a future release; this release covers library management and downloads.
 
@@ -19,9 +19,9 @@ npm test
 npm run dist:win
 ```
 
-The expected installer is `release\Loot-Studios-Library-Manager-1.0.10-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
+The expected installer is `release\Loot-Studios-Library-Manager-1.0.11-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
 
-This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR remains disabled for 1.0.10 after packaging review: the accepted RC2 uses direct TypeScript imports, local file-URL IPC sender validation and a disk-based preload/UI layout. ASAR may support these, but switching to it requires a separate packaged Windows compatibility test. Retaining the accepted layout avoids an untested runtime change; ASAR is not a security boundary. The app's existing per-user data path and supplier session partition are intentionally unchanged.
+This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR remains disabled for 1.0.11 after packaging review: the accepted RC2 uses direct TypeScript imports, local file-URL IPC sender validation and a disk-based preload/UI layout. ASAR may support these, but switching to it requires a separate packaged Windows compatibility test. Retaining the accepted layout avoids an untested runtime change; ASAR is not a security boundary. The app's existing per-user data path and supplier session partition are intentionally unchanged.
 
 ## Using the application
 
@@ -40,7 +40,7 @@ This package is source, not a prebuilt installer. The build is unsigned unless a
 - The exact supplier empty-folder placeholder is accounted for and excluded. Other integrity-verified zero-byte archive members are withheld (never counted as printable coverage or deleted), without stopping safe publication of unrelated files. Invalid fingerprints still fail closed.
 - Exact embedded copies of verified official images and PDFs are deduplicated using verified size, SHA-256 and placement. Corroborated distinct FDM renders are retained alongside the primary reference image. Unidentified assets are retained for optional recovery.
 - Review shows withheld files and their actual reasons, independently of editable classification decisions.
-- To recover a partially published bundle, keep its staging and permanent data, install 1.0.10 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
+- To recover a partially published bundle, keep its staging and permanent data, install 1.0.11 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
 
 ## Data and uninstall
 
@@ -48,7 +48,7 @@ The library contains organised models, covers, supplementary files, management r
 
 ## Final installer smoke test
 
-- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.10`.
+- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.11`.
 - Confirm previous settings, saved catalogue and session persist. Test a new library only after backing up or selecting a separate root. Confirm a complete bundle download and safe partial publication/recovery on Windows.
 - Confirm advanced diagnostics hidden by default for new installs, normal scan and download statuses, Update, Review, and safe cleanup.
 - Close and reopen. Uninstall via Windows Settings, verify the selected library and its management records remain intact, then reinstall and verify retained preferences and library state.
@@ -56,7 +56,7 @@ The library contains organised models, covers, supplementary files, management r
 
 ## Release build security and reproducibility
 
-The supplied `package-lock.json` is synchronized to the source version. No dependency upgrades are included in v1.0.10. Retain the lockfile and use `npm ci --include=dev` if installing dependencies afresh. The source package does not include preinstalled dependencies.
+The supplied `package-lock.json` is synchronized to the source version. No dependency upgrades are included in v1.0.11. Retain the lockfile and use `npm ci --include=dev` if installing dependencies afresh. The source package does not include preinstalled dependencies.
 
 The accepted RC1 build reported zero production npm audit findings, and the reported `tar`, `glob` and `minimatch` advisories affected the packaging toolchain. No forced dependency downgrade or major-version override is included. These build-time vulnerabilities remain open; use trusted build inputs in a controlled build environment. Run `npm audit` and `npm audit --omit=dev` for the actual stable build. A clean npm production audit does not assess the bundled Electron runtime. Verify the unpacked application contains no development dependencies or private test fixtures before distribution.
 
@@ -77,3 +77,12 @@ Keep the existing library, staging and app data. Use **Review → Resolve files*
 ### v1.0.10 publication and cleanup performance
 
 Upgrade over the existing source without resetting the library or staging. Fresh SHA-256 verification, member coverage, durable intent/transaction and resume checks remain mandatory; historical plan-mismatched content stays retained. Recovery no longer repeats certain redundant verification scans, archive listings and full queue checks during diagnostic cleanup. See RELEASE-NOTES.md and RELEASE-AUDIT.md for measured verification-call reductions and limitations. Do not reprocess a completed bundle solely to benchmark recovery.
+
+### v1.0.11 general review and shared delivery correction
+
+- Official model selection for verified FDM unsupported members in aggregate archives no longer depends on exact component spelling or a material suffix in the STL leaf. A uniquely matching model folder, filename model prefix, consistent catalogue scope and independent CRC-verified model/variant placement are required. An explicitly unscaled context remains distinct from a scaled one. Distinct STL exports still require a user decision; existing placement and no-overwrite rules are unchanged.
+- Geometry comparisons are read-only. Normalized component token order and side abbreviations, and a unique match with an absent versus explicit quantity annotation, identify comparison candidates only. The candidate path is displayed; different bytes are retained, and unsupported/ambiguous meshes are not declared duplicates.
+- Existing saved per-bundle classifications can be reused for exact verified individual deliveries in the same library. The archive/source/member identity, bytes and SHA-256, official model and delivery context must agree; conflicting saved decisions or modified source evidence do not qualify. Local decisions take precedence.
+- Independent regular bundles may retain identical official direct reference images despite different delivery IDs, only when their respective verified catalogue snapshots, direct delivered image bytes and exact official model identity agree. The existing prior-permanent verification and management checks still run. No shared regular bundle files are superseded or deleted.
+- Keep the staging files and previous classification records. For the existing Red Box Dungeon recovery, open Review and resolve the 11 Jawbreaker Helmet STL parts (FDM / 32 mm / Unsupported); the previously saved exact Fantasy Bust Base decisions should be reused when retrying. The optional Extra Content control remains recorded for separate recovery.
+- All v1.0.10 download, extraction, publication, management and diagnostic cleanup performance paths are retained. Windows live recovery and real performance remain to be measured.

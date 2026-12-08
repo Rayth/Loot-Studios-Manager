@@ -1,3 +1,20 @@
+# Loot Studios Library Manager 1.0.11
+
+## General model review and shared official content reliability
+
+Based on the byte-identical verified v1.0.10 source package and the owner's Red Box Dungeon v1.0.10 recovery report (`0001-894faacb-25ac-42ed-9f88-2cc8058235e5.json`). The prior Arthurian Collapse completed report (`0001-49948fc5-61cb-4ef7-9a7d-3e2b24d0490a.json`) supplies the exact shared model delivery fingerprints and recorded user-confirmed alias decisions. No per-bundle or model-ID exceptions are introduced in runtime code.
+
+- Separate verified official model/scale choice from component-name comparison. FDM folder evidence, a complete official model prefix, independently CRC-verified matching model/variant scope and consistent scale/variant evidence permit the correct choice even when filenames omit `_FDM` or component tokens differ. Conflicting identity, scale, support or material evidence still blocks the new choice. Confirmed unscaled contexts are permitted, never used as a wildcard.
+- Unique read-only STL comparison candidates can be matched by normalized token order, side abbreviations, and an absent versus explicit quantity annotation. Candidate names are shown; no approximate geometry equivalence, automatic deletion or overwrite.
+- Load existing library-scoped saved decisions once per processing operation. Reuse only exact individual source/member fingerprints with matching current official context and verified CRC. Current classified identity must still agree; policy exclusions and changed bytes/context are not overridden. Local decisions take precedence; ambiguous cross-bundle choices are ignored. No settings migration or global fuzzy alias rules.
+- Allow different source IDs for independently advertised identical direct reference images of the same official model, where both catalogue snapshots are bound to their respective plan hashes and permanent baseline verification succeeds. The exact source rule for print members and the freebie/reward supersession policy are unchanged.
+- The actual 516-member report replay preserves all 477 published paths, sizes and fingerprints, plans 493 placements with 23 accounted exclusions, and reaches routine completion after 11 manual Helmet decisions and reuse of four prior verified Bust Base decisions. The fifth shared asset (direct PNG) is independently accounted for. The unresolved Extra Content supplier control is optional. Both STL export sets remain protected.
+- No changes to download planning, extraction, fingerprint caching, core classification, destination naming, publication transactions, coverage, management, cleanup deletion or supersession deletion paths. The baseline verification API exposes its already-read approved catalogue snapshot only when requested; no extra disk hashing is introduced by this change.
+
+Verification: 658 automated tests (651 retained + 7 new) under Linux Node 22.16.0 with experimental TypeScript stripping. Actual historical extraction metadata and simulated prior-baseline/scan results are used for replay; no live Windows files, supplier delivery or Crown/Helmet geometry bytes were accessed. See RELEASE-AUDIT.md.
+
+---
+
 # Loot Studios Library Manager 1.0.10
 
 ## Publication and cleanup performance / safety release

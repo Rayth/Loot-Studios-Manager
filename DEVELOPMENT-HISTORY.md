@@ -640,3 +640,8 @@ Based on the unchanged v1.0.9 source package and the owner's successful Arthuria
 
 Verification: 651/651 tests on Linux Node 22.16.0 with experimental TypeScript stripping (643 existing + 8 new). Targeted tests count fresh verification passes, check single diagnostic archive inspection, verify unchanged approval/placement outcomes, interruption/resume, changed management/source/permanent content retention, and byte reporting. All existing historical report replays remain unchanged and passed. No Windows installer or live hardware performance test was run; the speedup and absence of a performance regression on real hardware are not yet established. See RELEASE-AUDIT.md.
 
+
+
+## v1.0.11 — General review and shared official delivery reliability
+
+Red Box Dungeon exposed the limitation of v1.0.9's peer-dependent manual resolver: the model was available from the official FDM catalogue but its distinct unsupported bulk export omitted the `_FDM` leaf suffix and used different component labels. Separate model/variant choice from geometry comparison. Generalize only verified evidence, preserve alternate bytes, reuse existing exact per-member user decisions across independent bundles, and recognise identical official direct images with independently approved catalogue identities. Preserve v1.0.10 performance and cleanup checks. The real report replay reaches 493 planned, 23 excluded, zero required outstanding after 11 review decisions; 477 existing placements remain exact. Seven new regression tests cover positive and negative cases.

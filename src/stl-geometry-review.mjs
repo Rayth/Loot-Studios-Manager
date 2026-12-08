@@ -31,7 +31,7 @@ export async function reviewSTLGeometry(plan,dest,{libraryRoot,downloadRoot,limi
  if(dest.libraryRoot!==libraryRoot||dest.bundle!==plan.bundle||!inside(libraryRoot,dest.bundlePath))return [];
  const out=[];for(const r of dest.results.filter(x=>x.destinationStatus==='review'&&/\.stl$/i.test(x.originalPath))){if(out.length>=limit)break;const source=plan.rows.find(x=>x.id===r.sourceId);if(!source)continue;
   const peers=bulkPeerCandidates(plan,r,dest.results,source).filter(x=>x.destinationStatus==='planned'&&inside(dest.bundlePath,x.proposedPath));if(peers.length!==1)continue;const p=peers[0],dir=r.sourceExtractionDirectory??dest.extractionDirectory;
-  const result={filename:r.originalPath,existingPath:p.proposedPath,sourceSHA256:r.sha256,existingSHA256:p.sha256,automaticDeletion:false};
+  const result={filename:r.originalPath,existingPath:p.proposedPath,existingOriginalPath:p.originalPath,sourceSHA256:r.sha256,existingSHA256:p.sha256,automaticDeletion:false};
   try{if(!inside(downloadRoot,dir)||!eq(dirname(dirname(dir)),downloadRoot)||!/^stl-trial-[A-Za-z0-9]+$/.test(basename(dirname(dir)))||!/^extracted-[A-Za-z0-9]+$/.test(basename(dir))||!/^\d{6}\.stl$/i.test(r.extractedName))throw Error('Invalid staged comparison scope');
    const a=await verifiedBytes(join(dir,r.extractedName),r),b=await verifiedBytes(p.proposedPath,p);out.push({...result,...compareSTLGeometry(a,b)});
   }catch(e){out.push({...result,status:'not-verified',reason:e.message});}

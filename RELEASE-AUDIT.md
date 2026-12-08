@@ -157,3 +157,32 @@ The v1.0.9 live report confirms a completed bundle, 677 permanent files (669 reu
 No persistent metadata-only verification is introduced. Read-only handoffs never escape into durable approval authority. All old review and publication fixtures are retained; source classification, aliases, coverage policy, manual review, geometry comparison, destination planning, duplicate semantics and recovery integration have not changed. `download-recovery.mjs` exposes the existing inspected classification result to the diagnostic audit, retaining its original classification wrapper and logic. The receipt schemas and existing recovery and cleanup journal formats are unchanged. Historical plan-mismatched staging remains out of scope.
 
 New tests: permanent verification count in cleanup preparation and management apply; diagnostic single archive inspection and actual member verification; step guard interruption and resume; management-document mutation; changed remaining archive; changed permanent replacement during deletion; combined cleanup-byte summary. All 651 tests passed. Node 22.16.0 on Linux with `NODE_OPTIONS=--experimental-strip-types node --test --test-concurrency=4 tests/*.test.ts`. No live Windows packaging or timing verification; actual speed depends on storage, antivirus and archive structure. Operation-count tests demonstrate removal of specific redundant work, not a universal timing guarantee.
+
+
+# v1.0.11 — Review identity, shared content and regression audit
+
+## Baseline and evidence
+
+All 178 files from the v1.0.10 source ZIP matched the baseline working tree byte-for-byte. Baseline: 651/651 tests passed. Red Box Dungeon fixture contains the actual 512 initial extracted-member records, four recovered-member records from the verified report, official plan, supplemental observation, 477 published placement fingerprints, and prior Arthurian shared source and user-confirmed alias evidence. The replay reconstructs classifications from these member records; recovery and cross-bundle final review exercise actual production functions with injected metadata scan and baseline results. This is not a new live file verification or Windows supplier acceptance.
+
+## Root cause and correction
+
+| Finding | Root cause | Correction / guard |
+|---|---|---|
+| Missing Jawbreaker model | v1.0.9 `bulkPeerCandidates` required `_FDM.stl` and exact component names to select the official model. | Separate `bulkModelPeers` from component matching. Require verified CRC, matching official model-folder identity and filename prefix, independent verified FDM unsupported peer, unique model and consistent material/scale/variant. No fuzzy model aliases. |
+| Geometry comparison | Different component token order, left/right abbreviations and quantity labels prevented a candidate. | Normalize component tokens only for read-only diagnostics. Require unique candidate for quantity-annotation fallback, never authorize deletion. |
+| Shared Bust Base classification | Decisions stored per bundle and not discovered across bundles. | Load reusable exact member decisions from other records in the same configured library; reject changed archive/member fingerprints, non-individual scopes, mismatched official/current model or variant, excluded rows and conflicts. Local decisions remain authoritative. |
+| Shared reference | `resolveSupersessionReview` required the exact same source ID for regular-bundle shared references. | Preserve exact source rule for printable content; allow distinct delivery IDs only for byte-identical complete direct image deliveries with same exact official model/group and both verified catalogue snapshots bound to their plan hashes. Existing verified prior permanent record, scan and identity checks stay required. No new deletion authority. |
+
+## Test results and performance scope
+
+- 658 tests: all 651 baseline tests (release version assertion updated only), plus seven new report replay and negative tests. No removed tests. Existing historical fixtures unchanged.
+- Red Box Dungeon: 516 extracted members, 493 planned, 23 accounted exclusions, all 477 previously published placements preserved exactly, 16 new placements, zero required missing content after 11 explicit Helmet choices and reuse of four prior exact decisions. Shared image allowed by the new scoped rule; optional extra content remains.
+- Geometry candidate pairing covers all 11 actual Helmet component paths, including differing plug quantity annotation. Exact geometry remains unmeasured without STL bytes.
+- Tests reject changed hashes, missing CRC verification, ambiguous model identity, conflicting explicit scale/support/material, wrong catalogue snapshot, different library roots, conflicting saved decisions, and policy exclusions.
+- Runtime changes confined to `manual-classification.mjs`, `bundle-supersession.mjs`, `staging-cleanup.mjs` (optional return of already-validated snapshot), `stl-geometry-review.mjs`, and desktop main/renderer wiring. The download/extraction/verification caches, core classifier, naming, publication, management transaction and cleanup execution modules remain byte-identical to v1.0.10. No dependencies changed, no deletion permissions expanded.
+- New logic reads small saved decision records once per operation. Geometry comparisons are on-demand in the Review panel. The full existing prior baseline verification still applies for cross-bundle matches. No live Windows elapsed-time measurement is available; actual speed and every supplier-specific case cannot be guaranteed.
+
+## Acceptance
+
+Run `npm test` and `npm run dist:win` on supported Node 24+ Windows. Preserve existing settings, library and staging. Resolve Helmet files in Review, retry Red Box Dungeon, check the 493 expected placements and optional recovery status, verify no previous files are replaced or lost, and review phase timings. Do not manually delete staged content.

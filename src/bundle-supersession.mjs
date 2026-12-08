@@ -1,4 +1,5 @@
 import {join,relative,isAbsolute,sep} from 'node:path';
+import {createHash} from 'node:crypto';
 import {lstat,realpath,readdir} from 'node:fs/promises';
 import {fingerprint} from './archive-extraction.mjs';
 import {resolveNoExistingMatch} from './cross-bundle-policy.mjs';
@@ -37,22 +38,34 @@ export async function exactTree(base,files,{allowMissing=false}={}){
 export async function verifyExactFile(p,f){const s=await lstat(p);if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||!eq(await realpath(p),p)||s.size!==f.bytes)throw Error('Unsafe or changed supersession file: '+p);const a=await fingerprint(p);if(a.bytes!==f.bytes||a.sha256!==f.sha256)throw Error('Supersession file fingerprint changed: '+p);}
 const overlaps=(root,p)=>{try{relativeParts(root,p);return true;}catch{return false;}};
 const eligible=e=>e.status==='completed'&&e.queue_state==='completed'&&e.coverage_verified===true&&typeof e.desktop_publication_record==='string'&&!e.desktop_supersession;
-async function verifiedEntry(entry,options){if(!eligible(entry))throw Error('Completed desktop publication required.');bundleParts(options.libraryRoot,entry.bundle_path,entry.category);const load=options.verifyBaseline??(await import('./staging-cleanup.mjs')).permanentRecoveryBaseline;const b=await load(entry.desktop_publication_record,{...options,expectedBundlePath:entry.bundle_path});if(b.bundle!==bundleUrl(entry.url)||b.bundleCompleted!==true||b.coverageVerified!==true||b.recordSHA256!==entry.desktop_publication_record_sha256||!eq(b.bundlePath,entry.bundle_path))throw Error('Supersession publication mismatch.');return b;}
+async function verifiedEntry(entry,options){if(!eligible(entry))throw Error('Completed desktop publication required.');bundleParts(options.libraryRoot,entry.bundle_path,entry.category);const load=options.verifyBaseline??(await import('./staging-cleanup.mjs')).permanentRecoveryBaseline;const b=await load(entry.desktop_publication_record,{...options,expectedBundlePath:entry.bundle_path,includeSupplierCatalogueSnapshot:true});if(b.bundle!==bundleUrl(entry.url)||b.bundleCompleted!==true||b.coverageVerified!==true||b.recordSHA256!==entry.desktop_publication_record_sha256||!eq(b.bundlePath,entry.bundle_path))throw Error('Supersession publication mismatch.');return b;}
+// Direct official reference URLs can differ across bundles. Prove each source
+// independently against its own approved catalogue; the image itself must be
+// the complete delivered bytes, with the same official model, name and group.
+// This exception cannot apply to archives, embedded renders or supersession.
+function officialDirectReference(row,plan,url){
+ if(!plan||plan.bundle!==url||!Array.isArray(plan.rows)||row.role!=='reference'||row.supplierModelId&&row.supplierModelId!==row.modelId||row.referenceModelIds?.some(x=>x!==row.modelId)||!row.modelId||!row.model||!/^[a-f0-9]{24}$/.test(row.sourceId??'')||row.sourceSHA256!==row.sha256||!/^([a-f0-9]{64})$/.test(row.sha256??'')||!/\.(png|jpe?g|webp)$/i.test(row.originalPath??'')||row.originalPath.includes('/')||row.originalPath.includes('\\'))return false;
+ const s=plan.rows.find(s=>s.id===row.sourceId);return !!s&&s.filename===row.originalPath&&s.selection==='selected'&&s.contexts.length===1&&s.contexts[0].kind==='reference'&&['modelId','model','group'].every(k=>(s.contexts[0][k]??null)===(row[k]??null));
+}
+const planMatches=(plan,expected)=>typeof expected==='string'&&!!plan&&createHash('sha256').update(JSON.stringify(plan)).digest('hex')===expected;
+function sharedReference(f,c,prior,record,supplierPlan){return f.role==='reference'&&c.role==='reference'&&id(f)===id(c)&&f.model===c.model&&(f.group??null)===(c.group??null)&&f.originalPath===c.originalPath&&officialDirectReference(f,prior.supplierCatalogueSnapshot,prior.bundle)&&officialDirectReference(c,supplierPlan,record.url);}
 // Allow only verified cross-category overlaps through normal publication.
 // Full duplicates are candidates for post-commit supersession; partial but
 // proven overlaps remain independent. Unknown/legacy matches still block.
 export async function resolveSupersessionReview(report,review,record,options){
  const lib=review.libraryComparison;if(!lib?.complete||lib.issueCount||!lib.matches?.length||!Array.isArray(options.legacyInventory?.bundles))return review;
  const current=report.results.filter(r=>r.destinationStatus==='planned'&&r.status==='classified'),entries=options.legacyInventory.bundles;const explained=[],candidates=[],retained=[];
+ const supplierPlan=planMatches(options.supplierPlan,report.planHash)?options.supplierPlan:null;
  const grouped=new Map(),shared=[];for(const m of lib.matches){const owners=entries.filter(e=>e.url!==record.url&&typeof e.bundle_path==='string'&&overlaps(e.bundle_path,m.path));if(owners.length!==1)continue;const other=owners[0];if(!(isStandalone(record.category)&&isPreferred(other.category)||isPreferred(record.category)&&isStandalone(other.category)||isPreferred(record.category)&&isPreferred(other.category))||!eligible(other))continue;const rows=grouped.get(other)??[];rows.push(m);grouped.set(other,rows);}
  for(const [other,matches] of grouped){try{const prior=await verifiedEntry(other,options);
   if(isPreferred(record.category)&&isPreferred(other.category)){
+   const referenceCatalogue=planMatches(prior.supplierCatalogueSnapshot,prior.planHash)?supplierPlan:null;
    // Shared supplier deliveries (e.g. a reusable bust base) are legitimate
    // independent contents of regular bundles. Exact source and model identity
    // plus freshly verified permanent bytes are required; never supersede them.
    for(const m of matches){const f=prior.files.find(f=>eq(pathOf(f),m.path)&&sameBytes(f,m));if(!f||!f.sourceId||!f.sourceSHA256||!['print','reference'].includes(f.role))continue;
     const relevant=current.filter(c=>Array.isArray(m.matchingFiles)&&m.matchingFiles.length?m.matchingFiles.some(k=>k.fileKey===(c.fileKey??c.extractedName)):sameBytes(c,m));
-    if(relevant.length&&relevant.every(c=>c.sourceId===f.sourceId&&c.sourceSHA256===f.sourceSHA256&&c.originalPath===f.originalPath&&id(c)===id(f)&&compatibleSupersessionFile(f,c,prior.files,current))){explained.push(m);shared.push({path:m.path,sourceId:f.sourceId,modelId:id(f),otherUrl:other.url,reason:'Exact shared official delivery retained independently; no supersession or deletion'});}
+    if(relevant.length&&relevant.every(c=>id(c)===id(f)&&compatibleSupersessionFile(f,c,prior.files,current)&&(c.sourceId===f.sourceId&&c.sourceSHA256===f.sourceSHA256&&c.originalPath===f.originalPath||sharedReference(f,c,prior,record,referenceCatalogue)))){explained.push(m);shared.push({path:m.path,sourceId:f.sourceId,modelId:id(f),otherUrl:other.url,reason:'Verified shared official delivery or independently advertised identical direct reference retained; no supersession or deletion'});}
    }continue;
   }
   const source=isStandalone(record.category)?current:prior.files,target=isStandalone(record.category)?prior.files:current;

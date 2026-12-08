@@ -243,3 +243,56 @@ test('CHITUBOX publication keeps exact bytes and rejects missing dependency evid
  await writeFile(join(f.recovery,r.extractedName),'bad');await assert.rejects(publishVerified(p,p.approvalToken,{space}));await writeFile(join(f.recovery,r.extractedName),content);
  const {r:publishedResult,opts}=await published(f);const stored=await recordPublication(publishedResult.receiptPath,opts);assert.equal(stored.filesVerified,2);assert.equal(await readFile(r.proposedPath,'utf8'),content);const saved=JSON.parse(await readFile(stored.recordPath,'utf8'));assert.equal(saved.approvedPlan.rows.find(x=>x.variant==='Chitubox').sha256,sha(content));
 }));
+
+// v1.0.10: count actual verification calls, not wall-clock timings on a CI disk.
+test('cleanup preparation shares one fresh permanent verification between the journal preview and manifest baseline',async()=>fixture(async f=>{
+ const a=await cleanupFixture(f);let permanentChecks=0;
+ const options={...a.options,progress:(row:any)=>{if(row.proposedPath)permanentChecks++;}};
+ const plan=await prepareCleanupExecution(a.evidence.recordPath,options);
+ assert.equal(permanentChecks,2);assert.equal(plan.preview.candidateFiles,4);
+ assert.equal(plan.preview.candidateBytes,21);
+ // A previous successful preparation cannot authorise deletion of changed content.
+ await writeFile(f.row.proposedPath,'bad');
+ await assert.rejects(applyCleanupExecution(a.evidence.recordPath,options,plan.approvalToken),/Permanent verification failed/);
+ for(const c of plan.preview.candidates)assert.equal((await readFile(c.path)).length,c.bytes);
+}));
+test('management apply performs fresh verification before reservation and before writes without a third redundant scan',async()=>fixture(async f=>{
+ const a=await reconcileFixture(f),preview=await previewManagementReconciliation(a.evidence.recordPath,a.opts,a.catalogue);let checks=0;
+ const r=await applyManagementReconciliation(a.evidence.recordPath,{...a.opts,progress:(row:any)=>{if(row.proposedPath)checks++;}},a.catalogue,preview.previewSHA256);
+ assert.equal(checks,4);assert.equal(r.transactionVerified,true);assert.equal(r.filesVerified,2);
+}));
+test('diagnostic audit inspects each delivery once and hashes every archive member before removal',async()=>fixture(async f=>{
+ const a=await diagnosticFixture(f);let listings=0,memberReads=0,fullGuards=0,stepGuards=0;
+ const r=await cleanupVerifiedDiagnostics(a.recordPath,a.plan,{...a.options,
+ list:async(...args:any[])=>{listings++;return a.options.list(...args);},
+ openMember:(...args:any[])=>{memberReads++;return a.options.openMember(...args);},
+ guard:()=>{fullGuards++;},guardStep:()=>{stepGuards++;}});
+ assert.equal(r.status,'completed',JSON.stringify(r));assert.equal(listings,1);assert.equal(memberReads,1);
+ assert.equal(stepGuards,2);assert.ok(fullGuards>=3);assert.equal(r.deleted,2);assert.equal(r.bytesRemoved,10);
+ assert.equal(await readFile(f.row.proposedPath,'utf8'),'abc');
+}));
+test('diagnostic lightweight step guard stops deletion after interruption and permits verified resume',async()=>fixture(async f=>{
+ const a=await diagnosticFixture(f);let steps=0;
+ const r=await cleanupVerifiedDiagnostics(a.recordPath,a.plan,{...a.options,guard:()=>{},guardStep:()=>{if(++steps===2)throw Error('Session stopped');}});
+ assert.equal(r.status,'retained-for-review');assert.equal(r.deleted,1);assert.match(r.retained[0].reason,/Session stopped/);
+ assert.equal(await readFile(a.archivePath,'utf8'),'archive');assert.equal(await readFile(f.row.proposedPath,'utf8'),'abc');
+ const resumed=await cleanupVerifiedDiagnostics(a.recordPath,a.plan,a.options);assert.equal(resumed.status,'completed');assert.equal(resumed.deleted,1);
+}));
+test('hash-only diagnostic guard detects management byte changes before the next removal',async()=>fixture(async f=>{
+ const a=await diagnosticFixture(f),inv=join(f.libraryRoot,'Loot Studios','_Management','inventory.json'),original=await readFile(inv,'utf8');
+ await assert.rejects(cleanupVerifiedDiagnostics(a.recordPath,a.plan,{...a.options,guard:()=>{},guardStep:()=>{},afterDiagnosticDelete:async()=>{await writeFile(inv,original+' ');}}),/Management changed during diagnostic cleanup/);
+ assert.equal(await readFile(a.archivePath,'utf8'),'archive');assert.equal(await readFile(f.row.proposedPath,'utf8'),'abc');
+ await writeFile(inv,original);const resumed=await cleanupVerifiedDiagnostics(a.recordPath,a.plan,a.options);assert.equal(resumed.status,'completed');assert.equal(resumed.deleted,1);
+}));
+test('diagnostic step guard never permits deletion of a changed remaining archive',async()=>fixture(async f=>{
+ const a=await diagnosticFixture(f);const r=await cleanupVerifiedDiagnostics(a.recordPath,a.plan,{...a.options,guard:()=>{},guardStep:()=>{},afterDiagnosticDelete:async()=>{await writeFile(a.archivePath,'corrupt');}});
+ assert.equal(r.status,'retained-for-review');assert.equal(r.deleted,1);assert.match(r.retained[0].reason,/Diagnostic content changed/);
+ assert.equal(await readFile(a.archivePath,'utf8'),'corrupt');assert.equal(await readFile(f.row.proposedPath,'utf8'),'abc');
+}));
+test('diagnostic retains the original delivery when a permanent replacement changes between deletions',async()=>fixture(async f=>{
+ const a=await diagnosticFixture(f);
+ await assert.rejects(cleanupVerifiedDiagnostics(a.recordPath,a.plan,{...a.options,guard:()=>{},guardStep:()=>{},afterDiagnosticDelete:async()=>{await writeFile(f.row.proposedPath,'bad');}}),/Permanent verification failed/);
+ // The extracted copy may already be gone; the supplier archive must remain.
+ assert.equal(await readFile(a.archivePath,'utf8'),'archive');assert.equal(await readFile(f.row.proposedPath,'utf8'),'bad');
+ await writeFile(f.row.proposedPath,'abc');const r=await cleanupVerifiedDiagnostics(a.recordPath,a.plan,a.options);assert.equal(r.status,'completed');assert.equal(r.deleted,1);
+}));

@@ -82,8 +82,8 @@ export async function inspectManagementRecord(recordPath,options){
  if(raw!==JSON.stringify(publicationRecordBody(evidence,record.receiptPath,verified),null,2)+'\n')throw Error('Management record differs from verified publication journal.');
  return {record,recordPath,recordSHA256:createHash('sha256').update(raw).digest('hex'),...verified};
 }
-export async function readLegacyReconciliationInputs(libraryRoot){
+export async function readLegacyReconciliationInputs(libraryRoot,{hashOnly=false}={}){
  const root=await dirs(libraryRoot,['Loot Studios','_Management']);const names=['inventory.json','processing-queue.json','missing-content-register.json'];const inputs={};
- for(const name of names){const raw=await boundedFile(join(root,name));inputs[name]={sha256:createHash('sha256').update(raw).digest('hex'),document:JSON.parse(raw.replace(/^\uFEFF/,''))};}
+ for(const name of names){const raw=await boundedFile(join(root,name));inputs[name]={sha256:createHash('sha256').update(raw).digest('hex'),...(hashOnly?{}:{document:JSON.parse(raw.replace(/^\uFEFF/,''))})};}
  return inputs;
 }

@@ -61,10 +61,10 @@ export async function publishVerified(plan,approvalToken,{space=checkSpace,progr
  await space(libraryRoot,plan.bytesToCopy);
  const receiptPath=join(plan.extractionDirectory,'publication-'+randomUUID()+'.jsonl');const journal=await open(receiptPath,'wx');const append=async record=>{await journal.writeFile(JSON.stringify(record)+'\n');await journal.sync();};const results=[];
  try{await append({event:'approved-plan',at:new Date().toISOString(),plan});
- for(const r of plan.rows){progress(r);if(!r.priorPermanent)await verifySource(downloadRoot,r);const dest=join(libraryRoot,...r.targetParts);if(!equal(dest,r.proposedPath))throw Error('Invalid destination.');const current=await inspectExistingPath(libraryRoot,r.targetParts,r);if(current.status!==(r.action==='copy-new'?'absent':'identical'))throw Error('Destination changed during publication: '+dest);
+ for(const r of plan.rows){progress(r);if(!r.priorPermanent)await verifySource(downloadRoot,r);const dest=join(libraryRoot,...r.targetParts);if(!equal(dest,r.proposedPath))throw Error('Invalid destination.');if(r.action==='copy-new'){const current=await inspectExistingPath(libraryRoot,r.targetParts,r);if(current.status!=='absent')throw Error('Destination changed during publication: '+dest);}
   await append({event:'file-start',fileKey:r.fileKey,path:dest,action:r.action});
   if(r.action==='copy-new'){await parents(libraryRoot,r.targetParts.slice(0,-1),true);await copyFile(join(r.sourceDirectory,r.extractedName),dest,constants.COPYFILE_EXCL);const fd=await open(dest,'r+');try{await fd.sync();}finally{await fd.close();}}
-  const actual=await fingerprint(dest,{crc:false});if(actual.bytes!==r.bytes||actual.sha256!==r.sha256)throw Error('Published file verification failed: '+dest);if(!r.priorPermanent)await verifySource(downloadRoot,r);
+  const actual=r.action==='reuse-identical'?await inspectExistingPath(libraryRoot,r.targetParts,r):await fingerprint(dest,{crc:false});if(r.action==='reuse-identical'&&actual.status!=='identical'||actual.bytes!==r.bytes||actual.sha256!==r.sha256)throw Error('Published file verification failed: '+dest);if(!r.priorPermanent)await verifySource(downloadRoot,r);
   const row={fileKey:r.fileKey,originalPath:r.originalPath,sourceDirectory:r.sourceDirectory,extractedName:r.extractedName,proposedPath:dest,bytes:actual.bytes,sha256:actual.sha256,status:r.action==='copy-new'?'copied-verified':'reused-verified'};results.push(row);await append({event:'file-verified',...row});
  }
  // Final whole-plan recheck before success.

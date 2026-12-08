@@ -114,7 +114,7 @@ export async function findExtractionReports(plan,dir,options={}){
  for(const e of await readdir(dir,{withFileTypes:true})){if(!e.isDirectory()||!/^extracted-[A-Za-z0-9]+$/.test(e.name))continue;const path=join(dir,e.name);try{if(!pathEqual(await realpath(path),path))continue;const doc=await readJSON(join(path,'extraction-report.json'));if(doc?.extractionVerified===true&&doc.bundle===plan.bundle&&doc.planHash===planHash(plan)&&doc.extractionDirectory===path&&doc.stagingDirectory===dir&&pathEqual(doc.libraryRoot,roots.libraryRoot)&&doc.publicationPerformed===false&&doc.coverageVerified===false&&(!verified||new Set([...(doc.verifiedSourceIds??doc.results.map(r=>r.sourceId)),...(doc.emptyArchiveSources??[])]).size===verified.size&&[...(doc.verifiedSourceIds??doc.results.map(r=>r.sourceId)),...(doc.emptyArchiveSources??[])].every(id=>verified.has(id))&&doc.results.every(r=>verified.has(r.sourceId))))matches.push({directory:path,files:doc.filesVerified});}catch{}}
  return matches;
 }
-export async function classifyRecoveryTrial(plan,dir,extractionDirectory,options={}){
+export async function inspectAndClassifyRecoveryTrial(plan,dir,extractionDirectory,options={}){
  const matches=await findExtractionReports(plan,dir,options);if(!matches.some(m=>m.directory===extractionDirectory))throw Error('No compatible verified extraction report.');
  const inspection=await inspectRecoveryTrial(plan,dir,options),doc=await readJSON(join(extractionDirectory,'extraction-report.json'));if(JSON.stringify([...(inspection.emptyArchiveSources??[])].sort())!==JSON.stringify([...(doc.emptyArchiveSources??[])].sort()))throw Error('Empty archive inspection evidence changed.');
  const {fingerprint}=await import('./archive-extraction.mjs');const {classifyExtracted}=await import('./file-classification.mjs');
@@ -126,8 +126,9 @@ export async function classifyRecoveryTrial(plan,dir,extractionDirectory,options
  if(expected.size||bytes!==doc.bytesVerified)throw Error('Extraction report totals differ from source.');
  let result=classifyExtracted(inspection,doc,plan,{routine:options.allowPartial===true,catalogue:options.catalogue??null});if(options.classificationDecisions?.length){const {applyClassificationDecisions}=await import('./manual-classification.mjs');result=applyClassificationDecisions(plan,result,options.classificationDecisions);
  if(options.allowPartial){const {corroborateEmbeddedAssets}=await import('./corroborated-members.mjs');const results=corroborateEmbeddedAssets(result.results,plan,new Map(inspection.results.map(r=>[r.id,r])));if(results.some((r,i)=>r!==result.results[i]))result={...result,results,resolveRedundantMembers:true,classified:results.filter(r=>r.status==='classified').length,reviewCount:results.filter(r=>r.status==='review').length,excluded:results.filter(r=>r.status==='excluded').length};}
-}await saveJSON(extractionDirectory,'classification-report.json',result);return result;
+}await saveJSON(extractionDirectory,'classification-report.json',result);return {classification:result,inspection};
 }
+export async function classifyRecoveryTrial(plan,dir,extractionDirectory,options={}){return (await inspectAndClassifyRecoveryTrial(plan,dir,extractionDirectory,options)).classification;}
 export async function planRecoveryDestinations(plan,dir,extractionDirectory,record,options={}){
  const report=await classifyRecoveryTrial(plan,dir,extractionDirectory,{...options,catalogue:record});
  const {planFileDestinations}=await import('./file-destinations.mjs');

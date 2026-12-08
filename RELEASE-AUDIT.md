@@ -136,3 +136,24 @@ Retained extraction reuse binds a current inspected archive ID and SHA-256 to th
 - Synthetic binary meshes verify reordered facets, changed winding, changed coordinates, malformed inputs and no automatic deletion. Filesystem diagnostics recheck fingerprints and preserve both files when changed. Bulk review choice rejects absent independent CRC evidence and contradictory scale.
 - Filesystem tests exercise changed-plan extraction reuse and tampered retained members, archive inspection cache and altered same-length bytes, planning reuse and restored mtime, and a changed permanent file rejected before coverage-only publication. Existing publication/management/cleanup tests remain enabled.
 - 643 tests passed (634 retained, nine new); runtime JS syntax checks and ZIP integrity verified. Linux Node 22.16.0 experimental TypeScript support, not a native Windows installer test. No physical supplier STL bytes or Windows benchmark available. Full end-to-end live acceptance is still required. No remote Git mutation or actual user-library deletion occurred.
+
+
+# v1.0.10 — completed-recovery performance audit
+
+The v1.0.9 live report confirms a completed bundle, 677 permanent files (669 reused, eight copied), no review reasons, and successful reuse of download and extraction content. Queue wall time 4,054,218 ms; routine commit 1,950,778 ms; diagnostic cleanup 1,405,274 ms. The main cleanup receipt reported zero bytes but the diagnostic receipt reported 773 deleted files and 25,612,062,066 bytes. Older plan-mismatched staging directories were retained. These results motivate the targeted runtime changes in the v1.0.10 release notes.
+
+## Verification workload and preservation
+
+| Operation | v1.0.9 | v1.0.10 |
+|---|---|---|
+| Identical permanent destination within per-row publication | Two fresh hashes | One fresh hash after synced file-start event; preflight and final passes unchanged |
+| Apply management transaction | Three full permanent verification passes | Two, before reservation and before writes |
+| Cleanup preparation | Two full permanent verification passes | One private fresh journal-bound pass, shared between read-only proofs |
+| Locate cleanup execution receipt within apply | Full permanent baseline plus receipt lookup | Read-only receipt lookup; actual apply still verifies independent baseline |
+| Diagnostic archive audit | Two inspections | One inspected classification result; fresh independent member hashes and final archive SHA-256 retained |
+| Diagnostic per-deletion queue guard | Full queue and review history rebuild | Full guard at trial boundaries, scoped session/catalogue guard and exact management hashes before each removal |
+| Diagnostic permanent replacement changes during deletion | Final independent permanent check | Same final check plus fresh pre-deletion replacement proof and per-candidate change detector |
+
+No persistent metadata-only verification is introduced. Read-only handoffs never escape into durable approval authority. All old review and publication fixtures are retained; source classification, aliases, coverage policy, manual review, geometry comparison, destination planning, duplicate semantics and recovery integration have not changed. `download-recovery.mjs` exposes the existing inspected classification result to the diagnostic audit, retaining its original classification wrapper and logic. The receipt schemas and existing recovery and cleanup journal formats are unchanged. Historical plan-mismatched staging remains out of scope.
+
+New tests: permanent verification count in cleanup preparation and management apply; diagnostic single archive inspection and actual member verification; step guard interruption and resume; management-document mutation; changed remaining archive; changed permanent replacement during deletion; combined cleanup-byte summary. All 651 tests passed. Node 22.16.0 on Linux with `NODE_OPTIONS=--experimental-strip-types node --test --test-concurrency=4 tests/*.test.ts`. No live Windows packaging or timing verification; actual speed depends on storage, antivirus and archive structure. Operation-count tests demonstrate removal of specific redundant work, not a universal timing guarantee.

@@ -1,3 +1,22 @@
+# Loot Studios Library Manager 1.0.10
+
+## Publication and cleanup performance / safety release
+
+Based on the unchanged v1.0.9 source package and the owner's successful Arthurian Collapse report (`0001-49948fc5-61cb-4ef7-9a7d-3e2b24d0490a.json`). The recorded recovery took 67m 34s; publication through routine cleanup took 32m 31s and the diagnostic cleanup took 23m 25s. 669 permanent placements were reused, eight added, and 773 diagnostic payloads (25,612,062,066 bytes) removed. No new download was needed.
+
+- Reused permanent destinations are freshly checked in preflight, per-file verification and the final whole-plan verification, but no longer receive two identical hashes inside the per-file verification step. New-file copy, sync, no-overwrite and fresh source/destination verification remain unchanged.
+- Management application verifies the approved proposal before reservation and independently verifies the journal and permanent files again before writing; removes a third full scan immediately after reservation. Exact record and management-input byte hashes, manifest checks, durable transaction and resume checks remain mandatory.
+- The journal-bound cleanup preview and permanent baseline share one freshly verified permanent-file pass within a private read-only call. Actual cleanup and resumed cleanup still independently verify the permanent baseline. An initial ready-receipt lookup no longer triggers an otherwise redundant full scan.
+- Diagnostic audit uses the archive inspection already performed in its classification call, instead of listing/testing each archive twice. Every archive member is still independently streamed and checked against the replacement SHA-256, and the original archive fingerprint is checked again before deletion.
+- Full routine queue/processing-review guards run at diagnostic trial boundaries. Every deletion continues to check session/settings/catalogue, active transaction status, exact current management-document hashes, and candidate SHA-256. Management hash-only checks no longer parse unchanged JSON documents unnecessarily. Other diagnostic callers retain the existing full guard unless they explicitly supply an internal step guard.
+- Diagnostic permanent replacements are freshly hashed before deletion, with an additional file-identity/size/change-time guard before each corresponding removal. If identity metadata is unavailable, hash the replacement again. Changed replacement files withhold the remaining supplier archive. A full independent permanent baseline check remains at the end. File metadata is never accepted as the initial content proof or a substitute for archive-member verification.
+- Routine/diagnostic cleanup now omit CRC calculations where only SHA-256 is consumed. Extraction and archive-member CRC evidence are unchanged. Queue bytes-removed summaries include the diagnostic cleanup receipt rather than displaying zero for a successful diagnostic sweep.
+- Historical staging plans that cannot be bound to the verified current catalogue remain retained. No additional deletion authority, recursive removal, geometry-based deletion, or supplier plan/classification/destination policy changes.
+
+Verification: 651/651 tests on Linux Node 22.16.0 with experimental TypeScript stripping (643 existing + 8 new). Targeted tests count fresh verification passes, check single diagnostic archive inspection, verify unchanged approval/placement outcomes, interruption/resume, changed management/source/permanent content retention, and byte reporting. All existing historical report replays remain unchanged and passed. No Windows installer or live hardware performance test was run; the speedup and absence of a performance regression on real hardware are not yet established. See RELEASE-AUDIT.md.
+
+---
+
 # Loot Studios Library Manager 1.0.9
 
 ## Recovery performance, review choices and conservative mesh diagnostics

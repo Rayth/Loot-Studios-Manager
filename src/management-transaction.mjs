@@ -2,7 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {join,dirname} from 'node:path';
 import {lstat,realpath,mkdir,readFile,open,rename,link,unlink} from 'node:fs/promises';
 import {inspectManagementRecord,readLegacyReconciliationInputs} from './publication-records.mjs';
-import {reconciliationProposal,previewManagementReconciliation} from './management-reconciliation.mjs';
+import {reconciliationProposal,validateManagementPreview} from './management-reconciliation.mjs';
 const names=['inventory.json','processing-queue.json','missing-content-register.json'];
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const json=x=>JSON.stringify(x,null,2)+'\n';
@@ -19,11 +19,12 @@ async function atomicWrite(p,b,before,after){await directory(dirname(p));if(awai
 function documents(evidence,inputs,catalogue){const out={};const proposal=reconciliationProposal(evidence,inputs,catalogue,out);return {proposal:{...proposal,previewSHA256:hash(JSON.stringify(proposal))},out};}
 // A fixed active directory is an exclusive, persistent transaction reservation. Before READY, no legacy writes occur.
 export async function applyManagementReconciliation(recordPath,options,catalogue,approvedPreviewSHA256){
- const preview=await previewManagementReconciliation(recordPath,options,catalogue);if(preview.previewSHA256!==approvedPreviewSHA256)throw Error('Reconciliation preview changed; approve a fresh preview.');
+ const evidence=await inspectManagementRecord(recordPath,options),inputs=await readLegacyReconciliationInputs(options.libraryRoot),{proposal,out}=documents(evidence,inputs,catalogue);const {previewSHA256:unused,...body}=proposal;const preview=await validateManagementPreview(body,inputs,options);if(preview.previewSHA256!==approvedPreviewSHA256)throw Error('Reconciliation preview changed; approve a fresh preview.');
  const txRoot=await roots(options.libraryRoot,true),active=activeTransactionPath(options.libraryRoot);try{await mkdir(active);}catch(e){if(e.code==='EEXIST')throw Error('An active management transaction exists. Resume it before applying another.');throw e;}
  // Keep incomplete preparation for inspection rather than silently clearing a reservation.
- const evidence=await inspectManagementRecord(recordPath,options),inputs=await readLegacyReconciliationInputs(options.libraryRoot),{proposal,out}=documents(evidence,inputs,catalogue);
- if(proposal.previewSHA256!==approvedPreviewSHA256)throw Error('Reconciliation inputs changed after reservation; no legacy writes. Inspect Active transaction.');
+ // Recheck the exact record bytes after reservation. The independent resume
+ // path still verifies the journal and every permanent file before any writes.
+ if(hash(await bytes(recordPath))!==evidence.recordSHA256||proposal.previewSHA256!==approvedPreviewSHA256)throw Error('Reconciliation inputs changed after reservation; no legacy writes. Inspect Active transaction.');
  const mg=join(options.libraryRoot,'Loot Studios','_Management');const manifestDir=dirname(proposal.manifest.path);await directory(manifestDir,true);
  const previousManifest=await bytes(proposal.manifest.path,true),manifestBefore=proposal.incrementalPrior?.manifestSHA256??null;if(await bytes(proposal.legacyManifestPath,true)!==null||digest(previousManifest)!==manifestBefore)throw Error('Manifest appeared or changed during preparation. No legacy writes.');if(previousManifest!==null)await durable(join(active,'manifest.before'),previousManifest);
  const descriptors=[];for(const name of names){const b=await bytes(join(mg,name));if(hash(b)!==inputs[name].sha256)throw Error('Management inputs changed during preparation.');const next=Buffer.from(json(out.documents[name]));await durable(join(active,name+'.before'),b);await durable(join(active,name+'.after'),next);descriptors.push({name,before:hash(b),after:hash(next)});}

@@ -1,4 +1,4 @@
-# Loot Studios Library Manager — 1.0.9
+# Loot Studios Library Manager — 1.0.10
 
 Independent Windows desktop application for downloading, verifying and organising bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios. The visual Library browser is reserved for a future release; this release covers library management and downloads.
 
@@ -19,9 +19,9 @@ npm test
 npm run dist:win
 ```
 
-The expected installer is `release\Loot-Studios-Library-Manager-1.0.9-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
+The expected installer is `release\Loot-Studios-Library-Manager-1.0.10-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
 
-This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR remains disabled for 1.0.9 after packaging review: the accepted RC2 uses direct TypeScript imports, local file-URL IPC sender validation and a disk-based preload/UI layout. ASAR may support these, but switching to it requires a separate packaged Windows compatibility test. Retaining the accepted layout avoids an untested runtime change; ASAR is not a security boundary. The app's existing per-user data path and supplier session partition are intentionally unchanged.
+This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR remains disabled for 1.0.10 after packaging review: the accepted RC2 uses direct TypeScript imports, local file-URL IPC sender validation and a disk-based preload/UI layout. ASAR may support these, but switching to it requires a separate packaged Windows compatibility test. Retaining the accepted layout avoids an untested runtime change; ASAR is not a security boundary. The app's existing per-user data path and supplier session partition are intentionally unchanged.
 
 ## Using the application
 
@@ -40,7 +40,7 @@ This package is source, not a prebuilt installer. The build is unsigned unless a
 - The exact supplier empty-folder placeholder is accounted for and excluded. Other integrity-verified zero-byte archive members are withheld (never counted as printable coverage or deleted), without stopping safe publication of unrelated files. Invalid fingerprints still fail closed.
 - Exact embedded copies of verified official images and PDFs are deduplicated using verified size, SHA-256 and placement. Corroborated distinct FDM renders are retained alongside the primary reference image. Unidentified assets are retained for optional recovery.
 - Review shows withheld files and their actual reasons, independently of editable classification decisions.
-- To recover a partially published bundle, keep its staging and permanent data, install 1.0.9 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
+- To recover a partially published bundle, keep its staging and permanent data, install 1.0.10 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
 
 ## Data and uninstall
 
@@ -48,7 +48,7 @@ The library contains organised models, covers, supplementary files, management r
 
 ## Final installer smoke test
 
-- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.9`.
+- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.10`.
 - Confirm previous settings, saved catalogue and session persist. Test a new library only after backing up or selecting a separate root. Confirm a complete bundle download and safe partial publication/recovery on Windows.
 - Confirm advanced diagnostics hidden by default for new installs, normal scan and download statuses, Update, Review, and safe cleanup.
 - Close and reopen. Uninstall via Windows Settings, verify the selected library and its management records remain intact, then reinstall and verify retained preferences and library state.
@@ -56,7 +56,7 @@ The library contains organised models, covers, supplementary files, management r
 
 ## Release build security and reproducibility
 
-Use the existing accepted RC2 `package-lock.json` when upgrading the source. `npm install --include=dev` updates the root version in the lockfile; review any dependency changes before building. Keep the resulting lockfile and use `npm ci --include=dev` for subsequent builds. This source package does not include a generated lockfile or preinstalled dependencies.
+The supplied `package-lock.json` is synchronized to the source version. No dependency upgrades are included in v1.0.10. Retain the lockfile and use `npm ci --include=dev` if installing dependencies afresh. The source package does not include preinstalled dependencies.
 
 The accepted RC1 build reported zero production npm audit findings, and the reported `tar`, `glob` and `minimatch` advisories affected the packaging toolchain. No forced dependency downgrade or major-version override is included. These build-time vulnerabilities remain open; use trusted build inputs in a controlled build environment. Run `npm audit` and `npm audit --omit=dev` for the actual stable build. A clean npm production audit does not assess the bundled Electron runtime. Verify the unpacked application contains no development dependencies or private test fixtures before distribution.
 
@@ -72,3 +72,8 @@ If the supplier and archive evidence do not specify a scale, the application sto
 ### v1.0.9 recovery review
 
 Keep the existing library, staging and app data. Use **Review → Resolve files** before retrying Arthurian Collapse. Verified bulk-only FDM variants can now appear in model choices when independently corroborated. Inspect the STL comparison and confirm the model, material, scale, variant and filename alias; save the selected decisions. Different STL exports are preserved separately, even if exact triangle comparison matches. Geometry diagnostics are limited to supported verified binary STL files; they never authorize deletion. Recover/Retry reuses compatible verified extraction members and same-run planning work where safe, but final SHA-256 checks and cleanup evidence remain mandatory. See RELEASE-AUDIT.md for limitations and regression evidence.
+
+
+### v1.0.10 publication and cleanup performance
+
+Upgrade over the existing source without resetting the library or staging. Fresh SHA-256 verification, member coverage, durable intent/transaction and resume checks remain mandatory; historical plan-mismatched content stays retained. Recovery no longer repeats certain redundant verification scans, archive listings and full queue checks during diagnostic cleanup. See RELEASE-NOTES.md and RELEASE-AUDIT.md for measured verification-call reductions and limitations. Do not reprocess a completed bundle solely to benchmark recovery.

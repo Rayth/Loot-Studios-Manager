@@ -49,13 +49,14 @@ export async function verifyLegalResources({projectRoot,must,entries,extract}){
 }
 // Compare shipped third-party notices byte-for-byte with the build inputs, not
 // just their presence. NSIS stub/plugin licences require a separate review.
-export const nsisCoreNotice={input:'legal/nsis/NSIS-3.04-COPYING.txt',path:'resources/legal/nsis/NSIS-3.04-COPYING.txt',sha256:'3c8de989f6504d52f5f8dfafedb6668cd47201f5d01f1319570727c091425dd6'};
-export async function verifyNsisCoreNotice({projectRoot,must}){
- const expected=await hashFile(join(projectRoot,nsisCoreNotice.input));
- const actual=must(nsisCoreNotice.path);
- if(expected.sha256!==nsisCoreNotice.sha256||actual.sha256!==expected.sha256||actual.size!==expected.size)throw Error('NSIS core notice mismatch.');
- return {path:nsisCoreNotice.path,...expected};
+// Exact bytes from NSIS-Dev/nsis tag v312, COPYING (Git blob 2eb41cc7dae4348be02a1b26b5b308b46f1f94d2).
+// The upstream nsis@1.2.1 combine script copies that file to its root LICENSE.
+export const nsisCoreNotice={path:'resources/legal/nsis/NSIS-3.12-COPYING.txt',size:15488,sha256:'6cc665347be5c84b76bf0fd6f85fbb0c33261e89b3408aa3e3e55dbe95e12d89'};
+export function assertNsisCoreNotice(actual){
+ if(actual.size!==nsisCoreNotice.size||actual.sha256!==nsisCoreNotice.sha256)throw Error('NSIS core notice mismatch.');
+ return {path:nsisCoreNotice.path,size:actual.size,sha256:actual.sha256};
 }
+export async function verifyNsisCoreNotice({must}){return assertNsisCoreNotice(must(nsisCoreNotice.path));}
 export async function verifyThirdPartyNotices({projectRoot,must}){
  const inputs=[
   ['node_modules/electron/dist/LICENSE','LICENSE.electron.txt'],

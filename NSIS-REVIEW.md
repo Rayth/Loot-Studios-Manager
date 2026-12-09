@@ -1,6 +1,6 @@
 # Stage 6B — NSIS redistribution evidence review
 
-Status: **open**, not legal approval. The maintainer confirmed routine v1.0.20 Windows acceptance. The extended tests and actual binary review still require evidence from Windows. The installer and application were not changed in this tooling update.
+Status: **Open — legacy binary provenance verified; modern NSIS 3.12 migration candidate; exact plug-in redistribution obligations outstanding.** See the latest section below for current instructions; earlier sections are historical.
 
 ## Upstream toolset identification
 
@@ -84,3 +84,27 @@ Sources reviewed 2026-12-09:
 ### Additional installer security release blocker
 
 The evidence proves NSIS 3.04, not a current compiler. NVD CVE-2025-43715 (https://nvd.nist.gov/vuln/detail/CVE-2025-43715) affects NSIS before 3.11 under particular elevated installation conditions. Per-user/no-elevation policy reduces exposure to the described SYSTEM installation scenario, but does not constitute proof that the distributed installer is safe or that its legacy NSIS stub was patched. No exploit test is requested or performed. Before public distribution, select a supported patched toolset and resolve the component provenance/legal requirements (prefer one with exact notices and source), inspect the new candidate, re-run the full hosted and relevant desktop acceptance, and keep the dependency audit gate. Do not publish the legacy candidate simply because native tests passed. This remains an explicit Stage 6B release blocker independent of the npm dependency audit and signing. Stage 6C remains on hold.
+
+## 2026-12-09 — Interrupted upgrade accepted; modern toolset migration candidate
+
+This section supersedes the earlier legacy-toolset operating instructions above; the preceding sections are historical evidence, not the current toolset configuration.
+
+Reviewed run 48383270717, source `d93de0fa1335abb4ab2dfe7c6779b2554445b3d4`: both hosted jobs succeeded. The uploaded production manifest, installer safety report, NSIS report and SHA256SUMS identify the same 125,191,115-byte installer (`c0c8ec881d704b7272e02632275b37819d0ec91c88cc94249d9bfb5c320f169b`). 21 hosted cases passed, none failed, two were not run (historical upgrade and standard-user token). All three required interrupted-upgrade cases passed, plus fresh interruption. Seven legal records were verified. The legacy compiler reported v3.04; the exact core COPYING matched. All seven outer and six inner embedded DLL instances matched a single cached x86 Unicode candidate; the elevate helper also matched. No collector errors. These results establish the tested candidate's provenance and safety scenarios, not licence approval or patched-toolset acceptance.
+
+The new candidate pins `build.toolsets.nsis` to `1.2.1`, the modern unified NSIS 3.12 bundle explicitly supported by locked electron-builder/app-builder-lib 26.18.0. No npm dependency changes or custom toolset URLs. NSIS 3.12 is outside the affected range of CVE-2025-43715 (before 3.11); it also addresses CVE-2026-42171 (before 3.12). The modern installer must still be built and inspected before marking the security migration accepted.
+
+- Upstream archive `nsis-bundle-3.12.tar.gz`, SHA-256 `56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4`, as pinned by the exact locked builder. Cache path `<electron-builder cache>/nsis@1.2.1/`; the archive and exactly one extracted `nsis-bundle-3.12-<suffix>` directory must be present. The build resolves the builder's own `makensis.cmd` entrypoint, checks its location and actual `windows/makensis.exe` version, rejects overrides, and verifies the archive hash. Cached content is not independently re-extracted; a trusted build environment/fresh hosted cache is required. Ambiguous cache paths are refused, not deleted.
+- NSIS source tag `v312` COPYING, Git blob `2eb41cc7dae4348be02a1b26b5b308b46f1f94d2`, 15,488 bytes, SHA-256 `6cc665347be5c84b76bf0fd6f85fbb0c33261e89b3408aa3e3e55dbe95e12d89`, obtained from the exact upstream file bytes. The unified bundle's build script copies this to its root `LICENSE`. `afterPack` checks that pinned hash/size and copies the unchanged file to `resources/legal/nsis/NSIS-3.12-COPYING.txt` before generating the payload allowlist. The release verifier checks the same hash and size. The old notice is retained in the source archive as historical evidence, not shipped as the current notice. Its exact former installed path remains allowed for safe upgrades; no wildcard or new deletion permissions outside the known payload are introduced.
+- The collector now inspects the modern Windows bundle (not the obsolete legacy cache), queries `windows/makensis.exe` rather than the unused duplicate `Bin` executable, records archive hash, compiler, root metadata, Windows file hashes, core notice and embedded outer/nested plug-ins, and matches any shipped elevate helper to the new cache. Its report stays `requires-manual-licence-review`; collection is advisory in the hosted workflow, so inspect `errors` separately even if the workflow is green.
+
+Modern component source inputs identified in the tagged upstream build scripts: StdUtils 1.14 (2018-10-27 archive); UAC.zip; WinShell.zip; nsis7z 19.00; elevate 1.3.0 built from source with upstream build adjustments. The modern tag has checksum pins for these archives. It does **not** establish that all their implementation licence and source obligations are met. In particular, the WinShell redistribution terms remain unresolved, and the 7-Zip 26.06 source shipped with the application does not cover the nsis7z 19.00 plug-in. Obtain the exact component sources, copyright and licence texts and any required corresponding source/build/relinking material or replace components with reviewed alternatives. Recheck actual embedded plug-in set and hashes from new evidence before deciding which exact components are distributed; do not assume the old set is identical. Do not publish or approve Stage 6C yet.
+
+Tagged upstream references:
+- https://github.com/electron-userland/electron-builder/blob/electron-builder%4026.18.0/packages/app-builder-lib/src/toolsets/windows.ts
+- https://github.com/electron-userland/electron-builder-binaries/blob/nsis%401.2.1/packages/nsis/CHANGELOG.md
+- https://github.com/electron-userland/electron-builder-binaries/blob/nsis%401.2.1/packages/nsis/assets/nsis-windows.sh
+- https://github.com/electron-userland/electron-builder-binaries/blob/nsis%401.2.1/packages/nsis/assets/nsis-combine.sh
+- https://github.com/electron-userland/electron-builder-binaries/blob/nsis%401.2.1/packages/nsis/assets/nsis-elevate.sh
+- https://github.com/NSIS-Dev/nsis/blob/v312/COPYING
+- https://security-tracker.debian.org/tracker/CVE-2025-43715
+- https://security-tracker.debian.org/tracker/CVE-2026-42171

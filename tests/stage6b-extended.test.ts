@@ -19,6 +19,6 @@ test('sandbox preparation rejects installer bytes different from release evidenc
 test('native safety harness refuses ordinary host execution and explicitly reports untested scenarios',()=>{
  const s=read('scripts/installer-safety-guest.ps1');assert.match(s,/WDAGUtilityAccount/);assert.match(s,/Refusing to run outside/);assert.match(s,/Expected safety refusal \(2\)/);assert.match(s,/Hash-At/);assert.match(s,/Test-Case 'interrupted-upgrade'/);assert.match(s,/Not-Run 'symbolic-link-specific'/);assert.doesNotMatch(s,/Remove-Item[^\n]*-Recurse/i);
 });
-test('NSIS evidence collection identifies pinned legacy toolsets and never marks licensing approved',()=>{
- assert.deepEqual(expectedBundles,['nsis-3.0.4.1','nsis-resources-3.4.1']);for(const x of ['COPYING','License.txt','StdUtils.dll','makensis.exe','source.7z','README.md'])assert.ok(relevantToolFile(x),x);assert.equal(relevantToolFile('unrelated.png'),false);const s=read('scripts/collect-nsis-evidence.mjs');assert.match(s,/requires-manual-licence-review/);assert.match(s,/Installer does not match verified production evidence/);assert.match(s,/ELECTRON_BUILDER_NSIS_RESOURCES_DIR/);
+test('NSIS evidence collection identifies pinned modern toolset and never marks licensing approved',()=>{
+ assert.deepEqual(expectedBundles,['nsis@1.2.1']);for(const x of ['COPYING','License.txt','StdUtils.dll','makensis.exe','source.7z','README.md'])assert.ok(relevantToolFile(x),x);assert.equal(relevantToolFile('unrelated.png'),false);const s=read('scripts/collect-nsis-evidence.mjs');assert.match(s,/requires-manual-licence-review/);assert.match(s,/Installer does not match verified production evidence/);assert.match(s,/nsisOverrides/);
 });

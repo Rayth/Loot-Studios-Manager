@@ -1,0 +1,47 @@
+// Pin the modern toolset supported by the locked electron-builder 26.18.0.
+// This module runs only in build tooling, never in the installed application.
+import {createRequire} from 'node:module';
+import {spawnSync} from 'node:child_process';
+import {lstat,readFile,realpath,readdir} from 'node:fs/promises';
+import {join,dirname,resolve,basename} from 'node:path';
+import {hashFile} from './verify-release.mjs';
+export const nsisToolset=Object.freeze({version:'1.2.1',compilerVersion:'3.12',builderVersion:'26.18.0',label:'nsis@1.2.1',archive:'nsis-bundle-3.12.tar.gz',archiveSha256:'56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4',compiler:'windows/makensis.exe',notice:'LICENSE'});
+export const nsisOverrides=['ELECTRON_BUILDER_NSIS_DIR','ELECTRON_BUILDER_NSIS_RESOURCES_DIR','CUSTOM_NSIS_RESOURCES'];
+export function assertNsisConfiguration(pkg,lock,env=process.env){
+ if(pkg.build?.toolsets?.nsis!==nsisToolset.version||lock.packages?.['node_modules/electron-builder']?.version!==nsisToolset.builderVersion||lock.packages?.['node_modules/app-builder-lib']?.version!==nsisToolset.builderVersion)throw Error('Unreviewed NSIS toolset or electron-builder version.');
+ if(nsisOverrides.some(k=>env[k])||pkg.build.nsis?.customNsisBinary||pkg.build.nsis?.customNsisResources)throw Error('Custom NSIS toolset override refused.');
+}
+export function assertCompilerVersion(version){if(!/^v?3\.12(?:$|[ .+_-])/.test(version))throw Error(`Unexpected NSIS compiler version: ${version}`);}
+export async function canonicalDirectory(dir){const st=await lstat(dir);if(!st.isDirectory()||st.isSymbolicLink()||(await realpath(dir)).toLowerCase()!==resolve(dir).toLowerCase())throw Error('Unsafe NSIS toolset directory.');}
+// The v26.18.0 downloader stores the archive next to its extracted folder,
+// under the release name. Check the exact archive hash even on cache hits.
+export async function validateCachedNsis(cache){
+ const parent=join(cache,nsisToolset.label);await canonicalDirectory(parent);
+ const archive=await hashFile(join(parent,nsisToolset.archive));
+ if(archive.sha256!==nsisToolset.archiveSha256)throw Error('NSIS archive SHA-256 mismatch.');
+ const candidates=(await readdir(parent,{withFileTypes:true})).filter(e=>/^nsis-bundle-3\.12-[a-z0-9]{5}$/.test(e.name));
+ if(candidates.length!==1||!candidates[0].isDirectory()||candidates[0].isSymbolicLink())throw Error(`Expected one canonical NSIS extraction; found ${candidates.length}.`);
+ const bundle=join(parent,candidates[0].name);await canonicalDirectory(bundle);await canonicalDirectory(join(bundle,'windows'));
+ await hashFile(join(bundle,'makensis.cmd'));await hashFile(join(bundle,nsisToolset.compiler));await hashFile(join(bundle,nsisToolset.notice));
+ return {bundle,archive};
+}
+export async function resolvePinnedNsis({projectRoot,download=false,cache}={}){
+ const pkg=JSON.parse(await readFile(join(projectRoot,'package.json'),'utf8'));const lock=JSON.parse(await readFile(join(projectRoot,'package-lock.json'),'utf8'));
+ assertNsisConfiguration(pkg,lock);
+ const require=createRequire(join(projectRoot,'package.json'));
+ const {getCacheDirectory}=require('app-builder-lib/out/util/electronGet.js');
+ const selectedCache=cache??getCacheDirectory({allowEnvVarOverride:true});
+ let entrypoint;
+ if(download){
+  const {getMakeNsisPath}=require('app-builder-lib/out/toolsets/windows.js');
+  entrypoint=(await getMakeNsisPath(nsisToolset.version)).path;
+ }
+ const result=await validateCachedNsis(selectedCache);
+ if(entrypoint&&(basename(entrypoint).toLowerCase()!=='makensis.cmd'||resolve(dirname(entrypoint)).toLowerCase()!==resolve(result.bundle).toLowerCase()))throw Error('NSIS compiler entrypoint does not match pinned cache.');
+ if(download){
+  const r=spawnSync(join(result.bundle,nsisToolset.compiler),['/VERSION'],{encoding:'utf8',windowsHide:true,shell:false,timeout:120000,env:{...process.env,NSISDIR:join(result.bundle,'windows')}});
+  if(r.error||r.status!==0)throw Error(`NSIS compiler version check failed: ${r.error?.message??r.status}`);
+  assertCompilerVersion(r.stdout.trim());
+ }
+ return result;
+}

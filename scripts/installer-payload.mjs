@@ -1,11 +1,13 @@
 // Generate a narrow, build-specific allowlist from electron-builder's actual unpacked payload.
 // Never use this list as permission to delete arbitrary contents of a directory.
-import {inventory} from './verify-release.mjs';
-import {mkdir,writeFile,lstat} from 'node:fs/promises';
+import {inventory,hashFile,nsisCoreNotice,assertNsisCoreNotice} from './verify-release.mjs';
+import {resolvePinnedNsis,nsisToolset,canonicalDirectory} from './nsis-toolset.mjs';
+import {mkdir,writeFile,lstat,copyFile} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
+import {constants} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
-const optionalFiles=['uninstallerIcon.ico','resources/elevate.exe','resources/package-type'];
+const optionalFiles=['uninstallerIcon.ico','resources/elevate.exe','resources/package-type','resources/legal/nsis/NSIS-3.04-COPYING.txt'];
 export function payloadPolicy(paths){
  const files=new Set(),dirs=new Set(['']);const seen=new Set();
  for(const path of [...paths,...optionalFiles]){
@@ -27,6 +29,13 @@ export function renderPayloadInclude(policy){
 }
 export async function afterPack(context){
  if(context.electronPlatformName!=='win32')throw Error('Only Windows installer payloads are supported.');
+ // Install the modern core notice before generating the exact payload policy.
+ // Keep only the old notice's exact path in the policy for safe upgrades.
+ const {bundle}=await resolvePinnedNsis({projectRoot:root,download:true});
+ const source=join(bundle,nsisToolset.notice);assertNsisCoreNotice(await hashFile(source));
+ const destination=join(context.appOutDir,nsisCoreNotice.path);
+ await mkdir(dirname(destination),{recursive:true});await canonicalDirectory(dirname(destination));
+ await copyFile(source,destination,constants.COPYFILE_EXCL);assertNsisCoreNotice(await hashFile(destination));
  const rows=await inventory(context.appOutDir);const policy=payloadPolicy(rows.map(r=>r.path));
  const include=join(root,'assets','stage6b-payload.generated.nsh');
  const evidence=join(root,'.build-cache','stage6b');await mkdir(evidence,{recursive:true});

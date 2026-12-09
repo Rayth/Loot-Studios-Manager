@@ -1,3 +1,4 @@
+import {checkStorageAvailability,validateStorageLocations,inspectStorageDirectory,resolveProtectedStoragePaths} from '../src/storage-policy.mjs';
 import {readSupportReport,saveSupportReport} from '../src/support-report.mjs';
 import {withLibraryLock} from '../src/library-operation-lock.mjs';
 import {assertEvidenceBounds} from '../src/evidence-limits.mjs';
@@ -47,7 +48,7 @@ import { app, BrowserWindow, session, ipcMain, dialog, Menu, Notification } from
 import { existsSync, statSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, basename, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { settingsDirectory, loadSettings, saveSettings, normalizeRoot, validateSettings } from '../src/settings.mjs';
+import { settingsDirectory, loadSettings, saveSettings, inspectSettings } from '../src/settings.mjs';
 import { SUPPLIER_HOME, SUPPLIER_PARTITION, allowedSupplierNavigation, publicPage } from '../src/browser-policy.mjs';
 import { AUTH_PROBE, classifyAuth, awaitRoutineConnection } from '../src/auth-status.mjs';
 import { catalogueScript, bundleScript, bundleUrl, classificationFilters } from '../src/supplier-catalogue.mjs';
@@ -73,7 +74,17 @@ if(!app.requestSingleInstanceLock()) { app.quit(); } else {
 }
 function assertDashboard(event){if(!dashboard||event.sender!==dashboard.webContents||event.senderFrame?.url!==pathToFileURL(uiFile).href||event.senderFrame!==dashboard.webContents.mainFrame)throw new Error('Untrusted IPC sender.');}
 let privilegedRequest=false;
-function handle(channel,fn){ipcMain.handle(channel,async(event,...args)=>{assertDashboard(event);validateIpcArguments(channel,args);if(activeBatch&&!ipcQueueControl(channel))throw Error('Queue processing is active. Pause or stop it before using other tools.');if(ipcReadOnly(channel)||ipcQueueControl(channel))return fn(...args);if(privilegedRequest)throw Error('Another application operation is active.');privilegedRequest=true;try{const settings=channel.startsWith('catalogue:')?loadSettings():null;return settings?await withLibraryLock(settings.libraryRoot,()=>fn(...args)):await fn(...args);}finally{privilegedRequest=false;}});}
+function handle(channel,fn){ipcMain.handle(channel,async(event,...args)=>{assertDashboard(event);validateIpcArguments(channel,args);if(activeBatch&&!ipcQueueControl(channel))throw Error('Queue processing is active. Pause or stop it before using other tools.');if(ipcQueueControl(channel))return fn(...args);if(ipcReadOnly(channel)){if(channel.startsWith('catalogue:')){const settings=loadSettings();if(settings)await assertStorageReady(settings);}return fn(...args);}if(privilegedRequest)throw Error('Another application operation is active.');privilegedRequest=true;try{const settings=channel.startsWith('catalogue:')?loadSettings():null;if(settings)await assertStorageReady(settings);return settings?await withLibraryLock(settings.libraryRoot,()=>fn(...args)):await fn(...args);}finally{privilegedRequest=false;}});}
+
+function protectedStoragePaths(){return resolveProtectedStoragePaths([app.getPath('userData'),app.isPackaged?dirname(app.getPath('exe')):app.getAppPath()]);}
+async function assertStorageReady(settings){validateStorageLocations(settings,await protectedStoragePaths());await checkStorageAvailability(settings);}
+async function dashboardSettings(){
+ const result=inspectSettings();
+ if(result.state==='invalid')return {recoveryRequired:true,storageIssue:'Saved settings are invalid. Select your existing library and download folders, then save. The original settings file will be backed up.'};
+ if(result.state==='unreadable')return {recoveryRequired:true,storageIssue:'Saved settings cannot be read safely. Check access to the application data folder and restart; the original file will not be replaced if unsafe.'};
+ if(!result.settings)return null;
+ try{await assertStorageReady(result.settings);return result.settings;}catch(e){return {...result.settings,storageIssue:e.message};}
+}
 
 function browserState(){return {created:!!browser&&!browser.isDestroyed(),visible:!!browser&&!browser.isDestroyed()&&browser.isVisible(),loading:!!browser&&!browser.isDestroyed()&&browser.webContents.isLoading(),page:browser&&!browser.isDestroyed()?publicPage(browser.webContents.getURL()):'Not opened',notice,busy:busy||!!activeBatch,auth,batch:activeBatch?{paused:activeBatch.paused,stopping:activeBatch.stopped,index:activeBatch.index,total:activeBatch.total,title:activeBatch.title}:null};}
 const statePublisher=createStatePublisher(browserState,state=>{if(!quitting&&dashboard&&!dashboard.isDestroyed()&&!dashboard.webContents.isDestroyed())dashboard.webContents.send('browser:state',state);});
@@ -835,7 +846,8 @@ function classificationRows(){const settings=loadSettings();if(!settings)return 
 
 async function start(){
  Menu.setApplicationMenu(null);
- const startupSettings=loadSettings();
+ const startupState=await dashboardSettings();
+ const startupSettings=startupState&&!startupState.storageIssue?startupState:null;
  if(startupSettings&&existsSync(join(activeTransactionPath(startupSettings.libraryRoot),'catalogue-ready.json')))try{await withLibraryLock(startupSettings.libraryRoot,()=>resumeCatalogueEnrollment(startupSettings.libraryRoot));}catch(e){notice='Catalogue management recovery needs review: '+e.message;}
  supplierSession=session.fromPartition(SUPPLIER_PARTITION);
  supplierSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));supplierSession.setPermissionCheckHandler(()=>false);
@@ -856,9 +868,9 @@ async function start(){
   return {saved:true};
  });
  handle('app:version',()=>app.getVersion());
- handle('settings:get',()=>loadSettings());
+ handle('settings:get',dashboardSettings);
  handle('settings:choose',async()=>{const r=await dialog.showOpenDialog(dashboard,{properties:['openDirectory','createDirectory']});return r.canceled?null:r.filePaths[0];});
- handle('settings:save',async(value)=>{if(busy||activeBatch)throw new Error('Wait for the current browser operation to finish.');reviewedPlan=null;const root=normalizeRoot(value?.libraryRoot);if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Select an existing library directory.');const validated=validateSettings(value);await ensureStorageDirectory(validated.libraryRoot);await ensureStorageDirectory(validated.downloadRoot);const data=saveSettings(validated);return {...data,existingInventory:existsSync(win32.join(data.libraryRoot,'Loot Studios','_Management','inventory.json'))};});
+ handle('settings:save',async(value)=>{if(busy||activeBatch)throw new Error('Wait for the current browser operation to finish.');reviewedPlan=null;const validated=validateStorageLocations(value,await protectedStoragePaths());await inspectStorageDirectory(validated.libraryRoot);await ensureStorageDirectory(validated.downloadRoot);await assertStorageReady(validated);const data=saveSettings(validated);return {...data,existingInventory:existsSync(win32.join(data.libraryRoot,'Loot Studios','_Management','inventory.json'))};});
  handle('catalogue:sync',syncCatalogue);
  handle('catalogue:audit-library-rebuild',runLibraryRebuildAudit);
  handle('catalogue:clean-completed-staging',()=>cleanCompletedStaging());

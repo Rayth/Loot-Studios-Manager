@@ -1,3 +1,26 @@
+# v1.0.15 — Stage 3 portability and reliability audit
+
+Baseline: accepted v1.0.14 hotfix (689 tests). Maintainer confirms Osohnit recovered and Stage 2 passed. Scope is narrow: no classification, download engine, extraction, publication, recovery, duplicate, inventory, cleanup or performance code changes. No library migration, dependency changes or repository changes.
+
+| Stage 3 item | Source-level result and outstanding acceptance |
+|---|---|
+| 3.1 Storage overlap | `src/storage-policy.mjs`, `desktop/main.mjs`: case-insensitive boundary-aware path comparisons protect installation/profile paths and canonical aliases; preserve valid staging under library. Native installer destination enforcement remains Stage 6. |
+| 3.2 Drive letters/usernames | Alternate drive letters and per-user profile paths supported by existing settings schema. Pure path tests passed; Windows account/drive acceptance outstanding. |
+| 3.3 Unicode and spaces | Selected roots preserved, real temporary Unicode directories exercised under Linux. Windows 7-Zip and NTFS acceptance outstanding. Supplier naming unchanged. |
+| 3.4 Long paths | Existing 247-character bundle limit retained and tested. No blanket long-path support claimed. |
+| 3.5 Filesystems | Initial policy is local NTFS on Windows 11 x64; exclusive finalisation requires hard links. No automatic filesystem-type detection added; NTFS, removable drives and unsupported filesystem behaviour require Windows acceptance. |
+| 3.6 Settings recovery | `src/settings.mjs` strict processing loader; `inspectSettings()` distinguishes missing/invalid/unreadable. Explicit save backs up invalid bytes before replacement, rejects unsafe/oversized files. UI opens Settings rather than exiting. Existing records not altered. |
+| 3.7 Unavailable storage | Read-only `checkStorageAvailability()` rejects missing, inaccessible, wrong-type and redirected directories; catalogue IPC checks and startup transaction preflight. Reconnect and restart/save; no automatic library creation. Physical volume identity not pinned; do not substitute another volume at same letter. |
+| 3.8 Insufficient space | Existing independent per-stage 1 GiB space reserves and simulated transfer failure tests retained. Native low-space test outstanding. |
+| 3.9 Network interruption | Existing resume/range/ETag/expired delivery regressions retained; no supplier traffic tested in this release. |
+| 3.10 Crash/restart | Historical publication, transaction and cleanup interruption tests retained; new subprocess exit test verifies cooperative lock marker and data retained. No automatic stale-lock deletion; native crash matrix outstanding. |
+| 3.11 Concurrent operations | Existing cooperative library lock and IPC serialisation retained; new boundary storage checks do not replace operation guards. Different libraries sharing a staging drive are not an exclusive global lock; external programs and older versions remain outside the cooperative policy. |
+| 3.12 Upgrade | Settings schema, application ID, session partition and management formats unchanged. Legacy settings and backup tests pass; packaged upgrade and real library recovery require Windows acceptance. |
+
+17 targeted portability tests added; 689 historical tests retained except intentional version assertion update. Test execution and final archive inspection reported in release delivery. Existing fixtures unchanged. Native Windows tests, full supported compiler check, dependency remediation, forensic Git scan and network capture remain carried-forward release gates. No claim of Windows acceptance or physical volume identification. Settings recovery cannot repair an inaccessible profile directory itself; obtain access before restarting. An unsupported settings schema is backed up on explicit replacement, not migrated. No existing management evidence is removed.
+
+---
+
 # v1.0.14 — Recovery hotfix audit addendum
 
 The recorded Osohnit reward run verified 16 transfers and 98 extracted files; 60 were published, 38 held, zero staging bytes removed. The unchanged v1.0.11–v1.0.13 manual-classification module returned zero editable rows for that evidence. Review-labelled supported deliveries lacked a concrete-variant path through manual choices, automatic comparison and coverage.

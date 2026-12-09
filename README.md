@@ -1,6 +1,14 @@
-# Loot Studios Library Manager — 1.0.14
+# Loot Studios Library Manager — 1.0.15
 
 Independent Windows desktop application for downloading, verifying and organising bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios. The visual Library browser is reserved for a future release; this release covers library management and downloads.
+
+## v1.0.15 portability and reliability (Stage 3)
+
+- Existing valid settings keep their schema, storage paths and diagnostic preference. Missing settings are a clean first run. Invalid JSON or an unsupported settings schema opens Settings instead of terminating startup. Re-select your **existing** library and staging folders; on explicit Save, the damaged preferences are retained byte-for-byte as `settings-recovery-<id>.json` in the per-user application data folder before replacing `settings.json`. No catalogue, inventory, manifest, publication journal or recovery record is reset. The backup is private; do not post it publicly. An unsafe, unreadable, linked or oversized settings file is not replaced automatically; correct the profile access problem and restart or seek support.
+- The application checks that configured storage does not overlap its installation/source directory or per-user data directory, including canonical directory aliases. Windows reserved names, trailing dots/spaces, control characters, dot components and non-local drive path syntax are rejected. Existing storage roots must be ordinary non-redirected directories. The default `_Downloads` subfolder remains valid. Separate local download and library drives remain supported.
+- If a configured root is missing, redirected or inaccessible, startup opens Settings with a reason. Library operations are blocked until safe storage is available. Reconnect the correct drive, then restart or save the existing settings. Saving explicitly may create a missing download directory, never a missing library root. Do not select a different drive simply to clear an error; verify that the original volume and management files are present. This release does not pin physical volume identities or automatically migrate a library to another drive letter.
+- Local NTFS on Windows 11 x64 is the initial supported configuration; FAT32, exFAT, UNC/network shares and redirected storage are not supported for release acceptance. NTFS is a documented requirement, not a new automatic filesystem-type detector. The existing hard-link requirement for verified download finalisation and conservative 247-character bundle path limit remain; use a reasonably short library root. Unicode and spaces in selected roots are supported by path logic and tested offline; supplier name sanitisation remains unchanged. Native Windows long-path, Unicode, low-space, drive-disconnection, installer and crash-recovery tests remain Stage 8 gates.
+- The existing transaction journals, checkpoints, exclusive publication, independent hashes and cooperative lock rules are unchanged. A crash can retain an empty lock marker; follow the documented offline procedure below. Do not remove unrelated files or transaction evidence. There is no automatic stale-lock deletion or performance optimisation in this release.
 
 ## v1.0.14 recovery hotfix
 
@@ -36,7 +44,7 @@ npm test
 npm run dist:win
 ```
 
-The expected installer is `release\Loot-Studios-Library-Manager-1.0.14-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
+The expected installer is `release\Loot-Studios-Library-Manager-1.0.15-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
 
 This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR and the production security fuses have been enabled since v1.0.12. Preserve the existing application identity and verify the packaged runtime after every build. ASAR is not encryption. The app's existing per-user data path and supplier session partition are intentionally unchanged.
 
@@ -57,7 +65,7 @@ This package is source, not a prebuilt installer. The build is unsigned unless a
 - The exact supplier empty-folder placeholder is accounted for and excluded. Other integrity-verified zero-byte archive members are withheld (never counted as printable coverage or deleted), without stopping safe publication of unrelated files. Invalid fingerprints still fail closed.
 - Exact embedded copies of verified official images and PDFs are deduplicated using verified size, SHA-256 and placement. Corroborated distinct FDM renders are retained alongside the primary reference image. Unidentified assets are retained for optional recovery.
 - Review shows withheld files and their actual reasons, independently of editable classification decisions.
-- To recover a partially published bundle, keep its staging and permanent data, install 1.0.13 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
+- To recover a partially published bundle, keep its staging and permanent data, install the current release and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
 
 ## Data and uninstall
 
@@ -65,7 +73,7 @@ The library contains organised models, covers, supplementary files, management r
 
 ## Final installer smoke test
 
-- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.13`.
+- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.15`.
 - Confirm previous settings, saved catalogue and session persist. Test a new library only after backing up or selecting a separate root. Confirm a complete bundle download and safe partial publication/recovery on Windows.
 - Confirm advanced diagnostics hidden by default for new installs, normal scan and download statuses, Update, Review, and safe cleanup.
 - Close and reopen. Uninstall via Windows Settings, verify the selected library and its management records remain intact, then reinstall and verify retained preferences and library state.

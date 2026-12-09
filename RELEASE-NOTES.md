@@ -1,3 +1,17 @@
+# Loot Studios Library Manager 1.0.15
+
+## Stage 3 — Portability and reliability
+
+Accepted baseline: v1.0.14 Recovery Hotfix, 689 tests; maintainer confirmed Osohnit recovery completed and Stage 2 local acceptance passed. Preserve all historical fixtures and processing modules. Changes are limited to settings persistence, storage policy, Electron boundary checks and UI guidance. No dependencies, management schemas, application identity or session partition changed.
+
+- `src/settings.mjs`: reject ambiguous Windows path components; distinguish missing, invalid and unreadable preferences while preserving strict processing reads. On explicit save, preserve invalid preferences byte-for-byte in a unique exclusive backup, validate replacement first and retain unsafe/oversized settings rather than overwriting them. Check existing settings did not change before replacement. No operational records are reset.
+- `src/storage-policy.mjs`: case-insensitive Windows path containment checks, application installation/profile and canonical alias protection, read-only availability and non-redirection checks. `desktop/main.mjs` performs these checks at startup, save and catalogue IPC boundaries; `desktop/renderer.js` opens Settings when attention is required and does not initialise processing. Download directories can be created only by explicit settings save, not this preflight. Existing extraction and publication guards continue to run independently.
+- Initial support policy: Windows 11 x64, local NTFS; other filesystems and native Windows compatibility remain unverified. Existing path-length limits, 1 GiB space reserves, transfer recovery, publication transaction and cleanup safeguards remain unchanged. Physical volume identity pinning and automatic drive-letter migration are not introduced. Abrupt exit continues to retain a cooperative lock marker for safe offline recovery.
+- 17 new tests cover path policies, corrupted/unsupported/unreadable settings, backup preservation, storage availability, Unicode paths, protected canonical paths, long destination paths, linked settings and actual subprocess exit with retained lock. All existing tests retained; version assertion synchronised. Linux Node 22.16.0 with experimental type stripping; full final archive test and syntax results supplied separately. Supported Windows compiler, actual installer and native filesystem acceptance remain pending.
+- Maintainer's previous npm audit findings in build-tool dependencies remain Stage 6 work; bundled 7-Zip remains Stage 5/6. No remote repository changes.
+
+---
+
 # Loot Studios Library Manager 1.0.14
 
 ## Targeted recovery hotfix — Osohnit reward

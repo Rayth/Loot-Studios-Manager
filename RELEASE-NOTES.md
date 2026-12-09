@@ -247,3 +247,8 @@ The app is unsigned; the project attribution is not a verified publisher. ASAR r
 ## Upgrade
 
 Keep all existing library, application data and staging. Close the running application, extract this source over the source directory (not the model library), retain the accepted lockfile, install development dependencies, run tests and build the Windows installer. Install into the existing application installation directory. See README.md for commands and acceptance checks.
+
+
+### v1.0.18 — Stage 6 release-verifier correction
+
+Local Windows verification reported `Missing application archive entry: LICENSE.txt`. Legal notices are distributed under `resources/legal` through `extraResources`; requiring duplicate copies in `app.asar` was incorrect. The verifier now requires all eight external application legal documents and checks their hashes against the source; any duplicate inside ASAR must also match. Runtime archive requirements, bundled 7-Zip checks, installer hashing, source version, dependency resolutions and packaging configuration remain unchanged. The existing v1.0.18 Windows build can be reverified without rebuilding, provided its unpacked output and installer remain available. Native acceptance and the previously identified release blockers remain outstanding.

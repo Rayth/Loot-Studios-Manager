@@ -320,3 +320,8 @@ All 178 files from the v1.0.10 source ZIP matched the baseline working tree byte
 ## Acceptance
 
 Run `npm test` and `npm run dist:win` on supported Node 24+ Windows. Preserve existing settings, library and staging. Resolve Helmet files in Review, retry Red Box Dungeon, check the 493 expected placements and optional recovery status, verify no previous files are replaced or lost, and review phase timings. Do not manually delete staged content.
+
+
+### v1.0.18 — Stage 6 release-verifier correction
+
+Local Windows verification reported `Missing application archive entry: LICENSE.txt`. Legal notices are distributed under `resources/legal` through `extraResources`; requiring duplicate copies in `app.asar` was incorrect. The verifier now requires all eight external application legal documents and checks their hashes against the source; any duplicate inside ASAR must also match. Runtime archive requirements, bundled 7-Zip checks, installer hashing, source version, dependency resolutions and packaging configuration remain unchanged. The existing v1.0.18 Windows build can be reverified without rebuilding, provided its unpacked output and installer remain available. Native acceptance and the previously identified release blockers remain outstanding.

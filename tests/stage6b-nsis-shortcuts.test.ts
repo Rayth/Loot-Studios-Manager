@@ -34,7 +34,7 @@ test('template overlay rejects unreviewed input and restores resolver without mo
  }finally{await rm(dir,{recursive:true,force:true});}
 });
 test('shortcut operations use standard System COM APIs and retain cleanup',()=>{
- const macros=read('assets/nsis-shortcuts.nsh');for(const name of ['IPersistFile::Load','IPropertyStore::SetValue','IPropertyStore::Commit','IPersistFile::Save','SHStrDupW','PropVariantClear','ICustomDestinationList::DeleteList','IApplicationDestinations::RemoveAllDestinations','UnpinShortcut'])assert.ok(macros.includes(name));
+ const macros=read('assets/nsis-shortcuts.nsh');for(const name of ['IPersistFile::Load','IPropertyStore::SetValue','IPropertyStore::Commit','IPersistFile::Save','V_SetPointer','System::Free $7','ICustomDestinationList::DeleteList','IApplicationDestinations::RemoveAllDestinations','UnpinShortcut'])assert.ok(macros.includes(name));
  assert.doesNotMatch(macros,/WinShell::/);assert.match(read('scripts/build-win.mjs'),/withShortcutTemplates\(require\(/);
 });
 test('both installer scopes reject WinShell, and workflow requires inspection and shortcut identity tests',()=>{
@@ -45,13 +45,28 @@ test('both installer scopes reject WinShell, and workflow requires inspection an
  for(const label of ['fresh-shortcut-app-identity','upgraded-shortcut-app-identity']){assert.ok(workflow.includes(label));assert.ok(read('scripts/installer-safety-guest.ps1').includes(label));}
 });
 
-test('shortcut string variant uses real exported functions, x86 layout and exact status checks',()=>{
+test('shortcut value uses standard pointer helper and frees both owned buffers',()=>{
  const macros=read('assets/nsis-shortcuts.nsh');
- assert.doesNotMatch(macros,/propsys::InitPropVariantFromString/i);
- assert.ok(macros.includes('shlwapi::SHStrDupW(w "${appid}",*p0.r7)i.r8'));
- assert.ok(macros.includes('*(&i2 ${VT_LPWSTR},&i2 0,&i2 0,&i2 0,p r7,&i4 0)p.r5'));
- assert.ok(macros.includes('ole32::CoTaskMemFree(p r7)'));
- assert.ok(macros.includes('ole32::PropVariantClear(p r5)i'));
+ assert.doesNotMatch(macros,/propsys::InitPropVariantFromString|SHStrDupW|ole32::PropVariantClear/i);
+ assert.ok(macros.includes('${V_SetPointer} $5 ${VT_LPWSTR} $7'));
+ assert.ok(macros.includes('System::Free $7'));
+ assert.ok(macros.includes('System::Free $5'));
+ assert.ok(macros.includes("${IPersistFile::Save} $1 '(p0,1).r8'"));
  assert.ok(macros.includes('${If} $8 == "0"'));
  assert.match(read('scripts/installer-safety-guest.ps1'),/Shortcut AppUserModelID mismatch \(\$location\): expected org\.stllibrarymanager\.desktop; actual/);
+});
+
+test('isolated native shortcut probe requires exact independent readbacks and hosted execution',async()=>{
+ const {assertProbeEnvironment,assertProbeResult,probeSource,expectedId}=await import('../scripts/probe-nsis-shortcuts.mjs');
+ const env={GITHUB_ACTIONS:'true',RUNNER_ENVIRONMENT:'github-hosted',RUNNER_OS:'Windows',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REPOSITORY:'Rayth/STL-Library-Manager',GITHUB_SHA:'a'.repeat(40),RUNNER_TEMP:'C:\\temp'};
+ assert.doesNotThrow(()=>assertProbeEnvironment(env,'win32'));
+ assert.throws(()=>assertProbeEnvironment({...env,RUNNER_ENVIRONMENT:'self-hosted'},'win32'));
+ assert.throws(()=>assertProbeEnvironment(env,'linux'));
+ const report={trace:'success|0',exitCode:0,properties:{direct:expectedId,shell:expectedId,targetMatches:true}};
+ assert.doesNotThrow(()=>assertProbeResult(report));
+ for(const properties of [{...report.properties,direct:''},{...report.properties,shell:''},{...report.properties,targetMatches:false}])assert.throws(()=>assertProbeResult({...report,properties}));
+ assert.throws(()=>assertProbeResult({...report,trace:'IPropertyStore.SetValue|-1'}));
+ assert.match(probeSource(),/!insertmacro STL_SetShortcutAppId "\$EXEDIR\\Probe shortcut\.lnk"/);
+ assert.doesNotMatch(probeSource(),/ExecShell|ExecWait|\$DESKTOP|\$SMPROGRAMS/);
+ const workflow=read('.github/workflows/installer-safety.yml');assert.ok(workflow.indexOf('node scripts/probe-nsis-shortcuts.mjs')<workflow.indexOf('npm run dist:win'));
 });

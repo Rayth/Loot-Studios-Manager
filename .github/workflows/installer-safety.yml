@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
+      - name: Probe native shortcut identity before full build
+        run: node scripts/probe-nsis-shortcuts.mjs
       - name: Build unsigned test installer and verify production package
         run: npm run dist:win
       - name: Collect NSIS evidence (no legal approval implied)

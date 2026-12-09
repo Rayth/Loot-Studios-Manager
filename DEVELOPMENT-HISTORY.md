@@ -1,3 +1,21 @@
+# Loot Studios Library Manager 1.0.12
+
+## Stage 1 — Security and file safety
+
+Based on the supplied v1.0.11 source. The user confirmed supplier permission and free distribution. No pricing, branding, licence, supplier integration, classification, geometry, publication, management, or cleanup policy changes.
+
+- Exclusive same-volume hard-link finalisation preserves a conflicting staged destination and the original partial; fresh size, SHA-256 and identity checks, no unsafe fallback.
+- Production ASAR and six Electron fuse settings: cookie encryption, ASAR integrity, only-load-ASAR enabled; RunAsNode, Node options environment and Node CLI inspection disabled. Existing profile/partition and application identity unchanged.
+- Explicit dashboard IPC contracts for all registered channels; existing sender, queue, evidence and confirmation checks retained. Serialise privileged IPC operations.
+- Programmatic supplier navigation validation, main-frame navigation checks, dashboard frame navigation blocking and explicit production developer-tools restriction. Existing supplier domain families retained for compatibility.
+- Bound metadata structures before planning and bound captured evidence. Optional undefined fields and cross-realm plain records remain valid. No truncation or coverage waiver.
+- Centralised external 7-Zip executable discovery and 26.06 minimum version policy; no bundled archive utility.
+- Cooperative per-library operation lock; crash-abandoned markers require explicit offline recovery as described in README. Existing journal and checkpoint recovery unchanged. No claim of complete adversarial TOCTOU elimination or native Windows junction safety.
+
+Verification: 676 automated tests (658 retained, 18 added), Linux Node 22.16.0 with experimental TypeScript stripping. Original fixtures unchanged. Two existing packaging assertions updated for deliberate version/ASAR changes. Available runtime syntax checks pass. Local TypeScript 5.8.3 with available Node type declarations reports the same 898 diagnostic lines as the v1.0.11 baseline, not a passing typecheck. Locked dependency resolutions unchanged. npm audit failed due to registry DNS; actual Windows installer and runtime security acceptance remain outstanding. See RELEASE-AUDIT.md.
+
+---
+
 # Loot Studios Library Manager v0.6.0
 
 ## Stage 51A — v0.6.0 read-only archive inspection

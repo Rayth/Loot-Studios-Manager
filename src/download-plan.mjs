@@ -1,3 +1,4 @@
+import {assertEvidenceBounds} from './evidence-limits.mjs';
 import {createHash} from 'node:crypto';
 import {bundleUrl} from './supplier-catalogue.mjs';
 import {approvedCoverURL,approvedSupplementURL} from './bundle-cover-url.mjs';
@@ -16,6 +17,8 @@ export function capturePlanPage(expected,coverURL=null){
  if(location.origin!=='https://app.lootstudios.com'||location.pathname.replace(/\/?$/,'/')!==expected)return {error:'Unexpected bundle page.'};
  if(/just a moment|attention required|access denied|verify you are human/i.test(document.title)||document.querySelector('#challenge-form,#cf-challenge-running,iframe[src*="challenges.cloudflare.com"],input[type="password"]'))return {error:'Supplier sign-in or security challenge requires attention.'};
  if(typeof allGroups==='undefined'||!Array.isArray(allGroups)||!allGroups.length)return {error:'Bundle viewer metadata not available yet.'};
+ if(allGroups.length>20000)return {error:'Supplier evidence exceeds supported limits.'};
+ const pending=[[allGroups,0]];let nodes=0,textSize=0;while(pending.length){const [v,depth]=pending.pop();if(++nodes>500000||depth>32)return {error:'Supplier evidence exceeds supported limits.'};if(typeof v==='string'){textSize+=v.length;if(v.length>65536||textSize>32000000)return {error:'Supplier evidence exceeds supported limits.'};}else if(v&&typeof v==='object'){const keys=Object.keys(v);if(keys.length>20000||nodes+pending.length+keys.length>500000)return {error:'Supplier evidence exceeds supported limits.'};for(const k of keys)pending.push([v[k],depth+1]);}}
  const decode=s=>new DOMParser().parseFromString(String(s??''),'text/html').body.textContent.trim().slice(0,250);
  const links=ls=>[ls].flat(Infinity).filter(l=>l&&typeof l==='object').map(l=>({material:String(l.material??''),scale:String(l.scale??''),...Object.fromEntries(['all','solid','hollow','slicer','unsupported'].filter(k=>typeof l[k]==='string'&&l[k]).map(k=>[k,l[k]]))}));
  const renderUrls=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):typeof v==='string'&&v?[v]:[];
@@ -29,6 +32,7 @@ export function planScript(url,coverURL=null){return `(${capturePlanPage.toStrin
 export function assertSavedPlanEligibility(record,legacyRecord,expected){const url=bundleUrl(expected);if(record?.legacyStatus==='excluded'||legacyRecord?.legacyStatus==='excluded')throw new Error('This bundle is excluded.');if(!record||record.url!==url||record.metadataReviewRequired||!record.category||!record.releaseDate)throw new Error('Import and classify the bundle before planning.');return url;}
 export function assertPlanEligibility(scan,record,legacyRecord,expected){const url=bundleUrl(expected);if(!scan?.verified||!scan.rows?.some(r=>r.url===url))throw new Error('Run a complete verified Owned scan first.');return assertSavedPlanEligibility(record,legacyRecord,url);}
 export function buildDownloadPlan(raw,expected){
+ assertEvidenceBounds(raw);
  const url=bundleUrl(expected);if(raw?.error||raw?.url!==url||!array(raw.groups).length)throw new Error('Bundle evidence is incomplete or belongs to another bundle.');
  const entries=new Map(),issues=new Set(),models=new Map(),categoryMembers=new Map(),bulk=[];
  const add=(rawUrl,ctx,extensions)=>{const s=source(rawUrl,ctx.asset==='bundle-cover',ctx.kind==='supplement');if(!s||!extensions.test(s.filename)){issues.add(`Unverified ${ctx.kind} link: ${ctx.model||ctx.group||'bundle'}`);return null;}const old=entries.get(s.id);if(old){if(!old.contexts.some(c=>JSON.stringify(c)===JSON.stringify(ctx)))old.contexts.push(ctx);return old;}const row={...s,contexts:[ctx],selection:'alternative',proposedCoverage:[]};entries.set(s.id,row);return row;};

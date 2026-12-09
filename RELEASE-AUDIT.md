@@ -1,3 +1,33 @@
+# v1.0.12 — Stage 1 security and file safety audit
+
+## Scope and verification
+
+Authoritative starting point: user-supplied v1.0.11 ZIP. Original baseline: 658/658 tests. Revised baseline: 676/676 (18 additional tests). Source and fixture comparison confirms all historical fixtures unchanged and no prior test removed; only two packaging assertions changed to reflect approved version and ASAR setting. No dependency resolution changes. All runtime source syntax checks pass under Node 22.16.0 Linux with experimental type stripping. A local compiler comparison (TypeScript 5.8.3 with installed Node declarations) yields exactly 898 errors in both versions, with identical diagnostic lines. The supported Node 24+/locked compiler clean build has not run. npm audit failed with EAI_AGAIN registry.npmjs.org. No remote repo or user library changed.
+
+| Stage 1 item | Implementation and remaining verification |
+|---|---|
+| 1.1 Staged overwrite | download-engine.mjs: finalizeStagedDownload; exclusive hard-link and identity checks. Conflict and changed/multiply-linked partial tests pass. Windows NTFS and crash-between-link/unlink acceptance needed. |
+| 1.2–1.4 Encryption, ASAR, fuses | package.json: build.asar and build.electronFuses. Configuration tested; actual fuse state, cookie migration, ASAR runtime imports and upgrade require Windows. One-way cookie migration. |
+| 1.5 IPC | ipc-policy.mjs, desktop/main.mjs handle: all channel contracts and privileged serialisation, existing destructive authorisation retained. Static and unit tests; real renderer integration outstanding. |
+| 1.6–1.7 Navigation/debugging | desktop/main.mjs navigate, ensureBrowser, evalPage, start: existing supplier domain family retained; programmatic target and evidence checks; dashboard navigation and production devtools restrictions. Live login and redirects need acceptance. |
+| 1.8–1.10 Race/locking/junctions | library-operation-lock.mjs, main handle/start: cooperative root lock, refuses redirected roots and existing markers, non-recursive release, additional staged identity guards. Does not protect against older apps, scripts, malicious local processes, different overlapping roots or all check/use races. Windows reparse-point/junction tests and broader residual audit outstanding. Abandoned lock intentionally requires offline empty-marker removal; see README. |
+| 1.11 Evidence limits | evidence-limits.mjs, download-plan.mjs, main evalPage: depth 32, 500,000 nodes, array/property count 20,000, per-string 65,536 characters and aggregate 32,000,000 characters. No truncation. Historical replay and cross-realm capture tests pass. Limits apply to inspected structures, not a guarantee of bounded remote page execution or pre-IPC allocation. |
+| 1.12 Dependencies | registry audit blocked by DNS. Electron is distributed despite devDependency designation; development/build dependencies and installer components require full review. No vulnerability clearance or automatic upgrades. |
+| 1.13 7-Zip | seven-zip-policy.mjs requireSevenZip: canonical Program Files executable, regular single-link file, numeric 26.06 floor, cached executable identity; tests with controlled mock banners. External program remains user-installed. Does not cryptographically verify its binary or DLLs. Native executable detection and integrity testing outstanding. |
+
+References reviewed: https://www.electron.build/v26/docs/tutorials/adding-electron-fuses/ ; https://www.electronjs.org/docs/latest/tutorial/fuses ; https://www.7-zip.org/download.html (26.06 shown as 2026-11-06 release).
+
+## Windows release gates
+
+1. Back up profile and management records; build with locked dependencies (`npm ci --include=dev` only when needed; `npm test`, `npm run dist:win`). Run full npm audit including dev dependencies; separately assess distributed Electron/Chromium/Node and external 7-Zip.
+2. Inspect packaged app.asar and actual executable fuses. Launch installed application with standard account; confirm preload, runtime TypeScript imports, application icon, supplier authentication, disconnect/restart and upgrade cookie persistence. Do not downgrade an encrypted profile in place.
+3. Verify current 7-Zip works and an unsupported version is refused safely. Verify fresh modern/legacy downloads and existing checkpoint recovery. Test existing destination conflicts and interrupted finalisation in a disposable NTFS library; test junction/reparse-point handling, abrupt termination and competing instances.
+4. Process representative fresh and recovery bundles only after smoke checks; confirm classifications, all prior permanent paths, sizes and hashes, independent verification, management reconciliation and safe cleanup. Do not weaken completion criteria.
+
+Status: Stage 1 source remediation delivered for local acceptance, not fully security-cleared. Stages 2 onward remain separate.
+
+---
+
 # v1.0.8 — historical regression and reliability audit
 
 ## Provenance and scope

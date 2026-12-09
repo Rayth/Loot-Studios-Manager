@@ -5,7 +5,7 @@ const read=(path:string)=>readFileSync(new URL('../'+path,import.meta.url));
 const pkg=JSON.parse(read('package.json').toString());
 const main=read('desktop/main.mjs').toString();
 test('stable release installer is isolated from user library and preserves app data',()=>{
- assert.equal(pkg.version,'1.0.11');
+ assert.equal(pkg.version,'1.0.12');
  assert.equal(pkg.build.nsis.deleteAppDataOnUninstall,false);
  assert.equal(pkg.build.nsis.perMachine,false);
  assert.equal(pkg.build.publish,null);
@@ -15,7 +15,7 @@ test('stable release installer is isolated from user library and preserves app d
 });
 test('release packages runtime but not tests, reports or development notes',()=>{
  assert.deepEqual(pkg.build.files,['desktop/**/*','src/**/*','assets/icon.png','assets/icon.ico','package.json','!src/cli.ts']);
- assert.equal(pkg.build.asar,false);
+ assert.equal(pkg.build.asar,true);
  assert.ok(existsSync(new URL('../'+pkg.main,import.meta.url)));
 });
 test('application icon is a valid multiresolution Windows icon and is wired to windows and notifications',()=>{

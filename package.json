@@ -1,6 +1,6 @@
 {
   "name": "stl-library-manager",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "private": true,
   "type": "module",
   "engines": {
@@ -38,7 +38,7 @@
       "package.json",
       "!src/cli.ts"
     ],
-    "asar": false,
+    "asar": true,
     "npmRebuild": false,
     "win": {
       "target": [
@@ -64,7 +64,15 @@
       "installerHeaderIcon": "assets/icon.ico",
       "runAfterFinish": true
     },
-    "publish": null
+    "publish": null,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
   },
   "author": {
     "name": "STL Library Manager maintainers"

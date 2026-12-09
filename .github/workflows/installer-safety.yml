@@ -27,7 +27,6 @@ jobs:
       - name: Build unsigned test installer and verify production package
         run: npm run dist:win
       - name: Collect NSIS evidence (no legal approval implied)
-        continue-on-error: true
         run: npm run review:nsis
       - name: Prepare verified test inputs for separate disposable runner
         id: inputs
@@ -78,6 +77,9 @@ jobs:
           if ($report.state -cne 'automated-cases-passed' -or $report.sourceCommit -cne $env:GITHUB_SHA -or @($report.cases | Where-Object status -eq 'failed').Count -ne 0) { throw 'Safety tests did not pass.' }
           foreach ($required in @('interrupted-upgrade','interrupted-upgrade-retry-refused','interrupted-upgrade-quarantine-and-reinstall')) {
             if (@($report.cases | Where-Object { $_.name -ceq $required -and $_.status -ceq 'passed' }).Count -ne 1) { throw "Required native upgrade interruption evidence missing: $required" }
+          }
+          foreach ($required in @('fresh-shortcut-app-identity','upgraded-shortcut-app-identity')) {
+            if (@($report.cases | Where-Object { $_.name -ceq $required -and $_.status -ceq 'passed' }).Count -ne 1) { throw "Required shortcut identity evidence missing: $required" }
           }
           $skipped = @($report.cases | Where-Object status -eq 'not-run')
           if ($skipped.Count) { Write-Warning "$($skipped.Count) cases were not run; review evidence before acceptance." }

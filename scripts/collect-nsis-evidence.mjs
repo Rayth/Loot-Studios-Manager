@@ -6,6 +6,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {hashFile,nsisCoreNotice,assertNsisCoreNotice} from './verify-release.mjs';
 import {tmpdir} from 'node:os';
 import {resolvePinnedNsis,nsisToolset,nsisOverrides,assertCompilerVersion} from './nsis-toolset.mjs';
+import {assertNoWinShell} from './nsis-shortcut-templates.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 export const expectedBundles=[nsisToolset.label];
 export function relevantToolFile(name){return /\.(?:dll|exe|nsh|nsi|chm|zip|7z|cmd|bin)$/i.test(name)||/^(?:copying|licen[cs]e|notice|copyright|readme|authors|source|version)(?:[._ -].*)?$/i.test(name);}
@@ -75,6 +76,7 @@ export async function collect({projectRoot=root,cache}={}){
  try{assertNsisCoreNotice(report.thirdPartyNotices?.find(n=>n.path===nsisCoreNotice.path)??{});}catch(e){errors.push(e.message);}
  try{const source=join(release,'win-unpacked','resources','legal','nsis','StdUtils.2018-10-27.Sources.tar');await writeFile(join(output,'stdutils-source-listing.txt'),run(seven,['l','-slt','--',source]));}catch(e){errors.push('StdUtils source inventory incomplete: '+e.message);}
  const embedded=listing?await inspectEmbedded({seven,installer,listing,output,bundles,errors}):[];
+ try{assertNoWinShell(embedded);}catch(e){errors.push(e.message);}
  const elevate=report.files.find(f=>f.path==='resources/elevate.exe');
  const elevateMatches=elevate?bundles.flatMap(b=>b.files.filter(f=>f.path==='elevate.exe'&&f.sha256===elevate.sha256&&f.size===elevate.size).map(f=>({bundle:b.label,path:f.path}))):[];
  if(elevate&&pkg.build.nsis.packElevateHelper===false)errors.push('Unexpected packaged elevation helper.');

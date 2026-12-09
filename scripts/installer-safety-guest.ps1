@@ -76,6 +76,30 @@ function Installed {
   Assert-True (Test-Path -LiteralPath (Join-Path $install 'resources\app.asar') -PathType Leaf) 'ASAR missing.'
   $null=Uninstaller
 }
+# Verify the actual shortcut target and AppUserModelID without launching it.
+function Shortcut-Paths {
+  @((Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'STL Library Manager.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'STL Library Manager.lnk'))
+}
+function Assert-ShortcutIdentity {
+  $shell = New-Object -ComObject Shell.Application
+  $wscript = New-Object -ComObject WScript.Shell
+  try {
+    foreach ($path in (Shortcut-Paths)) {
+      Assert-True (Test-Path -LiteralPath $path -PathType Leaf) 'Expected application shortcut missing.'
+      $shortcut = $wscript.CreateShortcut($path)
+      Assert-True ($shortcut.TargetPath -ieq (Join-Path $install 'STL Library Manager.exe')) 'Application shortcut target mismatch.'
+      $folder = $shell.NameSpace((Split-Path -Parent $path))
+      Assert-True ($null -ne $folder) 'Could not inspect application shortcut folder.'
+      $item = $folder.ParseName((Split-Path -Leaf $path))
+      Assert-True ($null -ne $item) 'Could not inspect application shortcut.'
+      $appId = $item.ExtendedProperty('System.AppUserModel.ID')
+      Assert-True ($appId -ceq 'org.stllibrarymanager.desktop') 'Shortcut AppUserModelID mismatch.'
+    }
+  } finally {
+    $null = [Runtime.InteropServices.Marshal]::ReleaseComObject($wscript)
+    $null = [Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
+  }
+}
 function Test-Case([string]$name,[scriptblock]$body) {
   $script:currentCase=$name
   try { & $body; $results.Add(@{name=$name;status='passed'}); Write-Host "PASS $name"; Save-Report 'running' }
@@ -109,6 +133,7 @@ function Invoke-OrdinaryUninstall {
   Assert-True (-not (Test-Path -LiteralPath $install)) 'Installation directory remained after ordinary uninstall.'
   Assert-True (-not (Test-Path -LiteralPath $uninstallKey)) 'Uninstall registration remained.'
   Assert-True (-not (Test-Path -LiteralPath $key)) 'Install registration remained.'
+  foreach ($path in (Shortcut-Paths)) { Assert-True (-not (Test-Path -LiteralPath $path)) 'Application shortcut remained after ordinary uninstall.' }
   Preserve-Data
 }
 try {
@@ -150,7 +175,9 @@ try {
    Not-Run 'legacy-install-and-upgrade' 'No reviewed legacy installer supplied.'
    Test-Case 'fresh-candidate-install' { Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Fresh install failed.'; Installed; Preserve-Data }
  }
+ Test-Case 'fresh-shortcut-app-identity' { Assert-ShortcutIdentity; Preserve-Data }
  Test-Case 'silent-same-version-upgrade' { Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Silent upgrade failed.'; Installed; Preserve-Data }
+ Test-Case 'upgraded-shortcut-app-identity' { Assert-ShortcutIdentity; Preserve-Data }
  Test-Case 'reject-legacy-custom-registry-path' {
    $entry=Uninstall-Entry; $guid=$entry.PSChildName
    # Resolve install key by exact InstallLocation, not by guessing GUID format.

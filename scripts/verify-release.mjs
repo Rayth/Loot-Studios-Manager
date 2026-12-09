@@ -13,6 +13,28 @@ export async function hashFile(file){const st=await lstat(file);if(!st.isFile()|
 async function regularDirectory(dir){const st=await lstat(dir);if(!st.isDirectory()||st.isSymbolicLink()||(await realpath(dir)).toLowerCase()!==resolve(dir).toLowerCase())throw Error(`Unsafe artifact directory: ${dir}`);}
 export async function inventory(directory){await regularDirectory(directory);const files=[];async function walk(dir){for(const entry of await readdir(dir,{withFileTypes:true})){const path=join(dir,entry.name);if(entry.isDirectory()){await regularDirectory(path);await walk(path);}else {if(!entry.isFile())throw Error(`Unexpected package entry: ${path}`);files.push({path:slash(relative(directory,path)),...await hashFile(path)});}}}await walk(directory);return files.sort((a,b)=>a.path.localeCompare(b.path));}
 export function assertArchiveEntries(entries,pkg){const paths=entries.map(s=>slash(s).replace(/^\/+/,''));const allowedRoots=new Set(['desktop','src','assets','vendor','package.json',...pkg.build.files.filter(x=>!x.includes('/')&&!x.includes('*'))]);for(const path of paths){if(!path||!allowedRoots.has(path.split('/')[0])||path.split('/').some(s=>s==='..')||path==='src/cli.ts'||(path.startsWith('vendor/')&&!['vendor/7zip','vendor/7zip/manifest.json'].includes(path)))throw Error(`Unexpected application archive entry: ${path}`);}for(const name of [pkg.main,'desktop/index.html','desktop/preload.cjs','desktop/renderer.js','package.json','vendor/7zip/manifest.json'])if(!paths.includes(name))throw Error(`Missing application archive entry: ${name}`);}
+// ASAR listPackage returns host-native paths with a leading separator. Its
+// extractFile lookup also expects host-native separators (not portable paths).
+// Keep canonical names for policy checks, but use the exact listed relative
+// name for extraction. Never fall back to an external manifest or disk file.
+export function archiveExtractor(entries,adapter,archive){
+ const names=new Map();
+ for(const entry of entries){
+  const native=entry.replace(/^[/\\]+/,'');
+  const canonical=slash(native);
+  if(names.has(canonical))throw Error(`Ambiguous application archive entry: ${canonical}`);
+  names.set(canonical,native);
+ }
+ return name=>{
+  const native=names.get(name);
+  if(native===undefined)throw Error(`Missing application archive entry: ${name}`);
+  return adapter.extractFile(archive,native);
+ };
+}
+export function verifyBundledTool(extract,must){
+ const manifest=validateBundledManifest(JSON.parse(extract('vendor/7zip/manifest.json').toString()));
+ for(const [name,hash] of Object.entries(manifest.files))if(must('resources/7zip/'+name).sha256!==hash)throw Error(`Bundled tool mismatch: ${name}`);
+}
 // electron-builder may exclude extraResources from app.asar. Legal resources must
 // exist outside the archive; if a duplicate is present inside, verify it as well.
 const legalDocuments=['LICENSE.txt','PRIVACY.md','THIRD-PARTY-NOTICES.md','USER-GUIDE.md','SECURITY.md','COPYRIGHT.md','BRANDING.md','CODE-SIGNING.md'];
@@ -27,7 +49,7 @@ export async function verifyLegalResources({projectRoot,must,entries,extract}){
 }
 export async function verifyRelease({projectRoot=root,asar}={}){const pkg=JSON.parse(await readFile(join(projectRoot,'package.json'),'utf8'));const release=join(projectRoot,'release'),unpacked=join(release,'win-unpacked');await regularDirectory(release);const files=await inventory(unpacked);const byPath=new Map(files.map(f=>[f.path,f]));const must=name=>{const f=byPath.get(name);if(!f||!f.size)throw Error(`Missing production file: ${name}`);return f;};for(const name of ['STL Library Manager.exe','LICENSE.electron.txt','LICENSES.chromium.html','resources/app.asar','resources/7zip/7z.exe','resources/7zip/7z.dll','resources/legal/7zip/License.txt','resources/legal/7zip/Source-License.txt','resources/legal/7zip/copying.txt','resources/legal/7zip/7z2606-src.7z'])must(name);for(const item of pkg.build.extraResources.filter(r=>r.from.endsWith('.md')||r.from==='LICENSE.txt')){if(must('resources/'+item.to).sha256!==(await hashFile(join(projectRoot,item.from))).sha256)throw Error(`Legal document mismatch: ${item.to}`);}
  if(must('resources/legal/7zip/7z2606-src.7z').sha256!==artifacts.source.sha256)throw Error('Bundled source archive mismatch.');
- const archive=join(unpacked,'resources','app.asar');const adapter=asar??require('@electron/asar');const entries=adapter.listPackage(archive);assertArchiveEntries(entries,pkg);const extract=name=>adapter.extractFile(archive,name);const packed=JSON.parse(extract('package.json').toString());if(packed.version!==pkg.version||packed.name!==pkg.name||packed.license!==pkg.license)throw Error('Packed identity mismatch.');const manifest=JSON.parse(extract('vendor/7zip/manifest.json').toString());validateBundledManifest(manifest);for(const [name,hash] of Object.entries(manifest.files))if(must('resources/7zip/'+name).sha256!==hash)throw Error(`Bundled tool mismatch: ${name}`);await verifyLegalResources({projectRoot,must,entries,extract});
+ const archive=join(unpacked,'resources','app.asar');const adapter=asar??require('@electron/asar');const entries=adapter.listPackage(archive);assertArchiveEntries(entries,pkg);const extract=archiveExtractor(entries,adapter,archive);const packed=JSON.parse(extract('package.json').toString());if(packed.version!==pkg.version||packed.name!==pkg.name||packed.license!==pkg.license)throw Error('Packed identity mismatch.');verifyBundledTool(extract,must);await verifyLegalResources({projectRoot,must,entries,extract});
  const installer=`STL-Library-Manager-${pkg.version}-Windows-x64-Setup.exe`;const binary=await hashFile(join(release,installer));if(!binary.size)throw Error('Empty installer.');return {schemaVersion:1,version:pkg.version,installer:{path:installer,...binary},files};}
 async function main(){const report=await verifyRelease();const output=join(root,'release','evidence');await mkdir(output,{recursive:true});await regularDirectory(output);for(const [name,data] of [['production-files.json',JSON.stringify(report,null,2)+'\n'],['SHA256SUMS.txt',`${report.installer.sha256}  ${report.installer.path}\n`]]){const path=join(output,name);try{await hashFile(path);}catch(e){if(e.code!=='ENOENT')throw e;}await writeFile(path,data);}console.log(`Verified unpacked application (${report.files.length} files) and hashed ${report.installer.path}.`);}
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)main().catch(e=>{console.error(e.message);process.exitCode=1;});

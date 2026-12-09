@@ -252,3 +252,8 @@ Keep all existing library, application data and staging. Close the running appli
 ### v1.0.18 — Stage 6 release-verifier correction
 
 Local Windows verification reported `Missing application archive entry: LICENSE.txt`. Legal notices are distributed under `resources/legal` through `extraResources`; requiring duplicate copies in `app.asar` was incorrect. The verifier now requires all eight external application legal documents and checks their hashes against the source; any duplicate inside ASAR must also match. Runtime archive requirements, bundled 7-Zip checks, installer hashing, source version, dependency resolutions and packaging configuration remain unchanged. The existing v1.0.18 Windows build can be reverified without rebuilding, provided its unpacked output and installer remain available. Native acceptance and the previously identified release blockers remain outstanding.
+
+
+### v1.0.18 — Stage 6 verifier native ASAR path correction
+
+Windows verification passed the manifest presence check but reported `"vendor/7zip/manifest.json" was not found in this archive` during extraction. The verifier now maps canonical policy names to the exact host-native relative names returned by ASAR and rejects ambiguous duplicate names. The integrity-protected manifest is still mandatory and both tool hashes remain checked; no fallback or bypass is introduced. Regression coverage exercises strict Windows and POSIX lookup adapters, missing/ambiguous manifests, malformed manifest data and mismatched tool hashes. Native Windows confirmation is required. No installer, dependency, runtime or version changes; reverify the existing build without rebuilding.

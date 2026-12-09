@@ -5,7 +5,7 @@ import {mkdtemp,writeFile,mkdir,rm,symlink,link} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
-import {assertArchiveEntries,hashFile,inventory,verifyRelease,verifyLegalResources} from '../scripts/verify-release.mjs';
+import {assertArchiveEntries,hashFile,inventory,verifyRelease,verifyLegalResources,archiveExtractor,verifyBundledTool} from '../scripts/verify-release.mjs';
 const read=(p:string)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const pkg=JSON.parse(read('package.json'));
 const required=['desktop/main.mjs','desktop/index.html','desktop/preload.cjs','desktop/renderer.js','package.json','vendor/7zip/manifest.json'];
@@ -33,3 +33,25 @@ test('mandatory external legal resources are verified even when electron-builder
  await verifyLegalResources({...base,entries:[...required,'\\LICENSE.txt','COPYRIGHT.md'],extract:(name:string)=>Buffer.from(read(name))});
  await assert.rejects(verifyLegalResources({...base,entries:[...required,'LICENSE.txt'],extract:()=>Buffer.from('modified licence')}),/Packed legal notice mismatch/);
 }));
+
+// A strict ASAR adapter models the host-native lookup, unlike permissive mocks
+// which silently accepted forward slashes on Windows in the earlier tests.
+test('ASAR extraction preserves listed native relative names on Windows and POSIX',()=>{
+ const manifest={schemaVersion:1,version:'26.06',arch:'x64',files:{'7z.exe':'a'.repeat(64),'7z.dll':'b'.repeat(64)}};
+ for(const sep of ['\\','/']){
+  const native=(name:string)=>name.replaceAll('/',sep);
+  const content=new Map([[native('package.json'),Buffer.from(JSON.stringify(pkg))],[native('vendor/7zip/manifest.json'),Buffer.from(JSON.stringify(manifest))]]);
+  const entries=required.map(p=>sep+native(p));
+  const adapter={extractFile:(archive:string,name:string)=>{assert.equal(archive,'synthetic.asar');const bytes=content.get(name);if(!bytes)throw Error(`Not found: ${name}`);return bytes;}};
+  assertArchiveEntries(entries,pkg);
+  const extract=archiveExtractor(entries,adapter,'synthetic.asar');
+  assert.equal(JSON.parse(extract('package.json').toString()).version,pkg.version);
+  const must=(name:string)=>({sha256:manifest.files[name.split('/').at(-1) as keyof typeof manifest.files]});
+  verifyBundledTool(extract,must);
+  assert.throws(()=>verifyBundledTool(extract,()=>({sha256:'0'.repeat(64)})),/Bundled tool mismatch/);
+  content.set(native('vendor/7zip/manifest.json'),Buffer.from('{}'));
+  assert.throws(()=>verifyBundledTool(extract,must),/Invalid bundled archive-tool manifest/);
+  assert.throws(()=>archiveExtractor(entries.filter(p=>!p.endsWith('manifest.json')),adapter,'synthetic.asar')('vendor/7zip/manifest.json'),/Missing application archive entry/);
+  assert.throws(()=>archiveExtractor([...entries,'vendor/7zip/manifest.json'],adapter,'synthetic.asar'),/Ambiguous application archive entry/);
+ }
+});

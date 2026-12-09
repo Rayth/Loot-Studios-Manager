@@ -1,3 +1,19 @@
+# Loot Studios Library Manager 1.0.13
+
+## Stage 2 — Privacy and data protection
+
+Accepted baseline: v1.0.12 Stage 1 source, 676 existing tests; maintainer confirmed local testing complete. No change to dependency resolutions, application identity, session partition, supplier processing, or management schema.
+
+- Activity & Logs includes **Export sanitised support report**: choose a private JSON report, confirm, and save a new JSON summary. The main process selects both paths through native dialogs, with no renderer-provided path or payload. Only fixed numeric counters, enumerated stages/statuses and booleans are copied; free text, names, paths, URLs, fingerprints, credentials and timestamps are omitted. Original reports remain untouched; export uses exclusive creation and is not uploaded. Input is bounded to 64 MiB and batch results to 100 anonymous entries.
+- Added privacy guidance in Settings and Activity & Logs, draft PRIVACY.md, and safe support instructions. Removed private report-run names and personal-path phrasing from historical documentation, without changing the original recorded outcomes.
+- Current 22 historical fixtures and supplier observation registry reviewed; no changes to the fixture bytes, classifier, scope rules or verified fingerprints. Existing E:\STL test root is a generic drive/path convention, not an account identifier. Added privacy invariant tests.
+- Read-only historical GitHub review: available patches for 82 returned commits scanned; 17 omitted historical fixture versions, one lockfile and two documents fetched separately and scanned; two omitted binary assets retrieved but not forensically examined. Recognisable credential patterns were confined to test examples and a dependency metadata email. No confirmed private credential discovered. Full Git object/ref scan and commit metadata verification remain outstanding; no repository modification.
+- Record maintainer's npm audit: 12 findings (11 moderate, one high) in build-tool dependencies glob, minimatch and tar. Stage 6 retains remediation and installer inspection; do not force a downgrade. Agreed Stage 5/6 work: bundle a maintained command-line 7-Zip distribution with notices; external prerequisite unchanged in this release.
+
+Verification: 686 tests (676 retained, 10 added), Linux Node 22.16.0 with experimental type stripping. Version assertion changed only to 1.0.13. Windows packaged UI acceptance, supported compiler/toolchain verification, dynamic network capture and complete Git forensic scan remain outstanding. See RELEASE-AUDIT.md.
+
+---
+
 # Loot Studios Library Manager 1.0.12
 
 ## Stage 1 — Security and file safety
@@ -20,7 +36,7 @@ Verification: 676 automated tests (658 retained, 18 added), Linux Node 22.16.0 w
 
 ## General model review and shared official content reliability
 
-Based on the byte-identical verified v1.0.10 source package and the owner's Red Box Dungeon v1.0.10 recovery report (`0001-894faacb-25ac-42ed-9f88-2cc8058235e5.json`). The prior Arthurian Collapse completed report (`0001-49948fc5-61cb-4ef7-9a7d-3e2b24d0490a.json`) supplies the exact shared model delivery fingerprints and recorded user-confirmed alias decisions. No per-bundle or model-ID exceptions are introduced in runtime code.
+Based on the byte-identical verified v1.0.10 source package and the owner's Red Box Dungeon v1.0.10 recovery report (private diagnostic report). The prior Arthurian Collapse completed report (private diagnostic report) supplies the exact shared model delivery fingerprints and recorded user-confirmed alias decisions. No per-bundle or model-ID exceptions are introduced in runtime code.
 
 - Separate verified official model/scale choice from component-name comparison. FDM folder evidence, a complete official model prefix, independently CRC-verified matching model/variant scope and consistent scale/variant evidence permit the correct choice even when filenames omit `_FDM` or component tokens differ. Conflicting identity, scale, support or material evidence still blocks the new choice. Confirmed unscaled contexts are permitted, never used as a wildcard.
 - Unique read-only STL comparison candidates can be matched by normalized token order, side abbreviations, and an absent versus explicit quantity annotation. Candidate names are shown; no approximate geometry equivalence, automatic deletion or overwrite.
@@ -37,7 +53,7 @@ Verification: 658 automated tests (651 retained + 7 new) under Linux Node 22.16.
 
 ## Publication and cleanup performance / safety release
 
-Based on the unchanged v1.0.9 source package and the owner's successful Arthurian Collapse report (`0001-49948fc5-61cb-4ef7-9a7d-3e2b24d0490a.json`). The recorded recovery took 67m 34s; publication through routine cleanup took 32m 31s and the diagnostic cleanup took 23m 25s. 669 permanent placements were reused, eight added, and 773 diagnostic payloads (25,612,062,066 bytes) removed. No new download was needed.
+Based on the unchanged v1.0.9 source package and the owner's successful Arthurian Collapse report (private diagnostic report). The recorded recovery took 67m 34s; publication through routine cleanup took 32m 31s and the diagnostic cleanup took 23m 25s. 669 permanent placements were reused, eight added, and 773 diagnostic payloads (25,612,062,066 bytes) removed. No new download was needed.
 
 - Reused permanent destinations are freshly checked in preflight, per-file verification and the final whole-plan verification, but no longer receive two identical hashes inside the per-file verification step. New-file copy, sync, no-overwrite and fresh source/destination verification remain unchanged.
 - Management application verifies the approved proposal before reservation and independently verifies the journal and permanent files again before writing; removes a third full scan immediately after reservation. Exact record and management-input byte hashes, manifest checks, durable transaction and resume checks remain mandatory.

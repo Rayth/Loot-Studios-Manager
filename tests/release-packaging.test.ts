@@ -5,7 +5,7 @@ const read=(path:string)=>readFileSync(new URL('../'+path,import.meta.url));
 const pkg=JSON.parse(read('package.json').toString());
 const main=read('desktop/main.mjs').toString();
 test('stable release installer is isolated from user library and preserves app data',()=>{
- assert.equal(pkg.version,'1.0.12');
+ assert.equal(pkg.version,'1.0.13');
  assert.equal(pkg.build.nsis.deleteAppDataOnUninstall,false);
  assert.equal(pkg.build.nsis.perMachine,false);
  assert.equal(pkg.build.publish,null);

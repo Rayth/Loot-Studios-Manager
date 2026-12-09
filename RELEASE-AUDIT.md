@@ -1,3 +1,34 @@
+# v1.0.13 — Stage 2 privacy and data protection audit
+
+## Status and scope
+
+Authoritative baseline: accepted v1.0.12 Stage 1 source ZIP (185 files). Maintainer reports all local v1.0.12 acceptance tests complete. No source changes to core engine, fixture data or dependency resolutions. Stage 2 source implementation is delivered for local acceptance, not a declaration of forensic or legal privacy clearance.
+
+| Item | Result and evidence |
+|---|---|
+| 2.1 Historical Git | GitHub read-only connector returned 82 commits; all available file patches scanned for profile paths, private-key headers, common GitHub/AWS token patterns, email and signature/token URL query parameters. 17 missing fixture versions (including historical kragudur-live-coverage.json), one lockfile and two Markdown documents retrieved separately. Two icon assets retrieved as base64 but binary metadata not forensically inspected. Git clone/ls-remote blocked by DNS. Patch/API scan does not establish every Git object, alternate ref, deleted blob, binary content or author/committer email is clean; GitHub response did not expose author emails. No history changes. |
+| 2.2 Current fixtures | 22 JSON files, 7,937,941 bytes. Recursive structured scan: no credential/account key matches, Windows profile paths or URL query/embedded credentials in identified HTTP(S) values. 8,478 references to E:\STL test root retained to protect path/hash relationships. Fixture bytes unchanged; source package contains historical supplier names, paths, file sizes and fingerprints but no detected actual personal credentials. Public installer file patterns exclude tests; final artifact contents still unverified. |
+| 2.3 Observations | src/supplier-observations.json and src/owner-reference-exceptions.mjs inspected. One plan-scoped observation and narrowly scoped Torzadur reference exception; existing exact model/catalogue rules retained. Embedded archive independently decoded: one directory, zero model files. No identified account credential fields. Source IDs/fingerprints may derive from historical evidence; no claim they are universally identical across accounts. |
+| 2.4–2.5 Export | src/support-report.mjs, desktop/main.mjs support:export, preload, IPC policy and Activity & Logs. Allowlisted output, not regex redaction. Only fixed output names, numeric counters, booleans and exact enum values; arbitrary strings and nested keys never copied. Main-process native open/save dialogs, exclusive output creation, 64 MiB bounded source read, 100 anonymous run summaries; original remains unchanged. Raw operational reports and logs remain private; no evidence altered. Tests cover leakage, file conflicts, malformed/oversized files and IPC contract. |
+| 2.6 External communication | Static inspection of main, auth-status, browser-policy, download-engine, supplier-updates and runtime package: supplier website/session, approved delivery fetches, no dedicated application telemetry SDK, uploader, updater or remote support endpoint identified. Website traffic may include third-party services and cookies. No dynamic Windows network capture completed. |
+| 2.7 Notice | PRIVACY.md draft, concise in-app Settings notice, raw-log warning and README instructions. Publisher/contact details and legal finalisation remain Stage 4. |
+| 2.8 Tests | 10 targeted privacy tests added; all 676 original tests retained (version assertion updated). Full baseline expected 686 tests; actual final ZIP verification recorded with delivery. |
+| 2.9 Dependency audit | Maintainer's Windows `npm audit --include=dev`: 12 vulnerabilities (11 moderate, 1 high), glob <=14.0.5 (GHSA-c6wh-w8c3-cv3g), minimatch 7.0.0–11.0.7 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4), tar <=8.0.1 (multiple archive parser advisories). Build dependency remediation deferred to Stage 6, not waived. `npm audit fix --force` proposes incompatible electron-builder 25.1.0 downgrade; no resolution changed. Electron remains distributed runtime despite devDependency declaration. Extended Windows junction and locking tests retained for Stage 8. |
+
+## History review details and limitations
+
+Repository: https://github.com/Rayth/Loot-Studios-Manager ; returned commit range from https://github.com/Rayth/Loot-Studios-Manager/commit/7a769f305972448b8cbb2c106248b709041d7adc to https://github.com/Rayth/Loot-Studios-Manager/commit/db4794c94e37a22bdc9affd602c9d8c9d3ba3d8f . Available patch matches occurred in test code (settings, supplier catalogue, catalogue metadata/runner, download engine/plan, reference-defer, supplier-updates, Arthurian and Tidal replays, application shell). Current examples are synthetic negative test inputs. No private-key or recognised token pattern detected in retrieved patch material. Omitted historical text/JSON scanned separately; only an email match in dependency metadata, no identified actual account credentials. Historical binary assets retrieved but not decoded/inspected. The scope is pattern-based content review, not a secret-scanner clearance, and a Git history rewrite is not justified by any confirmed discovery. Commit metadata can disclose a developer identity independent of file contents. If full Git history access becomes available, scan all refs/objects, binary metadata and Git author addresses before public release. A confirmed exposed credential should be revoked/rotated, not merely removed from HEAD.
+
+## Source and operational privacy boundaries
+
+Documentation examples were generalised and private diagnostic run filenames removed. Fixture/root relationships and evidence fingerprints remain unchanged. These are not fully synthetic datasets; retain their established testing purpose. Do not share raw operational receipts or profile backups. Exported summaries intentionally sacrifice detailed filenames, error messages and paths; they cannot serve as recovery evidence. Even numerical summaries can reveal activity patterns, so review before sharing. No automatic transmission is implemented. A local adversary with access to the profile or library can still see private operational records; OS permissions and backups remain important.
+
+## Remaining acceptance
+
+Build and upgrade v1.0.13 on Windows, confirm current settings/session/library retained, test Activity & Logs export with an existing report and a synthetic private report, test cancel, existing-target conflict and review output. Verify no source report bytes changed. Native dynamic network capture (including embedded site behaviour), full supported TypeScript toolchain, complete historical forensic scan and installer contents checks remain release gates. Stage 5/6 will bundle 7-Zip; Stage 6 addresses build dependency findings and installer distribution. Stage 3 portability/reliability is the next source milestone after local acceptance.
+
+---
+
 # v1.0.12 — Stage 1 security and file safety audit
 
 ## Scope and verification
@@ -152,7 +183,7 @@ Before normal large-batch use, build on Windows, run `npm test`, install over th
 
 ## 1.0.9 recovery performance and review safety audit
 
-Starting point: exact v1.0.8 source package, no dependency resolution changes. The user's Arthurian Collapse recovery evidence (`0001-3db43004-f801-474e-8296-ea611ce885a9.json`) records 734 extracted members, 669 permanent placements, 56 accounted exclusions and nine withheld files. Three Bust Base archives were successfully delivered. Four differently hashed Crown STL members and one identical PNG came from the Prop aggregate, while the individually advertised FDM Crown variant was 3MF. These facts explain the missing Unsupported model choice and why byte-level deduplication alone cannot establish geometric equivalence. The prior run recorded approximately 58 minutes of transfer-to-publication timestamps against about two hours observed; no full historical timing trace exists. Performance cannot be quantified from the test fixtures.
+Starting point: exact v1.0.8 source package, no dependency resolution changes. The user's Arthurian Collapse recovery evidence (private diagnostic report) records 734 extracted members, 669 permanent placements, 56 accounted exclusions and nine withheld files. Three Bust Base archives were successfully delivered. Four differently hashed Crown STL members and one identical PNG came from the Prop aggregate, while the individually advertised FDM Crown variant was 3MF. These facts explain the missing Unsupported model choice and why byte-level deduplication alone cannot establish geometric equivalence. The prior run recorded approximately 58 minutes of transfer-to-publication timestamps against about two hours observed; no full historical timing trace exists. Performance cannot be quantified from the test fixtures.
 
 ### Safety boundary
 

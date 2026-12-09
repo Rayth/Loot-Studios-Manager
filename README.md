@@ -1,13 +1,19 @@
-# Loot Studios Library Manager — 1.0.12
+# Loot Studios Library Manager — 1.0.13
 
 Independent Windows desktop application for downloading, verifying and organising bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios. The visual Library browser is reserved for a future release; this release covers library management and downloads.
+
+## v1.0.13 privacy preparation
+
+In Activity & Logs, select **Export sanitised support report**, choose a private JSON diagnostic report (for example from the Queue Runs directory), confirm, and save to a new `.json` file. The export contains selected status/stage codes, numeric counts and verification flags only; paths, filenames, arbitrary strings, ownership identities, hashes, credentials and URLs are not copied. Up to 100 anonymous batch results are included. Reports must be regular JSON files of at most 64 MiB. The original is unchanged; export cannot overwrite a file. Review the summary before sharing. Raw console logs and operational evidence are private, not suitable for public support. See [PRIVACY.md](PRIVACY.md) for the draft privacy notice.
+
+Stage 1 local acceptance and npm audit were reported complete by the maintainer. The reported build-tool vulnerabilities (`glob`, `minimatch`, `tar`) remain tracked for Stage 6; do not force an incompatible downgrade. Bundling 7-Zip is agreed for Stage 5/6; this release retains the external prerequisite.
 
 ## v1.0.12 security preparation — read before upgrading
 
 - Back up the existing application settings/session and library management records before testing the new installer. Do not reset your library or staging. Cookie encryption is configured in the production package; upgrading the browser cookie database is a one-way migration. A v1.0.11 downgrade or running an unfused development Electron against that same profile may require signing in again. Do not test against your only copy of the profile.
-- The new cooperative lock uses an empty `.stl-library-manager-operation.lock` directory directly inside the configured library root. Normal completed/failed operations release it. A crash, forced shutdown, or closing the application mid-operation may leave the marker. If the next operation reports a lock, close every manager instance (including other Windows sessions), confirm no external library processing is active, and verify the marker is an ordinary empty directory at the configured library root, not a junction or link. Only then remove that empty marker using Explorer. If it is not empty or its identity is uncertain, leave it for review. Never delete staging, inventories or transaction records to unlock. The lock protects cooperating v1.0.12 desktop processes, not older versions, external scripts or arbitrary concurrent filesystem changes.
+- The new cooperative lock uses an empty `.stl-library-manager-operation.lock` directory directly inside the configured library root. Normal completed/failed operations release it. A crash, forced shutdown, or closing the application mid-operation may leave the marker. If the next operation reports a lock, close every manager instance (including other Windows sessions), confirm no external library processing is active, and verify the marker is an ordinary empty directory at the configured library root, not a junction or link. Only then remove that empty marker using Explorer. If it is not empty or its identity is uncertain, leave it for review. Never delete staging, inventories or transaction records to unlock. The lock protects cooperating v1.0.12 and later desktop processes, not older versions, external scripts or arbitrary concurrent filesystem changes.
 - Download finalisation no longer replaces an existing staged file. A conflict or interruption between exclusive link creation and removal of the partial name retains evidence for recovery. If two names share a hard link, do not remove one manually without verifying the evidence; the existing single-link checks remain in force. Non-hard-link-capable filesystems fail safely.
-- Production ASAR/fuse configuration and minimum 7-Zip version checks must be verified in the actual Windows build. The full advisory audit, Windows acceptance and signing remain release gates. This is an internal security preparation package, not a public beta.
+- Production ASAR/fuse configuration and minimum 7-Zip version checks must be verified in the actual Windows build. The deferred build-dependency remediation, extended Windows acceptance and signing remain release gates. This is an internal security preparation package, not a public beta.
 
 ## Requirements
 
@@ -26,9 +32,9 @@ npm test
 npm run dist:win
 ```
 
-The expected installer is `release\Loot-Studios-Library-Manager-1.0.12-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
+The expected installer is `release\Loot-Studios-Library-Manager-1.0.13-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
 
-This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR remains disabled for 1.0.11 after packaging review: the accepted RC2 uses direct TypeScript imports, local file-URL IPC sender validation and a disk-based preload/UI layout. ASAR may support these, but switching to it requires a separate packaged Windows compatibility test. Retaining the accepted layout avoids an untested runtime change; ASAR is not a security boundary. The app's existing per-user data path and supplier session partition are intentionally unchanged.
+This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR and the production security fuses have been enabled since v1.0.12. Preserve the existing application identity and verify the packaged runtime after every build. ASAR is not encryption. The app's existing per-user data path and supplier session partition are intentionally unchanged.
 
 ## Using the application
 
@@ -47,7 +53,7 @@ This package is source, not a prebuilt installer. The build is unsigned unless a
 - The exact supplier empty-folder placeholder is accounted for and excluded. Other integrity-verified zero-byte archive members are withheld (never counted as printable coverage or deleted), without stopping safe publication of unrelated files. Invalid fingerprints still fail closed.
 - Exact embedded copies of verified official images and PDFs are deduplicated using verified size, SHA-256 and placement. Corroborated distinct FDM renders are retained alongside the primary reference image. Unidentified assets are retained for optional recovery.
 - Review shows withheld files and their actual reasons, independently of editable classification decisions.
-- To recover a partially published bundle, keep its staging and permanent data, install 1.0.12 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
+- To recover a partially published bundle, keep its staging and permanent data, install 1.0.13 and choose Recover/Retry. Compatible staged archives are revalidated and prior permanent files are reused.
 
 ## Data and uninstall
 
@@ -55,7 +61,7 @@ The library contains organised models, covers, supplementary files, management r
 
 ## Final installer smoke test
 
-- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.12`.
+- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.13`.
 - Confirm previous settings, saved catalogue and session persist. Test a new library only after backing up or selecting a separate root. Confirm a complete bundle download and safe partial publication/recovery on Windows.
 - Confirm advanced diagnostics hidden by default for new installs, normal scan and download statuses, Update, Review, and safe cleanup.
 - Close and reopen. Uninstall via Windows Settings, verify the selected library and its management records remain intact, then reinstall and verify retained preferences and library state.

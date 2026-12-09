@@ -1,3 +1,19 @@
+# Loot Studios Library Manager 1.0.13
+
+## Stage 2 — Privacy and data protection
+
+Accepted baseline: v1.0.12 Stage 1 source, 676 existing tests; maintainer confirmed local testing complete. No change to dependency resolutions, application identity, session partition, supplier processing, or management schema.
+
+- Activity & Logs includes **Export sanitised support report**: choose a private JSON report, confirm, and save a new JSON summary. The main process selects both paths through native dialogs, with no renderer-provided path or payload. Only fixed numeric counters, enumerated stages/statuses and booleans are copied; free text, names, paths, URLs, fingerprints, credentials and timestamps are omitted. Original reports remain untouched; export uses exclusive creation and is not uploaded. Input is bounded to 64 MiB and batch results to 100 anonymous entries.
+- Added privacy guidance in Settings and Activity & Logs, draft PRIVACY.md, and safe support instructions. Removed private report-run names and personal-path phrasing from historical documentation, without changing the original recorded outcomes.
+- Current 22 historical fixtures and supplier observation registry reviewed; no changes to the fixture bytes, classifier, scope rules or verified fingerprints. Existing E:\STL test root is a generic drive/path convention, not an account identifier. Added privacy invariant tests.
+- Read-only historical GitHub review: available patches for 82 returned commits scanned; 17 omitted historical fixture versions, one lockfile and two documents fetched separately and scanned; two omitted binary assets retrieved but not forensically examined. Recognisable credential patterns were confined to test examples and a dependency metadata email. No confirmed private credential discovered. Full Git object/ref scan and commit metadata verification remain outstanding; no repository modification.
+- Record maintainer's npm audit: 12 findings (11 moderate, one high) in build-tool dependencies glob, minimatch and tar. Stage 6 retains remediation and installer inspection; do not force a downgrade. Agreed Stage 5/6 work: bundle a maintained command-line 7-Zip distribution with notices; external prerequisite unchanged in this release.
+
+Verification: 686 tests (676 retained, 10 added), Linux Node 22.16.0 with experimental type stripping. Version assertion changed only to 1.0.13. Windows packaged UI acceptance, supported compiler/toolchain verification, dynamic network capture and complete Git forensic scan remain outstanding. See RELEASE-AUDIT.md.
+
+---
+
 # Loot Studios Library Manager 1.0.12
 
 ## Stage 1 — Security and file safety
@@ -45,7 +61,7 @@ An HTTP 410 triggers at most one fresh authenticated bundle metadata export and 
 
 ## Windows development installation
 
-Extract into your existing application source folder (for example `E:\STL-Manager`), replacing the prior release's files. From a PowerShell terminal in that folder:
+Extract into your existing application source folder (for example `D:\ApplicationSource`), replacing the prior release's files. From a PowerShell terminal in that folder:
 
 ```powershell
 npm install
@@ -57,7 +73,7 @@ Node 24 is required for the TypeScript CLI and tests. Electron is installed thro
 
 ## Acceptance test
 
-1. Select an existing library root with Browse (your existing root is `E:\STL`). Save settings. Leave temporary downloads at Default unless you have a specific staging directory. No library directories or files are created by Save. The folder chooser can explicitly create a directory if requested.
+1. Select an existing library root with Browse (example test root: `E:\STL`). Save settings. Leave temporary downloads at Default unless you have a specific staging directory. No library directories or files are created by Save. The folder chooser can explicitly create a directory if requested.
 2. Startup now creates the supplier window hidden and checks the saved login session automatically. If it reports sign-in required, choose Open browser on the banner, or Open login browser in Settings. Sign in directly on Loot Studios. Check My Loots visually. If login requires a blocked external provider, popup or other security interaction, stop and report it rather than bypassing the restriction.
 3. After signing in, check whether the banner changes to Loot Studios connected, then close the supplier browser with X. Settings should show Hidden. Check connection navigates to My Loots while hidden. Verify that the connection remains positive and that the browser can still be opened. A loaded page alone is not authentication evidence.
 4. Restart the application. Confirm saved directories are restored, the browser remains hidden and the connection banner automatically indicates signed-in status without opening the browser. Switch between Settings and Library Management and confirm the banner is available on both pages. Verify the native File/Edit/View/Window menu is absent in both windows. To test sign-out, use Disconnect (this clears the saved session), retry Check connection and verify the warning. Sign in again afterwards.
@@ -645,7 +661,7 @@ Actual Arthurian Collapse v1.0.8 evidence showed nine withheld members after the
 
 ## v1.0.10 — publication and cleanup performance
 
-Based on the unchanged v1.0.9 source package and the owner's successful Arthurian Collapse report (`0001-49948fc5-61cb-4ef7-9a7d-3e2b24d0490a.json`). The recorded recovery took 67m 34s; publication through routine cleanup took 32m 31s and the diagnostic cleanup took 23m 25s. 669 permanent placements were reused, eight added, and 773 diagnostic payloads (25,612,062,066 bytes) removed. No new download was needed.
+Based on the unchanged v1.0.9 source package and the owner's successful Arthurian Collapse report (private diagnostic report). The recorded recovery took 67m 34s; publication through routine cleanup took 32m 31s and the diagnostic cleanup took 23m 25s. 669 permanent placements were reused, eight added, and 773 diagnostic payloads (25,612,062,066 bytes) removed. No new download was needed.
 
 - Reused permanent destinations are freshly checked in preflight, per-file verification and the final whole-plan verification, but no longer receive two identical hashes inside the per-file verification step. New-file copy, sync, no-overwrite and fresh source/destination verification remain unchanged.
 - Management application verifies the approved proposal before reservation and independently verifies the journal and permanent files again before writing; removes a third full scan immediately after reservation. Exact record and management-input byte hashes, manifest checks, durable transaction and resume checks remain mandatory.

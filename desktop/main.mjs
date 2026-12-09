@@ -1,3 +1,4 @@
+import {readSupportReport,saveSupportReport} from '../src/support-report.mjs';
 import {withLibraryLock} from '../src/library-operation-lock.mjs';
 import {assertEvidenceBounds} from '../src/evidence-limits.mjs';
 import {ensureStorageDirectory} from '../src/library-initialisation.mjs';
@@ -843,6 +844,17 @@ async function start(){
  dashboard.removeMenu();dashboard.setMenuBarVisibility(false);
  dashboard.webContents.setWindowOpenHandler(()=>({action:'deny'}));dashboard.webContents.on('will-navigate',e=>e.preventDefault());dashboard.webContents.on('will-redirect',e=>e.preventDefault());dashboard.webContents.on('will-frame-navigate',e=>e.preventDefault());
  dashboard.on('close',()=>{quitting=true;trialController?.abort();});dashboard.on('closed',()=>{dashboard=null;app.quit();});
+ handle('support:export',async()=>{
+  const picked=await dialog.showOpenDialog(dashboard,{title:'Choose a private JSON diagnostic report',defaultPath:join(settingsDirectory(),'Queue Runs'),properties:['openFile'],filters:[{name:'JSON reports',extensions:['json']}]});
+  if(picked.canceled||!picked.filePaths.length)return {cancelled:true};
+  let report;try{report=await readSupportReport(picked.filePaths[0]);report.applicationVersion=app.getVersion();}catch{throw Error('Unable to summarise the selected report. Choose a valid, recognised JSON diagnostic report under 64 MiB.');}
+  const confirm=await dialog.showMessageBox(dashboard,{type:'info',title:'Sanitised support summary',message:'Only recognised diagnostic counts, status codes and verification flags will be saved.',detail:'Names, paths, URLs, hashes, credentials and free-text errors are omitted. The original is unchanged. Review the exported JSON before sharing.',buttons:['Save summary','Cancel'],defaultId:1,cancelId:1});
+  if(confirm.response!==0)return {cancelled:true};
+  const target=await dialog.showSaveDialog(dashboard,{title:'Save sanitised support summary',defaultPath:join(app.getPath('documents'),'stl-manager-support.json'),filters:[{name:'JSON reports',extensions:['json']}]});
+  if(target.canceled||!target.filePath)return {cancelled:true};
+  try{await saveSupportReport(target.filePath,report);}catch{throw Error('Unable to save a new support summary. Choose a new JSON filename in a writable folder; existing files are never replaced.');}
+  return {saved:true};
+ });
  handle('app:version',()=>app.getVersion());
  handle('settings:get',()=>loadSettings());
  handle('settings:choose',async()=>{const r=await dialog.showOpenDialog(dashboard,{properties:['openDirectory','createDirectory']});return r.canceled?null:r.filePaths[0];});

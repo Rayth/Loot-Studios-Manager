@@ -10,7 +10,7 @@ const read=(p:string)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const pkg=JSON.parse(read('package.json'));
 test('installer safety hooks retain assisted GPL installer and standard user policy',()=>{
  assert.equal(pkg.build.nsis.include,'assets/installer-safety.nsh');assert.equal(pkg.build.nsis.allowElevation,false);assert.equal(pkg.build.nsis.allowToChangeInstallationDirectory,false);assert.equal(pkg.build.nsis.oneClick,false);assert.equal(pkg.build.nsis.deleteAppDataOnUninstall,false);assert.equal(pkg.build.afterPack,'scripts/after-pack.cjs');
- const guard=read(pkg.build.nsis.include);for(const hook of ['customInit','customInstallMode','customUnInit','customUnInstall','customRemoveFiles','customUnInstallCheck'])assert.ok(guard.includes('!macro '+hook+'\n'));
+ const guard=read(pkg.build.nsis.include).replace(/\r\n/g,'\n');for(const hook of ['customInit','customInstallMode','customUnInit','customUnInstall','customRemoveFiles','customUnInstallCheck'])assert.ok(guard.includes('!macro '+hook+'\n'));
  assert.ok(guard.includes('$LOCALAPPDATA\\Programs\\${APP_FILENAME}'));assert.ok(guard.includes('ReadRegStr $0 HKLM'));assert.ok(guard.includes('${OrIf} ${isDeleteAppData}'));assert.ok(guard.includes('0x400'));assert.ok(guard.includes('StrCpy $isForceCurrentInstall "1"'));assert.doesNotMatch(guard,/RMDir\s+\/r/i);
 });
 test('installer payload policy admits exact packaged files and parent directories only',()=>{

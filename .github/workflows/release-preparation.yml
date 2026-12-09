@@ -22,12 +22,15 @@ jobs:
       typecheck-ok: ${{ steps.typecheck.outcome == 'success' }}
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '24'
+          package-manager-cache: false
+      - name: Prepare canonical Windows test temporary directory
+        run: node scripts/prepare-ci-temp.mjs
       - run: npm ci
       - run: npm test
       - name: Record strict production compiler diagnostics (release signing requires success)
@@ -73,12 +76,12 @@ jobs:
           Get-FileHash "release/STL-Library-Manager-$v-Source.zip" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  STL-Library-Manager-$v-Source.zip" } | Add-Content -Encoding utf8 release/evidence/SHA256SUMS.txt
       - name: Upload unsigned installer (not a published release)
         id: unsigned
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: unsigned-installer
           path: release/STL-Library-Manager-${{ steps.version.outputs.version }}-Windows-x64-Setup.exe
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: release-evidence-and-source
           path: |
@@ -121,7 +124,7 @@ jobs:
           if ($file.VersionInfo.ProductVersion -notin @($env:VERSION, "${env:VERSION}.0")) { throw 'Unexpected product version' }
           $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
           "$hash  $name" | Set-Content -Encoding utf8 signed/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: signed-installer
           path: signed/**

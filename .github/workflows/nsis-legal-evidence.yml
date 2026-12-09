@@ -1,0 +1,33 @@
+name: Stage 6B - NSIS upstream legal evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stage6b-nsis-legal-evidence
+  cancel-in-progress: false
+jobs:
+  evidence:
+    if: github.repository == 'Rayth/STL-Library-Manager' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare verified archive inspection tool
+        run: node scripts/prepare-7zip.mjs
+      - name: Inspect pinned original upstream packages without executing components
+        run: node scripts/collect-nsis-upstream-legal.mjs
+      - name: Retain evidence even if a download or binary comparison fails
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6b-nsis-upstream-legal-${{ github.run_attempt }}
+          path: release/evidence/nsis-upstream-legal/**
+          retention-days: 14
+          if-no-files-found: warn

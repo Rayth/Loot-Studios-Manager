@@ -19,7 +19,9 @@
     "diagnose:release": "node scripts/diagnose-release.mjs",
     "probe:release-dependencies": "node scripts/probe-release-dependencies.mjs",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
-    "typecheck:all": "npm run typecheck && npm run typecheck:tests"
+    "typecheck:all": "npm run typecheck && npm run typecheck:tests",
+    "test:installer:prepare": "node scripts/prepare-installer-sandbox.mjs",
+    "review:nsis": "node scripts/collect-nsis-evidence.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

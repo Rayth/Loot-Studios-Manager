@@ -145,3 +145,11 @@ Upgrade over the existing source without resetting the library or staging. Fresh
 ## v1.0.20 — Stage 6B installer safety candidate
 
 Added the build-generated exact payload allowlist, standard-user NSIS validation hooks, named-file removal, rejection of explicit app-data deletion, and fail-closed previous-uninstaller result checks. The verifier compares shipped Electron notices and the four upstream 7-Zip licence/source files byte-for-byte to build inputs, records six verified hashes, and checks the final payload allowlist. See STAGE6B.md for native acceptance and actual NSIS component licence review. No processing source, fixture, dependency resolution, strict typecheck configuration, signing gate or application identity changed. Only root package version and intentional packaging/test metadata changed. Native Windows compilation/acceptance and exact installer plug-in legal review remain outstanding, as does dependency remediation. Not a public release.
+
+### Stage 6B extended review (development only)
+
+Routine v1.0.20 acceptance is complete. Run `npm run test:installer:prepare` to prepare a disposable Windows Sandbox test and `npm run review:nsis` to collect actual NSIS toolset evidence. These commands reuse the already verified Windows release, do not publish or install on the host, and do not signify release approval. Follow `STAGE6B.md` and `NSIS-REVIEW.md`; extended native checks and legal review remain open.
+
+### Stage 6B: Windows installer safety (Windows Home supported)
+
+Use the manual **Stage 6B - Installer safety** GitHub Actions workflow for isolated native installer tests. It builds and verifies the candidate, then runs the tests on a separate disposable Windows-hosted runner. It never publishes or signs a release. See [STAGE6B.md](STAGE6B.md) for artifact collection and outstanding acceptance requirements. Never execute the disposable guest test script directly on a normal development computer.

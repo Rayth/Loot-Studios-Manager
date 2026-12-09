@@ -1,0 +1,177 @@
+# Only disposable Windows Sandbox or a dedicated GitHub-hosted test VM.
+param([switch]$GitHubHosted)
+$ErrorActionPreference = 'Stop'
+if ($GitHubHosted) {
+  # Environment markers are an accidental-host-execution guard, not authentication.
+  # The reviewed workflow selects a fresh GitHub-hosted runner, never self-hosted.
+  if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_REPOSITORY -ine 'Rayth/STL-Library-Manager' -or $env:GITHUB_SHA -notmatch '^[a-f0-9]{40}$' -or $env:GITHUB_RUN_ID -notmatch '^\d+$' -or -not $env:RUNNER_TEMP) { throw 'Refusing to run outside the dedicated GitHub-hosted installer safety workflow.' }
+  $ciRoot = Join-Path $env:RUNNER_TEMP 'stl-installer-safety'
+  $inputDir = Join-Path $ciRoot 'input'
+  $evidenceDir = Join-Path $ciRoot 'evidence'
+  if ($PSScriptRoot -ine $inputDir) { throw 'Unexpected CI input directory.' }
+  foreach ($dir in @($ciRoot,$inputDir,$evidenceDir)) {
+    $item = Get-Item -LiteralPath $dir -Force
+    if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsafe CI test directory.' }
+  }
+  if (@(Get-ChildItem -LiteralPath $evidenceDir -Force).Count -ne 0) { throw 'Use a fresh CI evidence directory.' }
+} else {
+  if ($env:USERNAME -cne 'WDAGUtilityAccount' -or $env:USERPROFILE -notlike 'C:\Users\WDAGUtilityAccount' -or $PSScriptRoot -cne 'C:\STL-TestInput' -or -not (Test-Path 'C:\STL-TestEvidence')) { throw 'Refusing to run outside the prepared Windows Sandbox.' }
+  $inputDir = 'C:\STL-TestInput'
+  $evidenceDir = 'C:\STL-TestEvidence'
+}
+$inputInfo = Get-Content -Raw (Join-Path $inputDir 'inputs.json') | ConvertFrom-Json
+if ($GitHubHosted -and ($inputInfo.sourceCommit -cne $env:GITHUB_SHA -or $inputInfo.files.legacy)) { throw 'CI inputs are not the reviewed build from this workflow.' }
+$reportPath = Join-Path $evidenceDir 'installer-safety.json'
+if (Test-Path $reportPath) { throw 'Use a fresh disposable test run.' }
+$results = [System.Collections.Generic.List[object]]::new()
+$install = Join-Path $env:LOCALAPPDATA 'Programs\STL Library Manager'
+$profile = Join-Path $env:APPDATA 'STL Library Manager'
+$work = Join-Path $env:TEMP ('STL-Safety-' + [guid]::NewGuid().ToString('N'))
+$testLibrary = Join-Path $work 'dummy-library'
+$uninstallRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$admin = ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+function Save-Report($state) {
+  [ordered]@{schemaVersion=1; state=$state; version=$inputInfo.version; candidateSha256=$inputInfo.files.candidate.sha256; legacySha256=$inputInfo.files.legacy.sha256; environment=$(if ($GitHubHosted) {'github-hosted-windows'} else {'windows-sandbox'}); sourceCommit=$inputInfo.sourceCommit; runId=$(if ($GitHubHosted) {$env:GITHUB_RUN_ID} else {$null}); elevated=$admin; cases=@($results.ToArray()); utc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding UTF8
+}
+function Assert-True([bool]$condition,[string]$message) { if (-not $condition) { throw $message } }
+function Run-Binary([string]$path,[string]$arguments) {
+  $p = Start-Process -FilePath $path -ArgumentList $arguments -PassThru
+  if (-not $p.WaitForExit(180000)) { throw 'Installer timed out. Discard this disposable VM; do not retry in place.' }
+  return $p.ExitCode
+}
+function Hash-At($path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Snapshot($path) {
+  if (-not (Test-Path -LiteralPath $path)) { return '<absent>' }
+  $all = @(Get-ChildItem -LiteralPath $path -Force -Recurse | Sort-Object FullName)
+  foreach ($f in $all) { if ($f.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected reparse point in snapshot.' } }
+  return (($all | ForEach-Object { $rel=$_.FullName.Substring($path.Length); if ($_.PSIsContainer) { "D $rel" } else { "F $rel $(Hash-At $_.FullName)" } }) -join "`n")
+}
+function Uninstall-Entry {
+  $matches = @(Get-ChildItem $uninstallRoot -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -eq 'STL Library Manager' })
+  Assert-True ($matches.Count -eq 1) 'Expected exactly one per-user uninstall registration.'
+  return $matches[0]
+}
+function Uninstaller {
+  $entry=Uninstall-Entry
+  Assert-True ($entry.UninstallString -match '^"([^"\r\n]+)" /currentuser$') 'Unexpected uninstall command.'
+  $exe=$Matches[1]
+  Assert-True ((Split-Path -Parent $exe) -ieq $install) 'Unexpected uninstaller directory.'
+  Assert-True (Test-Path -LiteralPath $exe -PathType Leaf) 'Uninstaller missing.'
+  return $exe
+}
+function Installed {
+  Assert-True (Test-Path -LiteralPath (Join-Path $install 'STL Library Manager.exe') -PathType Leaf) 'Application missing.'
+  Assert-True (Test-Path -LiteralPath (Join-Path $install 'resources\app.asar') -PathType Leaf) 'ASAR missing.'
+  $null=Uninstaller
+}
+function Test-Case([string]$name,[scriptblock]$body) {
+  try { & $body; $results.Add(@{name=$name;status='passed'}); Write-Host "PASS $name"; Save-Report 'running' }
+  catch { $results.Add(@{name=$name;status='failed';message=$_.Exception.Message}); Save-Report 'failed'; throw }
+}
+function Not-Run($name,$reason) { $results.Add(@{name=$name;status='not-run';message=$reason}); Save-Report 'running' }
+function Expect-Refusal($exe,$arguments) { $code=Run-Binary $exe $arguments; Assert-True ($code -eq 2) "Expected safety refusal (2), got $code" }
+try {
+ Save-Report 'running'
+ Assert-True (-not (Test-Path -LiteralPath $install)) 'Existing install; use a fresh sandbox.'
+ Assert-True (-not (Test-Path -LiteralPath $profile)) 'Existing profile; use a fresh sandbox.'
+ Assert-True (-not (@(Get-ChildItem $uninstallRoot -ErrorAction SilentlyContinue | ForEach-Object {Get-ItemProperty $_.PSPath} | Where-Object {$_.DisplayName -eq 'STL Library Manager'}).Count)) 'Existing registration.'
+ New-Item -ItemType Directory -Path $work,$testLibrary,$profile | Out-Null
+ $sentinel=Join-Path $testLibrary 'preserve.stl'; Set-Content -LiteralPath $sentinel -Value 'dummy model sentinel'
+ $profileSentinel=Join-Path $profile 'preserve.txt'; Set-Content -LiteralPath $profileSentinel -Value 'dummy profile sentinel'
+ $libBefore=Snapshot $testLibrary; $profileBefore=Snapshot $profile
+ function Preserve-Data { Assert-True ((Snapshot $testLibrary) -ceq $libBefore) 'Dummy library changed.'; Assert-True ((Snapshot $profile) -ceq $profileBefore) 'Dummy profile changed.' }
+ $candidate=Join-Path $work 'candidate.exe'; Copy-Item (Join-Path $inputDir 'candidate.exe') $candidate
+ Assert-True ((Hash-At $candidate) -ceq $inputInfo.files.candidate.sha256) 'Candidate hash mismatch.'
+ Test-Case 'reject-dummy-library-destination' { Expect-Refusal $candidate "/S /D=$testLibrary"; Preserve-Data }
+ Test-Case 'reject-machine-wide' { Expect-Refusal $candidate '/S /allusers'; Preserve-Data }
+ Test-Case 'reject-app-data-deletion-install' { Expect-Refusal $candidate '/S --delete-app-data'; Preserve-Data }
+ Test-Case 'reject-fresh-nonempty-target' {
+   New-Item -ItemType Directory -Path $install -Force | Out-Null
+   $unknown=Join-Path $install 'user-owned.txt'; Set-Content -LiteralPath $unknown -Value 'user file'
+   $before=Snapshot $install; Expect-Refusal $candidate '/S'; Assert-True ((Snapshot $install) -ceq $before) 'Unexpected target changed.'; Preserve-Data
+   Remove-Item -LiteralPath $unknown; [IO.Directory]::Delete($install,$false)
+ }
+ Test-Case 'reject-root-junction' {
+   New-Item -ItemType Directory -Path (Split-Path -Parent $install) -Force | Out-Null
+   New-Item -ItemType Junction -Path $install -Target $testLibrary | Out-Null
+   Expect-Refusal $candidate '/S'; Preserve-Data; Assert-True ((Get-Item -LiteralPath $install -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) 'Junction changed.'
+   [IO.Directory]::Delete($install,$false)
+ }
+ if ($inputInfo.files.legacy) {
+   Test-Case 'legacy-install-and-upgrade' {
+     $legacy=Join-Path $work 'legacy.exe'; Copy-Item (Join-Path $inputDir 'legacy.exe') $legacy
+     Assert-True ((Hash-At $legacy) -ceq $inputInfo.files.legacy.sha256) 'Legacy hash mismatch.'
+     Assert-True ((Run-Binary $legacy '/S /currentuser') -eq 0) 'Legacy install failed.'; Installed; Preserve-Data
+     Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Legacy upgrade failed.'; Installed; Preserve-Data
+   }
+   Test-Case 'clean-candidate-install-after-legacy' { Assert-True ((Run-Binary (Uninstaller) '/S /currentuser') -eq 0) 'Uninstall failed.'; Preserve-Data; Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Clean reinstall failed.'; Installed; Preserve-Data }
+ } else {
+   Not-Run 'legacy-install-and-upgrade' 'No reviewed legacy installer supplied.'
+   Test-Case 'fresh-candidate-install' { Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Fresh install failed.'; Installed; Preserve-Data }
+ }
+ Test-Case 'silent-same-version-upgrade' { Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Silent upgrade failed.'; Installed; Preserve-Data }
+ Test-Case 'reject-legacy-custom-registry-path' {
+   $entry=Uninstall-Entry; $guid=$entry.PSChildName
+   # Resolve install key by exact InstallLocation, not by guessing GUID format.
+   $keys=@(Get-ChildItem 'HKCU:\Software' | Where-Object { (Get-ItemProperty $_.PSPath -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation -eq $install })
+   Assert-True ($keys.Count -eq 1) 'Could not uniquely identify install registration.'
+   $key=$keys[0].PSPath; $before=Snapshot $install
+   Set-ItemProperty -LiteralPath $key -Name InstallLocation -Value $testLibrary
+   Expect-Refusal $candidate '/S /currentuser'; Preserve-Data; Assert-True ((Snapshot $install) -ceq $before) 'Old installation changed.'
+   Assert-True ((Get-ItemProperty -LiteralPath $key).InstallLocation -ceq $testLibrary) 'Legacy registration changed.'
+   Set-ItemProperty -LiteralPath $key -Name InstallLocation -Value $install
+ }
+ Test-Case 'reject-unexpected-file-upgrade-and-uninstall' {
+   $unknown=Join-Path $install 'resources\user-owned.stl'; Set-Content -LiteralPath $unknown -Value 'user file'
+   $before=Snapshot $install; Expect-Refusal $candidate '/S /currentuser'; Assert-True ((Snapshot $install) -ceq $before) 'Upgrade changed files.'
+   Expect-Refusal (Uninstaller) '/S /currentuser'; Assert-True ((Snapshot $install) -ceq $before) 'Uninstall changed files.'; Preserve-Data
+   Remove-Item -LiteralPath $unknown
+ }
+ Test-Case 'reject-nested-junction-upgrade-and-uninstall' {
+   $dir=Join-Path $install 'resources\7zip'; $saved=Join-Path $work 'saved-7zip'
+   Move-Item -LiteralPath $dir -Destination $saved
+   $before=Snapshot $saved; New-Item -ItemType Junction -Path $dir -Target $testLibrary | Out-Null
+   Expect-Refusal $candidate '/S /currentuser'; Expect-Refusal (Uninstaller) '/S /currentuser'; Preserve-Data
+   Assert-True ((Snapshot $saved) -ceq $before) 'Saved payload changed.'
+   [IO.Directory]::Delete($dir,$false); Move-Item -LiteralPath $saved -Destination $dir; Installed
+ }
+ Test-Case 'reject-app-data-deletion-uninstall' { $before=Snapshot $install; Expect-Refusal (Uninstaller) '/S /currentuser --delete-app-data'; Assert-True ((Snapshot $install) -ceq $before) 'Uninstall changed files.'; Preserve-Data }
+ Test-Case 'ordinary-uninstall-and-reinstall' { Assert-True ((Run-Binary (Uninstaller) '/S /currentuser') -eq 0) 'Uninstall failed.'; Preserve-Data; Assert-True (-not (Test-Path -LiteralPath (Join-Path $install 'STL Library Manager.exe'))) 'Application remained.'; Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Reinstall failed.'; Installed; Preserve-Data }
+ if ($admin) { Not-Run 'non-administrator-token' 'Test token is elevated; test separately in a standard-user VM.' } else { $results.Add(@{name='non-administrator-token';status='passed'}) }
+ # Run a true symbolic-link test if the disposable guest supports creation.
+ $linkDir=Join-Path $install 'resources\7zip'; $linkSaved=Join-Path $work 'symlink-saved-7zip'
+ Move-Item -LiteralPath $linkDir -Destination $linkSaved
+ $created=$false
+ try { New-Item -ItemType SymbolicLink -Path $linkDir -Target $testLibrary -ErrorAction Stop | Out-Null; $created=$true } catch { Not-Run 'symbolic-link-specific' 'Symbolic link creation unavailable in this test token.' }
+ if ($created) {
+   Test-Case 'symbolic-link-specific' { Expect-Refusal $candidate '/S /currentuser'; Expect-Refusal (Uninstaller) '/S /currentuser'; Preserve-Data; Assert-True ((Get-Item -LiteralPath $linkDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) 'Symbolic link changed.' }
+   [IO.Directory]::Delete($linkDir,$false)
+ }
+ Move-Item -LiteralPath $linkSaved -Destination $linkDir
+ Installed
+ # Interruption is intentionally last. Do not attempt recovery in the damaged guest.
+ Test-Case 'prepare-interruption-fresh-target' { Assert-True ((Run-Binary (Uninstaller) '/S /currentuser') -eq 0) 'Uninstall before interruption failed.'; Preserve-Data; Assert-True (-not (Test-Path -LiteralPath (Join-Path $install 'STL Library Manager.exe'))) 'Application remained.' }
+ $p=Start-Process -FilePath $candidate -ArgumentList '/S /currentuser' -PassThru
+ $observed=$false; $deadline=[DateTime]::UtcNow.AddSeconds(150)
+ while (-not $p.HasExited -and [DateTime]::UtcNow -lt $deadline) {
+   if (Test-Path -LiteralPath (Join-Path $install 'STL Library Manager.exe') -PathType Leaf) { $observed=$true; break }
+   Start-Sleep -Milliseconds 50
+   $p.Refresh()
+ }
+ if ($observed -and -not $p.HasExited) {
+   Test-Case 'interrupted-fresh-install' {
+     # Kill only the launched process tree in the disposable guest, never unrelated processes.
+     & "$env:SystemRoot\System32\taskkill.exe" /PID $p.Id /T /F | Out-Null
+     Assert-True ($LASTEXITCODE -eq 0) 'Could not interrupt the observed installer process tree.'
+     Assert-True ($p.WaitForExit(10000)) 'Installer still running.'
+     Start-Sleep -Seconds 2; Preserve-Data
+   }
+ } else {
+   if (-not $p.HasExited) { throw 'Interruption observation timed out; close the disposable guest.' }
+   Assert-True ($p.ExitCode -eq 0) 'Install failed before interruption observation.'; Preserve-Data
+   Not-Run 'interrupted-fresh-install' 'Installer completed before a safe interruption could be observed.'
+ }
+ Not-Run 'interrupted-install-or-upgrade' 'Fresh-install interruption attempted separately; upgrade interruption needs a separate snapshot and observed upgrade phase.'
+ Save-Report 'automated-cases-passed'; Write-Host 'Automated cases passed. Review explicit not-run cases before acceptance.'
+} catch { Save-Report 'failed'; Write-Host $_.Exception.Message -ForegroundColor Red; throw }

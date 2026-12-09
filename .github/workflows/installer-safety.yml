@@ -1,0 +1,85 @@
+name: Stage 6B - Installer safety
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stage6b-installer-safety
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'Rayth/STL-Library-Manager' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - name: Build unsigned test installer and verify production package
+        run: npm run dist:win
+      - name: Collect NSIS evidence (no legal approval implied)
+        continue-on-error: true
+        run: npm run review:nsis
+      - name: Prepare verified test inputs for separate disposable runner
+        id: inputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --input-type=module -e "import {prepare} from './scripts/prepare-installer-sandbox.mjs'; import {appendFileSync} from 'node:fs'; const r=await prepare({sourceCommit:process.env.GITHUB_SHA}); appendFileSync(process.env.GITHUB_OUTPUT,'input='+r.input+'\n');"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare verified installer inputs.' }
+      - name: Transfer verified unsigned test inputs only
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage6b-test-inputs-${{ github.run_attempt }}
+          path: ${{ steps.inputs.outputs.input }}
+          retention-days: 7
+          if-no-files-found: error
+      - name: Retain build verification and NSIS review evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage6b-build-evidence-${{ github.run_attempt }}
+          path: release/evidence/**
+          retention-days: 14
+          if-no-files-found: warn
+  safety:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions: {}
+    steps:
+      - name: Prepare fresh disposable test directories
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows') { throw 'Only a GitHub-hosted Windows VM is supported.' }
+          $root = Join-Path $env:RUNNER_TEMP 'stl-installer-safety'
+          if (Test-Path -LiteralPath $root) { throw 'Test directories already exist.' }
+          New-Item -ItemType Directory -Path "$root\input","$root\evidence" | Out-Null
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage6b-test-inputs-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stl-installer-safety/input
+      - name: Execute isolated native installer tests
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:RUNNER_TEMP\stl-installer-safety\input\installer-safety-guest.ps1" -GitHubHosted
+          $report = Get-Content -Raw "$env:RUNNER_TEMP\stl-installer-safety\evidence\installer-safety.json" | ConvertFrom-Json
+          if ($report.state -cne 'automated-cases-passed' -or $report.sourceCommit -cne $env:GITHUB_SHA -or @($report.cases | Where-Object status -eq 'failed').Count -ne 0) { throw 'Safety tests did not pass.' }
+          $skipped = @($report.cases | Where-Object status -eq 'not-run')
+          if ($skipped.Count) { Write-Warning "$($skipped.Count) cases were not run; review evidence before acceptance." }
+      - name: Retain safety evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage6b-installer-safety-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stl-installer-safety/evidence/**
+          retention-days: 14
+          if-no-files-found: warn

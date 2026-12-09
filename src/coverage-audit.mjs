@@ -27,6 +27,12 @@ function matchesScale(ctx,r,c){
  return archive.length===1&&member.length===1&&archive[0]===r.scale&&member[0]===r.scale&&r.sourceFilename===c.filename;
 }
 // Presence of a class is not proof of archive equivalence or completeness.
+/**
+ * @typedef {{status:string,bundleSourceId:string,url:string,checkedAt:string,attempts:{transport:string,httpStatus:number}[]}} DeferredReferenceEvidence
+ * @typedef {{id:string, filename:string, selection:string, context:import('./download-plan.mjs').DeliveryContext, status:string, referenceNotFound?:DeferredReferenceEvidence|null, matchingFiles:string[], note:string}} CoverageRow
+ * @typedef {{rows:CoverageRow[], counts:Record<string,number>, fallbackCandidates:string[], untestedAlternatives:{id:string,filename:string,contexts:import('./download-plan.mjs').DeliveryContext[]}[]}} CoverageAudit
+ */
+/** @returns {CoverageAudit} */
 export function auditCandidates(plan,report){
  if(plan.bundle!==report.bundle||!Array.isArray(plan.rows)||!Array.isArray(report.results))throw Error('Coverage evidence belongs to another bundle.');
  const classified=report.results.filter(r=>r.status==='classified');

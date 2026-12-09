@@ -1,5 +1,12 @@
 // A finite, ordered batch of eligible bundle URLs. Each item is freshly checked
 // before any work; never retry a failed item inside the same run.
+/**
+ * @template {{url:string,state:string}} T
+ * @param {{rows:T[]}} report
+ * @param {unknown} limit Input is validated before selection.
+ * @param {string|null} [selected]
+ * @returns {T[]}
+ */
 export function queueTargets(report,limit,selected=null){
  if(!Number.isSafeInteger(limit)||limit<0)throw Error('Bundle count must be a non-negative whole number (0 = all).');
  if(!report||!Array.isArray(report.rows))throw Error('Queue readiness unavailable.');

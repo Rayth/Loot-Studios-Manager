@@ -45,7 +45,7 @@ export function routineCoverage(plan,dest,review,supplementary){
 }
 // Select only individually safe files. Retain entire staging scopes containing
 // any unaccounted member (including failed deliveries); never delete a mixed archive.
-export function safeRoutineSubset(dest,review,{retainAll=false,audit=null}={}){
+export function safeRoutineSubset(dest,review,/** @type {{retainAll?:boolean,audit?:{existingDestinations?:{extractedName:string,fileKey?:string,sourceExtractionDirectory?:string,proposedPath:string,status:string}[]}|null}} */ {retainAll=false,audit=null}={}){
  const bad=new Map(review.dependencies.filter(r=>r.status!=='self-contained-by-format').map(r=>[r.fileKey,'Slicer dependency verification: '+(r.basis??'Unverified slicer format or dependencies')]));
  for(const m of review.libraryComparison?.matches??[])for(const r of m.matchingFiles??[])bad.set(r.fileKey,'Cross-bundle identical file requires review');
  if(!review.libraryComparison?.complete||review.libraryComparison.issueCount!==0) return null;

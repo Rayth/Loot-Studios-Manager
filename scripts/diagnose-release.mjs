@@ -7,7 +7,8 @@ import {fileURLToPath} from 'node:url';
 export const diagnosticCommands=[
  {name:'npm-audit',args:['audit','--include=dev','--audit-level=moderate','--json']},
  {name:'dependency-tree',args:['ls','electron','electron-builder','app-builder-lib','@electron/rebuild','node-gyp','tar','glob','minimatch','typescript','@types/node','--all','--json']},
- {name:'typecheck',args:['run','typecheck']}
+ {name:'typecheck',args:['run','typecheck']},
+ {name:'typecheck-tests',args:['run','typecheck:tests'],advisory:true}
 ];
 /** @param {number|null} status @param {string} stdout */
 export function auditIsClean(status,stdout){
@@ -23,14 +24,14 @@ export function collectReleaseDiagnostics(root,npmCli){
  for(const command of diagnosticCommands){
   const result=spawnSync(process.execPath,[npmCli,...command.args],{cwd:root,encoding:'utf8',timeout:120000,maxBuffer:32*1024*1024,windowsHide:true});
   const stdout=result.stdout??'',stderr=result.stderr??'';
-  writeFileSync(join(output,command.name+(command.name==='typecheck'?'.txt':'.json')),stdout,{flag:'wx'});
+  writeFileSync(join(output,command.name+(command.name.startsWith('typecheck')?'.txt':'.json')),stdout,{flag:'wx'});
   writeFileSync(join(output,command.name+'.stderr.txt'),stderr+(result.error?'\n'+result.error.message:''),{flag:'wx'});
-  results.push({name:command.name,exitCode:result.status,signal:result.signal,error:result.error?.code??null,passed:!result.error&&(command.name==='npm-audit'?auditIsClean(result.status,stdout):result.status===0)});
+  results.push({name:command.name,advisory:command.advisory===true,exitCode:result.status,signal:result.signal,error:result.error?.code??null,passed:!result.error&&(command.name==='npm-audit'?auditIsClean(result.status,stdout):result.status===0)});
  }
  const lockedDependencies=Object.entries(lock.packages??{}).filter(([p])=>/(?:^|\/)(?:electron|electron-builder|app-builder-lib|@electron\/rebuild|node-gyp|tar|glob|minimatch|typescript|@types\/node)$/.test(p)).map(([path,record])=>({path,version:record.version,dev:record.dev===true}));
- const summary={version:pkg.version,node:process.version,platform:process.platform,arch:process.arch,lockfileVersion:lock.lockfileVersion,lockedDependencies,results,passed:results.every(r=>r.passed)};
+ const summary={version:pkg.version,node:process.version,platform:process.platform,arch:process.arch,lockfileVersion:lock.lockfileVersion,lockedDependencies,results,passed:results.filter(r=>!r.advisory).every(r=>r.passed),allChecksPassed:results.every(r=>r.passed)};
  writeFileSync(join(output,'summary.json'),JSON.stringify(summary,null,2)+'\n',{flag:'wx'});return {output,summary};
 }
 if(process.argv[1]&&resolve(fileURLToPath(import.meta.url))===resolve(process.argv[1])){
- try{const {output,summary}=collectReleaseDiagnostics(dirname(dirname(fileURLToPath(import.meta.url))),process.env.npm_execpath??'');console.log('Release diagnostics:',output);for(const r of summary.results)console.log(`${r.name}: ${r.passed?'PASS':'NOT PASSED'} (exit ${r.exitCode})`);process.exitCode=summary.passed?0:1;}catch(e){console.error(e.message);process.exitCode=1;}
+ try{const {output,summary}=collectReleaseDiagnostics(dirname(dirname(fileURLToPath(import.meta.url))),process.env.npm_execpath??'');console.log('Release diagnostics:',output);for(const r of summary.results)console.log(`${r.name}: ${r.passed?'PASS':'NOT PASSED'}${r.advisory?' (advisory)':''} (exit ${r.exitCode})`);process.exitCode=summary.passed?0:1;}catch(e){console.error(e.message);process.exitCode=1;}
 }

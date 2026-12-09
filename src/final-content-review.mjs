@@ -15,7 +15,7 @@ export function slicerPolicy(row){
 }
 // Read-only traversal of the seven known supplier categories. No arbitrary paths
 // from inventory, no traversal through links, and no management/staging scans.
-export async function compareLibraryFiles(root,rows,{exclude=[],progress=()=>{},maxEntries=500000,maxHashBytes=20*1024**3}={}){
+export async function compareLibraryFiles(root,rows,/** @type {{exclude?:string[],progress?:(counts:{entries:number,files:number,hashed:number})=>void,maxEntries?:number,maxHashBytes?:number}} */ {exclude=[],progress=()=>{},maxEntries=500000,maxHashBytes=20*1024**3}={}){
  const bySize=new Map();for(const r of rows){if(!Number.isSafeInteger(r.bytes)||r.bytes<1||!/^([a-f0-9]{64})$/.test(r.sha256))throw Error('Invalid verified fingerprint.');const list=bySize.get(r.bytes)??[];list.push(r);bySize.set(r.bytes,list);}
  const matches=[],issues=[];let entries=0,files=0,hashed=0,hashedBytes=0,stopped=false,issueCount=0;
  const issue=(p,reason)=>{issueCount++;if(issues.length<100)issues.push({path:p,reason});};

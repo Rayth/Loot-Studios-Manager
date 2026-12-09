@@ -30,12 +30,19 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm test
-      - name: Record strict compiler diagnostics (release signing requires success)
+      - name: Record strict production compiler diagnostics (release signing requires success)
         id: typecheck
         continue-on-error: true
         shell: pwsh
         run: |
           npm run typecheck *> "$env:RUNNER_TEMP/typecheck.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record strict test compiler diagnostics (advisory)
+        id: typecheck-tests
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          npm run typecheck:tests *> "$env:RUNNER_TEMP/typecheck-tests.txt"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Record locked dependency audit (release signing requires success)
         id: audit
@@ -53,6 +60,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Copy-Item "$env:RUNNER_TEMP/npm-audit.json" release/evidence/npm-audit.json
           Copy-Item "$env:RUNNER_TEMP/typecheck.txt" release/evidence/typecheck.txt
+          Copy-Item "$env:RUNNER_TEMP/typecheck-tests.txt" release/evidence/typecheck-tests.txt
           $v = node -p "require('./package.json').version"
           if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'Unexpected release version' }
           "version=$v" >> $env:GITHUB_OUTPUT

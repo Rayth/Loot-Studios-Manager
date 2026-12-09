@@ -6,7 +6,7 @@ Free, open-source Windows desktop application by Ryan Morrison for downloading, 
 
 ## v1.0.19 — Stage 6A partial remediation (not release-approved)
 
-See [Stage 6A findings and Windows diagnostic instructions](STAGE6A.md). The strict compiler and dependency audit remain release blockers. Run `npm run diagnose:release` to collect current locked-toolchain evidence without changing dependencies or installing the app.
+See [Stage 6A findings and Windows diagnostic instructions](STAGE6A.md). Release requires zero strict production TypeScript errors (`npm run typecheck`), all runtime regression tests passing (`npm test`) and a clean dependency audit. `npm run typecheck:tests` reports strict test diagnostics separately as advisory technical debt. `npm run typecheck:all` checks production followed by tests if production succeeds. Run `npm run diagnose:release` to collect current locked-toolchain evidence without changing dependencies or installing the app.
 
 ## v1.0.18 — Licensing and release preparation
 

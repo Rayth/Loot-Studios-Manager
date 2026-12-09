@@ -31,6 +31,12 @@ export function capturePlanPage(expected,coverURL=null){
 export function planScript(url,coverURL=null){return `(${capturePlanPage.toString()})(${JSON.stringify(new URL(bundleUrl(url)).pathname)},${JSON.stringify(coverURL)})`;}
 export function assertSavedPlanEligibility(record,legacyRecord,expected){const url=bundleUrl(expected);if(record?.legacyStatus==='excluded'||legacyRecord?.legacyStatus==='excluded')throw new Error('This bundle is excluded.');if(!record||record.url!==url||record.metadataReviewRequired||!record.category||!record.releaseDate)throw new Error('Import and classify the bundle before planning.');return url;}
 export function assertPlanEligibility(scan,record,legacyRecord,expected){const url=bundleUrl(expected);if(!scan?.verified||!scan.rows?.some(r=>r.url===url))throw new Error('Run a complete verified Owned scan first.');return assertSavedPlanEligibility(record,legacyRecord,url);}
+/**
+ * @typedef {{kind:string, modelId?:string, model?:string, group?:string|null, material?:string|null, scale?:string|null, variant?:string, field?:string, asset?:string}} DeliveryContext
+ * @typedef {{id:string, filename:string, host:string, contexts:DeliveryContext[], selection:string, proposedCoverage:string[]}} DeliveryCandidate
+ * @typedef {{bundle:string, modelCount:number, counts:{candidates:number,selected:number,fallback:number,alternative:number},rows:DeliveryCandidate[],issues:string[],previewOnly:boolean}} DownloadPlan
+ */
+/** @returns {DownloadPlan} */
 export function buildDownloadPlan(raw,expected){
  assertEvidenceBounds(raw);
  const url=bundleUrl(expected);if(raw?.error||raw?.url!==url||!array(raw.groups).length)throw new Error('Bundle evidence is incomplete or belongs to another bundle.');

@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 const hash=plan=>createHash('sha256').update(JSON.stringify(plan)).digest('hex');
 // One reviewed queue item only. All filesystem operations are the existing
 // staging primitives, with fresh queue guards at every phase boundary.
-export function canRecoverRoutine(destinations,{allowOptionalReview=false,plan=null}={}){
+export function canRecoverRoutine(destinations,/** @type {{allowOptionalReview?:boolean,plan?:{bundle:string,rows:{id:string,filename:string,selection:string}[]}|null}} */ {allowOptionalReview=false,plan=null}={}){
  const rows=destinations.results;
  if(!Array.isArray(rows)||rows.length!==destinations.filesVerified)return false;
  const accounted=r=>r.destinationStatus==='planned'&&r.status==='classified'||isAccountedExclusion(r,rows);

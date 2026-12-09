@@ -41,7 +41,7 @@ function identity(file,source,plan){const direct=source.contexts.filter(c=>['ind
  return {model:null,evidence:matches.length>1?'Multiple possible model identities':'Model identity not confirmed by filename or individual context'};
 }
 const directStatue=(source,m)=>source.contexts.some(c=>c.kind==='individual'&&c.modelId===m.modelId&&statueTitle(c.model));
-export function classifyExtracted(inspection,extraction,plan,{routine=false,catalogue=null}={}){
+export function classifyExtracted(inspection,extraction,plan,/** @type {{routine?:boolean,catalogue?:{url:string,title:string,category?:string,releaseDate?:string,journey?:string|null}|null}} */ {routine=false,catalogue=null}={}){
  const sources=new Map(inspection.results.map(r=>[r.id,r]));let results=extraction.results.map(file=>{
   const source=sources.get(file.sourceId);if(!source)throw Error('Unknown extracted source.');const kind=memberKind(file.originalPath);const row={...file,kind,modelId:null,model:null,group:null,material:null,scale:null,variant:null,role:null,status:'review',reasons:[],evidence:[]};
   if(isEmptySupplierPlaceholder(file)&&file.archiveCRCVerified===true&&file.expectedCRC32==='00000000'&&file.crc32==='00000000')return {...row,status:'excluded',role:'supplier-empty-placeholder',evidence:['Verified empty supplier folder placeholder; not printable or supplementary content']};

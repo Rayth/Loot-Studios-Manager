@@ -1,3 +1,16 @@
+# Loot Studios Library Manager 1.0.14
+
+## Targeted recovery hotfix — Osohnit reward
+
+- Reproduced the same manual-resolver failure with the recorded plan and destination evidence in v1.0.11, v1.0.12 and v1.0.13. The supplier's Presupported Solid/Hollow (review) labels were not understood as concrete variants by the manual choices, comparison resolution or coverage logic. No recent security or privacy changes caused this failure.
+- Added a shared, narrowly scoped evidence rule for selected individual Resin archives with a matching exact archive folder, explicit solid/hollow field and matching supported printable member labels. Manual and automatic comparison require verified member CRC evidence; source and identity checks, original plan hash, scale, duplicate and file-safety policies remain intact. No blanket removal of review labels, aggregate inference or new entitlement rules.
+- Manual Resolve files exposes all 38 recorded unresolved members, with the official statue identity, concrete variants and no invented scale. Fresh replay automatically plans all 98 files and proves complete required coverage in the test environment; all 60 previous paths, sizes and SHA-256 values remain unchanged. The new fixture is limited to plan, extraction, destination and coverage evidence, with generic staging path labels and no private profile paths or credentials. Existing historical fixtures unchanged.
+- No dependency changes, application identity changes, schema migrations, or Stage 3 implementation. The Stage 2 local acceptance, deferred build dependency vulnerabilities, bundled 7-Zip and native Windows checks remain tracked.
+
+Verification: 689 tests (686 retained, 3 added); Linux Node 22.16.0 with experimental type stripping. Actual Windows installer, real staged files and supplier recovery require local acceptance. The offline fixture uses simulated filesystem and library scan outcomes; it does not establish live publication or deletion.
+
+---
+
 # Loot Studios Library Manager 1.0.13
 
 ## Stage 2 — Privacy and data protection

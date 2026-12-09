@@ -1,3 +1,4 @@
+import {reviewedSupportVariant} from './reviewed-support-variant.mjs';
 import {statueTitle,isMetadataExclusion,isVerifiedEmptyMember,explicitScaleLabels} from './organisation-policy.mjs';
 import {lstat,realpath} from 'node:fs/promises';
 import {join,win32} from 'node:path';
@@ -12,7 +13,7 @@ const concreteVariants=new Set(['Unsupported','Presupported','Presupported Solid
 // a classified concrete variant from that exact source. Separate advertised
 // individual variants still receive their own independent coverage checks.
 // Do not infer an untested aggregate from a different archive.
-const matchesContextVariant=(ctx,r,source)=>ctx.variant==='Aggregate'?ctx.field==='all'&&r.sourceId===source.id&&concreteVariants.has(r.variant):ctx.field==='slicer'?(ctx.variant==='Lychee'||ctx.variant==='Chitubox'?r.variant===ctx.variant:['Lychee','Chitubox'].includes(r.variant)):matchesVariant(ctx.variant,r.variant);
+const matchesContextVariant=(ctx,r,source)=>ctx.variant==='Aggregate'?ctx.field==='all'&&r.sourceId===source.id&&concreteVariants.has(r.variant):ctx.field==='slicer'?(ctx.variant==='Lychee'||ctx.variant==='Chitubox'?r.variant===ctx.variant:['Lychee','Chitubox'].includes(r.variant)):matchesVariant(ctx.variant,r.variant)||reviewedSupportVariant(ctx,source,r)===r.variant&&r.variant!=null;
 // Null supplier scale is not a wildcard. For direct, classified individual
 // members only, accept an explicit scale corroborated by both the official
 // archive filename and the member path. Never use this to infer bulk coverage

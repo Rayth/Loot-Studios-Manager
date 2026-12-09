@@ -1,6 +1,10 @@
-# Loot Studios Library Manager — 1.0.13
+# Loot Studios Library Manager — 1.0.14
 
 Independent Windows desktop application for downloading, verifying and organising bundles owned on Loot Studios. Not affiliated with or endorsed by Loot Studios. The visual Library browser is reserved for a future release; this release covers library management and downloads.
+
+## v1.0.14 recovery hotfix
+
+This targeted correction is separate from Stage 3. It allows exact, verified individual Resin archive members with corroborating Solid/Hollow delivery and support labels to satisfy review-labelled supplier variants. Existing plan hashes, valid unscaled placements, separate model identities, publication and cleanup policies remain unchanged. It also exposes these verified members in Resolve files. After upgrading, retry the Osohnit reward from Review; retain all staging and management records. The existing verification and recovery workflow still applies. If automatic comparison cannot establish the placement, use Resolve files and save the selected classifications before retrying. Offline regression replay is not live Windows acceptance.
 
 ## v1.0.13 privacy preparation
 
@@ -32,7 +36,7 @@ npm test
 npm run dist:win
 ```
 
-The expected installer is `release\Loot-Studios-Library-Manager-1.0.13-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
+The expected installer is `release\Loot-Studios-Library-Manager-1.0.14-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
 
 This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer excludes the regression fixtures, development history and CLI entry point; it includes the actual desktop runtime and processing modules. ASAR and the production security fuses have been enabled since v1.0.12. Preserve the existing application identity and verify the packaged runtime after every build. ASAR is not encryption. The app's existing per-user data path and supplier session partition are intentionally unchanged.
 

@@ -1,3 +1,4 @@
+import {reviewedSupportVariant} from './reviewed-support-variant.mjs';
 import {compareClassificationMembers} from './classification-comparison.mjs';
 import {variantOf} from './file-classification.mjs';
 import {memberLabel,officialAliases,prefixLength,aliasKey} from './model-aliases.mjs';
@@ -39,6 +40,8 @@ export async function resolveComparison(plan,base,scope,target,checked,record,op
     // A verified selected individual source can establish its own official
     // context; for contradictory support words require an unlabelled leaf
     // and the explicit Unsupported delivery, never override a supported leaf.
+    const reviewed=reviewedSupportVariant(c,source,r);
+    if(reviewed&&namingOnly&&match.sourceId===source.id&&match.originalPath===r.originalPath&&exactFolder&&r.archiveCRCVerified===true&&/^[a-f0-9]{8}$/i.test(r.crc32??'')&&r.crc32===r.expectedCRC32&&r.material===c.material&&r.variant===reviewed&&r.scale===c.scale&&(r.scale!==null||!archiveScales.length&&!scaleLabels(r.originalPath).length))return true;
     if(match.sourceId!==source.id||match.originalPath!==r.originalPath||!source.contexts.some(s=>JSON.stringify(s)===JSON.stringify(c))||!exactFolder||(!r.scale&&!(r.scale===null&&c.scale===null&&!archiveScales.length&&!scaleLabels(r.originalPath).length))||r.material!==c.material||r.variant!==c.variant)return false;
     const conflict=r.reasons?.length===1&&r.reasons[0]==='Conflicting support labels in archive path'&&c.variant==='Unsupported'&&dirVariant===null&&archiveVariant===null&&variantOf(leaf(r.originalPath),r.kind)===null;
     return (c.scale===r.scale||c.scale==null&&(statueTitle(c.model)&&r.scale==='Statue'||archiveScales.length===1&&archiveScales[0]===r.scale&&scaleLabels(r.originalPath).every(s=>s===r.scale)))&&(namingOnly&&agrees(archiveVariant)&&agrees(dirVariant)||namingOnly&&c.variant==='Unsupported'&&/nocuts?|onepiece/i.test(aliasKey(match.filename))&&dirVariant==='Unsupported'||conflict);
@@ -54,13 +57,13 @@ export async function resolveComparison(plan,base,scope,target,checked,record,op
    return agrees(dirVariant)&&agrees(individualVariant)&&agrees(archiveVariant);
   }).map(c=>({match,c})));
   const contexts=unique(compatible.map(x=>JSON.stringify(x.c)));if(contexts.length!==1||!compatible.length)return r;
-  const {c}=compatible[0];const label=memberLabel(leaf(r.originalPath));let aliases=officialAliases(c,plan).filter(a=>prefixLength(label,[a])>0);
+  const rawContext=compatible[0].c,c={...rawContext,variant:reviewedSupportVariant(rawContext,source,r)??rawContext.variant};const label=memberLabel(leaf(r.originalPath));let aliases=officialAliases(c,plan).filter(a=>prefixLength(label,[a])>0);
   if(!aliases.length&&/^Unnamed[ _-]+/i.test(label)){const stripped=label.replace(/^Unnamed[ _-]+/i,'');aliases=officialAliases(c,plan).filter(a=>prefixLength(stripped,[a])>0).map(a=>'Unnamed '+a);}
   // Independently matched members may have typos or abbreviated names.
   // Keep the original descriptive stem when no exact alias is proven.
   // For a confirmed title variation, a root-model alias can identify its part.
   if(!aliases.length){const refs=plan.rows.filter(a=>a.contexts.every(x=>x.kind==='reference')&&a.contexts.some(x=>x.modelId===c.modelId)).flatMap(a=>a.contexts);const root=refs.find(x=>x.modelId!==c.modelId&&x.group===c.group&&['throne','mounted','mount','mout','statue','statueonepiece','onepiece'].some(s=>aliasKey(c.model)===aliasKey(x.model)+s));if(root)aliases=officialAliases(root,plan).flatMap(a=>[a,a+' Statue']).filter(a=>prefixLength(label,[a])>0);}
-  const scale=c.scale??(statueTitle(c.model)?'Statue':scaleLabels(compatible[0].match.filename)[0]??null);if(scale===null&&c.scale!==null)return r;
+  const scale=reviewedSupportVariant(rawContext,source,r)?r.scale:c.scale??(statueTitle(c.model)?'Statue':scaleLabels(compatible[0].match.filename)[0]??null);if(scale===null&&c.scale!==null)return r;
   const proof={type:'verified-individual-archive-member',basePlanHash:comparison.basePlanHash,comparisonPlanHash:comparison.comparisonPlanHash,sourceId:r.sourceId,originalPath:r.originalPath,bytes:r.bytes,sha256:r.sha256,priorReasons:r.reasons,matchingModelId:c.modelId,material:c.material,scale,variant:c.variant,matches:compatible.map(x=>({sourceId:x.match.sourceId,filename:x.match.filename,originalPath:x.match.originalPath})),scaleLabelConflict:scaleLabels(leaf(r.originalPath)).some(s=>s!==scale),supportLabelConflict:r.reasons?.includes('Conflicting support labels in archive path')||r.reasons?.includes('Print variant conflicts with delivery context'),physicalGeometryVerified:false};
   resolutions.push(proof);
   const variation=sharedVariation(plan,c.modelId);const merged=variation?.variation&&(!variation.variation.startsWith('Statue')||scale==='Statue');

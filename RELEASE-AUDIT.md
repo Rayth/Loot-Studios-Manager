@@ -1,3 +1,13 @@
+# v1.0.14 — Recovery hotfix audit addendum
+
+The recorded Osohnit reward run verified 16 transfers and 98 extracted files; 60 were published, 38 held, zero staging bytes removed. The unchanged v1.0.11–v1.0.13 manual-classification module returned zero editable rows for that evidence. Review-labelled supported deliveries lacked a concrete-variant path through manual choices, automatic comparison and coverage.
+
+Remediation: `src/reviewed-support-variant.mjs`, `src/manual-classification.mjs`, `src/comparison-resolution.mjs`, `src/coverage-audit.mjs`, `src/coverage-completion.mjs`; exact selected individual Resin scope and corroborating member labels only. CRC and fingerprint checks retained. No original plan hash change, no deletion permission change, no automatic acceptance of conflicting support labels or cross-source assignments. New tests replay recorded evidence and reject mismatched variants, wrong sources, ambiguous context, invalid fingerprints, missing CRC and conflicting scale. No existing historical tests removed; release version assertion updated.
+
+Offline replay: 98 planned, 0 unresolved, 16 direct delivery contexts, all 60 prior placements retained. This does not verify live Windows files, real recovery or the installed Electron UI. Retain all staging; upgrade and retry, then verify existing publication and cleanup. Stage 3 remains unstarted. All prior security and privacy gates remain in force.
+
+---
+
 # v1.0.13 — Stage 2 privacy and data protection audit
 
 ## Status and scope

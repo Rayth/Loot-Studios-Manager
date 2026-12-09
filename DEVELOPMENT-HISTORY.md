@@ -779,3 +779,10 @@ All prior runtime tests and JSON fixtures are retained. The workflow retains man
 The 586 test-only diagnostics remain technical debt, not corrected errors. Dependency vulnerabilities, installer safety, third-party compliance, private reporting/contact, native acceptance, live workflow validation and signing remain outstanding. No runtime or dependency changes, remote changes or publication. The accepted installed baseline remains corrected v1.0.18.
 
 Verification: all 735 runtime tests passed (733 retained, two added) under Linux Node 22.16.0 with experimental type stripping and concurrency 4. TypeScript 5.8.3 with local Node types 25.1.0 reports zero production errors and the same 586 test diagnostics. Windows locked-toolchain verification and live GitHub Actions validation remain required. Source comparison confirms all production source, desktop files, recorded fixtures and lockfile unchanged.
+
+
+## v1.0.20 — Stage 6B installer safety candidate
+
+Added the build-generated exact payload allowlist, standard-user NSIS validation hooks, named-file removal, rejection of explicit app-data deletion, and fail-closed previous-uninstaller result checks. The verifier compares shipped Electron notices and the four upstream 7-Zip licence/source files byte-for-byte to build inputs, records six verified hashes, and checks the final payload allowlist. See STAGE6B.md for native acceptance and actual NSIS component licence review. No processing source, fixture, dependency resolution, strict typecheck configuration, signing gate or application identity changed. Only root package version and intentional packaging/test metadata changed. Native Windows compilation/acceptance and exact installer plug-in legal review remain outstanding, as does dependency remediation. Not a public release.
+
+Verification: 739/739 runtime tests passed (735 retained + four added), Linux Node 22.16.0 experimental type stripping, concurrency 4. Production tsc 5.8.3 with available Node types passed. Native Windows NSIS compile and execution, exact installer component licensing, and live GitHub Actions are not verified.

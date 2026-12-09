@@ -1,6 +1,6 @@
 # Third-party notices and dependency inventory
 
-STL Library Manager v1.0.18 — Ryan Morrison. The project licence does not replace any third-party licence. This inventory records declared lockfile metadata, not verified complete licence texts. The Stage 6 production verifier checks required runtime notices and archive-tool hashes. Exact upstream licence texts and complete installer component coverage still require Windows artifact inspection and review before distribution.
+STL Library Manager v1.0.20 — Ryan Morrison. The project licence does not replace any third-party licence. This inventory records declared lockfile metadata, not verified complete licence texts. The Stage 6B verifier requires byte-for-byte matches to the Electron distribution notices and the prepared upstream 7-Zip licence/source files; the verified hashes appear in production-files.json. This is not a complete installer component licence review: the actual NSIS stub and plug-ins, and any additional runtime obligations, require native artifact inspection before distribution.
 
 ## Distributed runtime and external tools
 

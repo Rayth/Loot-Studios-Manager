@@ -8,3 +8,4 @@ release/
 .build-cache/
 vendor/7zip/
 stage6a-diagnostics/
+assets/stage6b-payload.generated.nsh

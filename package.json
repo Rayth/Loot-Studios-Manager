@@ -1,6 +1,6 @@
 {
   "name": "stl-library-manager",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "private": true,
   "type": "module",
   "engines": {
@@ -82,7 +82,9 @@
       "runAfterFinish": false,
       "shortcutName": "STL Library Manager",
       "uninstallDisplayName": "STL Library Manager",
-      "license": "LICENSE.txt"
+      "license": "LICENSE.txt",
+      "include": "assets/installer-safety.nsh",
+      "allowElevation": false
     },
     "publish": null,
     "electronFuses": {
@@ -145,7 +147,8 @@
         "from": "CODE-SIGNING.md",
         "to": "legal/CODE-SIGNING.md"
       }
-    ]
+    ],
+    "afterPack": "scripts/after-pack.cjs"
   },
   "author": {
     "name": "Ryan Morrison"

@@ -42,3 +42,8 @@ Use Activity & Logs → Export sanitised support report, select the existing JSO
 Back up important settings and management records. Close the application before installing the newer version. Keep the same application profile and library folders. Uninstall via Windows Settings; the installer is configured to preserve application data, and the model library is not an uninstall target. Do not install into the library. Final native uninstall behaviour is a release-acceptance requirement.
 
 This guide covers Loot Studios only. No additional supplier is supported yet. Models and supplier materials remain subject to their own licences; do not redistribute them using this software.
+
+
+## Installation safety (v1.0.20)
+
+The installer supports the normal per-user location `%LOCALAPPDATA%\Programs\STL Library Manager` only. It refuses unexpected files, redirected directories, unsupported legacy custom or machine-wide installations, and requests to delete application data. Keep models and downloads outside the installation directory. Do not force an upgrade or run an older uninstaller against an unsafe directory. If installation or removal is refused, retain the error and seek support; do not delete or move your library to make the installer proceed. Normal uninstallation is intended to retain settings and library data. Native verification of the new guard is required before public distribution.

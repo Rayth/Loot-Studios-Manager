@@ -1,0 +1,74 @@
+STL Library Manager Source-Available Licence, Version 1.0
+Copyright (c) 2026 Ryan Morrison
+
+1. Scope
+This licence applies to the original STL Library Manager software, its
+associated project documentation and branding artwork to the extent that the
+licensor holds the necessary rights (the Software), and to modifications and
+derivative works of that Software. Third-party components, supplier models,
+images, metadata, trademarks and other third-party materials are excluded
+from this grant and remain governed by their own rights and terms. This
+licence does not grant any entitlement to supplier content or accounts.
+
+2. Permissions
+Subject to these terms, anyone may use, run, copy, study and modify the
+Software, and distribute copies and modified versions without charge, for
+personal, educational, charitable, professional or business purposes.
+Using the Software internally in a commercial business, including organising
+files for lawful paid 3D printing or other independent business activity,
+is permitted. Revenue from that independent activity is not monetisation of
+the Software merely because the Software is used as a tool.
+
+3. No monetisation of the Software
+You may not sell, rent, license for a fee, charge for access to, or otherwise
+monetise the Software or its modified or derivative versions, directly or
+indirectly. This includes paid subscriptions, paid hosted access, advertising
+or sponsorship specifically monetising access to or use of the Software,
+software-specific paid support or maintenance, payments or donations solicited
+specifically to monetise the Software or its distribution, and including the
+Software as part of a paid software or service bundle. You may not evade this
+restriction by renaming, rebranding, wrapping or modifying the Software, or
+by charging through an intermediary. General business revenue unrelated to
+selling or monetising the Software is permitted as described in section 2.
+Separate written permission from the relevant rights holder is required for
+any use outside this grant.
+
+4. Redistribution and attribution
+If you distribute the Software or a modified version, you must do so free
+of charge and under this same licence, retain this complete licence and all
+applicable copyright and attribution notices, and clearly identify material
+modifications. If you distribute a binary or other non-source form, provide
+recipients with the complete corresponding source of the covered Software,
+including your modifications and the build instructions needed to produce it,
+at no charge. You may provide that source alongside the binary or by an
+accessible no-charge link that remains available while you distribute it.
+You must not impose additional terms that prevent recipients from exercising
+the rights granted here. Preserve the separate licences and notices for
+third-party components. Do not distribute supplier assets or other content
+without the independent rights to do so.
+
+5. Identity and trademarks
+Attribution to the original author is required. You may not falsely imply
+that a modified release is the official release, or that its distributor is
+endorsed by Ryan Morrison, STL Library Manager or any supplier. Identify
+modified releases clearly. This licence does not grant third-party trademark
+rights or permission to misrepresent affiliation.
+
+6. Termination
+The permissions granted under this licence terminate if you violate its
+terms. Termination does not affect the rights of recipients who received
+copies under this licence and remain compliant, nor rights granted under
+separate third-party licences.
+
+7. Disclaimer and limitation of liability
+To the maximum extent permitted by applicable law, the Software is provided
+AS IS, without warranties or conditions of any kind, express or implied,
+including fitness for a particular purpose, merchantability, non-infringement
+or availability. To the maximum extent permitted by applicable law, the
+licensor and contributors are not liable for losses or damages arising from
+use, distribution or inability to use the Software, including loss of data.
+Nothing in this licence excludes or limits liability or mandatory statutory
+rights where such exclusion or limitation is prohibited by applicable law.
+
+This is a source-available licence with a commercialisation restriction,
+not an OSI-approved open-source licence. Third-party licences remain intact.

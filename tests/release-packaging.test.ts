@@ -5,7 +5,7 @@ const read=(path:string)=>readFileSync(new URL('../'+path,import.meta.url));
 const pkg=JSON.parse(read('package.json').toString());
 const main=read('desktop/main.mjs').toString();
 test('stable release installer is isolated from user library and preserves app data',()=>{
- assert.equal(pkg.version,'1.0.15');
+ assert.equal(pkg.version,'1.0.16');
  assert.equal(pkg.build.nsis.deleteAppDataOnUninstall,false);
  assert.equal(pkg.build.nsis.perMachine,false);
  assert.equal(pkg.build.publish,null);
@@ -14,7 +14,7 @@ test('stable release installer is isolated from user library and preserves app d
  assert.match(main,/app\.setPath\('userData',settingsDirectory\(\)\)/);
 });
 test('release packages runtime but not tests, reports or development notes',()=>{
- assert.deepEqual(pkg.build.files,['desktop/**/*','src/**/*','assets/icon.png','assets/icon.ico','package.json','!src/cli.ts']);
+ assert.deepEqual(pkg.build.files,['desktop/**/*','src/**/*','assets/icon.png','assets/icon.ico','assets/logo.png','package.json','LICENSE.txt','PRIVACY.md','THIRD-PARTY-NOTICES.md','!src/cli.ts']);
  assert.equal(pkg.build.asar,true);
  assert.ok(existsSync(new URL('../'+pkg.main,import.meta.url)));
 });
@@ -32,12 +32,12 @@ test('application icon is a valid multiresolution Windows icon and is wired to w
 });
 
 test('stable release identifies the independent project without adding runtime dependencies or publication credentials',()=>{
- assert.equal(pkg.author.name,'STL Library Manager maintainers');
+ assert.equal(pkg.author.name,'Ryan Morrison');
  assert.equal(pkg.private,true);
  assert.deepEqual(Object.keys(pkg.dependencies??{}),[]);
  assert.equal(pkg.build.publish,null);
  assert.equal(pkg.build.appId,'org.stllibrarymanager.desktop');
- assert.equal(pkg.build.win.artifactName,'Loot-Studios-Library-Manager-${version}-Windows-${arch}-Setup.${ext}');
+ assert.equal(pkg.build.win.artifactName,'STL-Library-Manager-${version}-Windows-${arch}-Setup.${ext}');
  assert.equal(pkg.build.npmRebuild,false);
 });
 test('package lock and release version are synchronised without changing the dependency declarations',()=>{

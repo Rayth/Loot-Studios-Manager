@@ -1,3 +1,15 @@
+# STL Library Manager 1.0.16 — Stage 4: Branding and licensing
+
+Accepted baseline: v1.0.15, 706 tests; maintainer confirmed Stage 3 local acceptance. Public name STL Library Manager; publisher Ryan Morrison; free, source-available distribution, including business use, with no software monetisation. Approved full logo retained as branding, symbol-only PNG/ICO generated from the same artwork. Local images only in dashboard CSP; Settings About section and installer metadata updated. No supplier integration added.
+
+- Keep package name `stl-library-manager`, app ID `org.stllibrarymanager.desktop`, `%APPDATA%\STL Library Manager`, `persist:loot-studios`, all library layouts and management schemas. Installer product name, executable default name, shortcut and uninstall display names change; native in-place upgrade and existing shortcut migration require acceptance.
+- Add `LICENSE.txt` (custom source-available terms; legal review required), `THIRD-PARTY-NOTICES.md` (declared dependency inventory, not complete redistribution clearance), update `PRIVACY.md` with publisher and public non-sensitive issue route. No private support contact supplied; establish before public distribution. Include notices and logo in packaged file allowlist and licence in NSIS wizard. No signed publisher verification claimed.
+- Preserve all dependency resolutions, runtime processing modules, regression fixtures, security fuses and local evidence. Repository remains unchanged; no rename, release or history changes authorised. MyMiniFactory is a future possibility, not supported in this release.
+- Regression suite: 710 tests passed under Linux Node 22.16.0 with experimental TypeScript stripping, including four new branding/licensing tests. Historical test assertions changed only for intended packaging and identity values; fixtures unchanged. Actual Windows installer, signing and supported Node 24+ compiler verification remain outstanding. Readable licence, privacy and third-party inventory copies configured in `resources/legal`.
+- Stage 5/6 bundled 7-Zip, build dependency remediation, final third-party licence texts and artifact inspection; Stage 8 native security/filesystem/network tests remain outstanding.
+
+---
+
 # v1.0.15 — Stage 3 portability and reliability audit
 
 Baseline: accepted v1.0.14 hotfix (689 tests). Maintainer confirms Osohnit recovered and Stage 2 passed. Scope is narrow: no classification, download engine, extraction, publication, recovery, duplicate, inventory, cleanup or performance code changes. No library migration, dependency changes or repository changes.

@@ -62,7 +62,7 @@ const uiFile=join(here,'index.html');
 const applicationIcon=join(here,'..','assets','icon.png');
 let dashboard=null,browser=null,supplierSession=null,quitting=false,notice='',busy=false,auth='checking',authSince=Date.now(),generation=0,checking=false,authTimer=null, reviewedPlan=null,trialController=null,activeBatch=null;
 // Keep the original per-user data directory and instance lock after the display-name change.
-app.setName('Loot Studios Library Manager');
+app.setName('STL Library Manager');
 if(process.platform==='win32') app.setAppUserModelId('org.stllibrarymanager.desktop');
 mkdirSync(settingsDirectory(),{recursive:true});
 app.setPath('userData',settingsDirectory());
@@ -109,7 +109,7 @@ async function checkAuth(){
  finally{clearTimeout(timeout);checking=false;}
 }
 function ensureBrowser(){if(browser&&!browser.isDestroyed())return browser;
- browser=new BrowserWindow({icon:applicationIcon,title:'Loot Studios Library Manager — Supplier browser',width:1200,height:850,show:false,autoHideMenuBar:true,webPreferences:{session:supplierSession,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false,devTools:false}});
+ browser=new BrowserWindow({icon:applicationIcon,title:'STL Library Manager — Supplier browser',width:1200,height:850,show:false,autoHideMenuBar:true,webPreferences:{session:supplierSession,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false,devTools:false}});
  browser.removeMenu();browser.setMenuBarVisibility(false);
  const wc=browser.webContents;
  wc.setWindowOpenHandler(()=>{notice='A popup was blocked. If login requires another provider, report this before continuing.';setAuth('unverified');sendState();return {action:'deny'};});
@@ -852,7 +852,7 @@ async function start(){
  supplierSession=session.fromPartition(SUPPLIER_PARTITION);
  supplierSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));supplierSession.setPermissionCheckHandler(()=>false);
  supplierSession.on('will-download',e=>{e.preventDefault();notice='Unrequested browser downloads are blocked; use the controlled staging trial.';sendState();});
- dashboard=new BrowserWindow({icon:applicationIcon,title:'Loot Studios Library Manager',width:1050,height:740,minWidth:760,minHeight:550,autoHideMenuBar:true,webPreferences:{preload:join(here,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,devTools:!app.isPackaged}});
+ dashboard=new BrowserWindow({icon:applicationIcon,title:'STL Library Manager',width:1050,height:740,minWidth:760,minHeight:550,autoHideMenuBar:true,webPreferences:{preload:join(here,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,devTools:!app.isPackaged}});
  dashboard.removeMenu();dashboard.setMenuBarVisibility(false);
  dashboard.webContents.setWindowOpenHandler(()=>({action:'deny'}));dashboard.webContents.on('will-navigate',e=>e.preventDefault());dashboard.webContents.on('will-redirect',e=>e.preventDefault());dashboard.webContents.on('will-frame-navigate',e=>e.preventDefault());
  dashboard.on('close',()=>{quitting=true;trialController?.abort();});dashboard.on('closed',()=>{dashboard=null;app.quit();});

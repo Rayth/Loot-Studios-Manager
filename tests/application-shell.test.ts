@@ -5,8 +5,8 @@ import {settingsDirectory} from '../src/settings.mjs';
 const read=(name:string)=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 const html=read('desktop/index.html'),css=read('desktop/style.css'),renderer=read('desktop/renderer.js'),main=read('desktop/main.mjs');
 test('display branding preserves the original user data location and lock',()=>{
- assert.match(html,/<title>Loot Studios Library Manager<\/title>/);
- assert.match(main,/app\.setName\('Loot Studios Library Manager'\)/);
+ assert.match(html,/<title>STL Library Manager<\/title>/);
+ assert.match(main,/app\.setName\('STL Library Manager'\)/);
  assert.ok(main.indexOf("app.setPath('userData',settingsDirectory())")<main.indexOf('app.requestSingleInstanceLock()'));
  assert.equal(settingsDirectory('win32',{APPDATA:'C:\\Users\\Test\\AppData\\Roaming'}),'C:\\Users\\Test\\AppData\\Roaming\\STL Library Manager');
 });

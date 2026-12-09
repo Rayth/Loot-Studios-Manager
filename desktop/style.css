@@ -26,3 +26,6 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}.a
 @media(max-width:850px){.sidebar{min-width:0}.layout{grid-template-columns:185px minmax(0,1fr)}}
 
 .check-setting{display:flex;align-items:center;gap:8px}.check-setting input{flex:0 0 auto;min-width:0;width:18px;height:18px;margin:0}#advancedReview{margin:16px 0}#updateResults td{overflow-wrap:anywhere}
+
+/* Stage 4: approved local brand artwork; no remote assets. */
+.brand{align-items:center}.brand-icon{width:40px;height:40px;flex:0 0 40px;object-fit:contain}.about-logo{display:block;width:min(100%,460px);height:auto;background:#fff;border-radius:8px;padding:12px;margin:8px 0 14px}@media(max-width:850px){.brand-icon{width:32px;height:32px;flex-basis:32px}}

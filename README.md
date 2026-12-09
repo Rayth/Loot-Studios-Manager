@@ -14,7 +14,7 @@ Copyright © 2026 Ryan Morrison. Licensed under [GNU GPLv3 only](LICENSE.txt) ([
 
 ## Code signing policy
 
-See [Code signing policy](CODE-SIGNING.md) for the current signing status, roles, privacy notice and approved artifact flow. SignPath approval is pending; no trusted signature is claimed. See [release procedure](RELEASING.md) and [SignPath setup](SIGNPATH.md).
+See [Code signing policy](CODE-SIGNING.md) for the current signing status, roles, privacy notice and approved artifact flow. SignPath Foundation declined the initial application on public visibility/trust grounds; reapplication is possible after wider adoption. No trusted signature is claimed. See [release procedure](RELEASING.md) and [SignPath setup](SIGNPATH.md).
 
 ## v1.0.17 first-run and bundled archive tool (Stage 5)
 

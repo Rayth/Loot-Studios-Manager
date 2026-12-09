@@ -78,3 +78,17 @@ Both Windows packaging commands now explicitly run `npm run prepare:electron` af
 
 Verification: 752/752 runtime tests passed (750 retained and two new), Node 22.16.0 under Linux using experimental TypeScript stripping. Production typecheck passed with available TypeScript 5.8.3 and Node type definitions. The preparation's actual Windows download/extraction and the subsequent hosted verification and native safety tests have not run here. A new default-branch workflow run is required. Stage 6B remains open; final NSIS licence review, untested native scenarios and existing release blockers are unchanged.
 
+
+## v1.0.20 — Native uninstaller harness correction (9 December 2026)
+
+Hosted run 48357826704 (source commit `3cfa8183afd2d2fcb6cef154bd0d67902d80f380`) completed the build and release verification. Production evidence records the six verified upstream legal files; the NSIS collector completed without errors and identified compiler v3.04. Its output is still `requires-manual-licence-review`. The safety report records eight passes, one skipped historical upgrade and failure in `reject-unexpected-file-upgrade-and-uninstall` with `Expected safety refusal (2), got 0`. The combined case does not identify which invocation failed.
+
+NSIS normally launches a temporary uninstaller copy and the original launcher exits. For negative tests, the corrected harness hashes a separate copy of the installed uninstaller outside the installation tree and invokes that worker with NSIS's documented final, unquoted `_?=` argument. This mirrors electron-builder's previous-version uninstall mechanism and captures the actual refusal exit code (2); it does not bypass the application's validation hooks. Ordinary uninstallation uses the actual registered executable and waits for its process tree with `Start-Process -Wait`; the launcher code alone is insufficient, so the installation directory and both registration keys must disappear and dummy library/profile contents must remain unchanged. The existing hosted workflow timeout bounds the native run; if a Sandbox run stalls, discard the guest.
+
+Unexpected files, nested junctions and symbolic links have separate upgrade and uninstall cases. Report operations include the case name, operation kind, exit code and tree-wait indicator. Tests still stop on first failure and do not accept a success code for a negative test. No production runtime, installer policy, workflow, dependency lockfile or verification logic changed.
+
+References: https://nsis.sourceforge.io/Docs/Chapter3.html ; https://nsis.sourceforge.io/When_I_use_ExecWait_uninstaller.exe_it_doesn%27t_wait_for_the_uninstaller%3F ; https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/start-process?view=powershell-5.1 .
+
+The maintainer also reported the SignPath Foundation application was declined on public recognition/trust grounds; see SIGNPATH.md and CODE-SIGNING.md for the revised status. Existing signing and publication gates are not waived. Stage 6B remains open until native tests and final NSIS licence review are accepted.
+
+Validation: 755/755 runtime tests passed (752 retained, three added), with zero production TypeScript errors using Linux Node 22.16.0 / TypeScript 5.8.3 and the available Node type definitions. Native PowerShell/NSIS execution was not available here; the next hosted run must establish the actual result.

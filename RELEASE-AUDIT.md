@@ -384,3 +384,11 @@ Both Windows packaging commands now explicitly run `npm run prepare:electron` af
 
 Verification: 752/752 runtime tests passed (750 retained and two new), Node 22.16.0 under Linux using experimental TypeScript stripping. Production typecheck passed with available TypeScript 5.8.3 and Node type definitions. The preparation's actual Windows download/extraction and the subsequent hosted verification and native safety tests have not run here. A new default-branch workflow run is required. Stage 6B remains open; final NSIS licence review, untested native scenarios and existing release blockers are unchanged.
 
+
+## v1.0.20 — Stage 6B native uninstaller test correction (9 December 2026)
+
+The hosted build and production verification succeeded. Eight native cases passed; the combined unexpected-file case failed on exit code 0 and historical upgrade was skipped. Split negative cases, capture actual NSIS worker exit status using a hash-verified external copy and documented `_?=` argument, wait for the ordinary launcher process tree, verify installation and registry removal, retain dummy data preservation checks, and report each completed invocation separately. Three new development regression tests. No application runtime, installer policy, dependency resolution, workflow or verifier change. Actual native results and final NSIS licence review remain outstanding; no release approval.
+
+SignPath Foundation declined the application due to insufficient external trust/visibility. Reapplication remains possible; no paid subscription or signature is claimed. See SIGNPATH.md and CODE-SIGNING.md. Existing release and signing gates remain in force.
+
+Validation: 755/755 runtime tests passed (752 retained, three added), with zero production TypeScript errors using Linux Node 22.16.0 / TypeScript 5.8.3 and the available Node type definitions. Native PowerShell/NSIS execution was not available here; the next hosted run must establish the actual result.

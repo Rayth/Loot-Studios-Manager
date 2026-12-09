@@ -1,5 +1,13 @@
 # SignPath Foundation application and integration
 
+## Current application status (9 December 2026)
+
+The maintainer reports that the Foundation declined the application because there are not yet sufficient external signals of public trust and visibility (community adoption, independent references, institutional backing or sustained engagement). The response did not identify the project licence or technical quality as a reason for refusal. Reapplication is invited when the project has gained broader recognition; a paid subscription is an alternative, not an approved purchase. Keep the integration preparation below for future use. No Foundation certificate or production signing credentials are available.
+
+An unsigned initial public beta is a possible future route to adoption only after all applicable technical, safety, dependency, legal and release acceptance gates have been met and an explicit unsigned-beta exception has been approved and documented by the maintainer. No public release or signing gate is waived by this note. Do not automatically install updates without trusted signature verification.
+
+## Future onboarding procedure
+
 1. Commit the reviewed GPLv3-only source to the public repository. Verify GitHub detects the licence and the README includes Code signing policy. Enable GitHub two-factor authentication. Enable private vulnerability reporting and establish a private privacy contact.
 2. SignPath requires a maintained, documented project already released in the form to be signed and verifiable reputation. Do not bypass release gates to manufacture eligibility. Ask the Foundation whether an existing release or an approved unsigned beta suffices if there is no public installer yet. Keep the unsigned status explicit. Read https://signpath.org/terms and apply at https://signpath.org/apply . Supply the repository, actual download page, project description and maintainer roles. Explain the bundled upstream Electron and 7-Zip binaries (not signed with the project's certificate). Obtain clarification on any upstream licensing or provenance concerns.
 3. After approval, enable MFA on SignPath, configure GitHub.com as trusted build system, install the official SignPath GitHub App for this repository only, link the project and configure a production signing policy with manual approval. The owner is the proposed reviewer and approver; confirm that the Foundation accepts the sole-maintainer arrangement. Restrict allowed source and workflow, GitHub-hosted runners, and reviewed release commits. Never share API tokens in chat, source, issues or logs.

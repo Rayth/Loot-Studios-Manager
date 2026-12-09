@@ -43,7 +43,8 @@ import {captureReassessmentCatalogue,catalogueChangeDetails} from '../src/reasse
 import {refreshRoutinePlan,refreshRoutineDelivery} from '../src/routine-plan-refresh.mjs';
 import {planScript as basePlanScript, buildDownloadPlan, assertSavedPlanEligibility} from '../src/download-plan.mjs';
 import { validateIpcArguments, ipcReadOnly, ipcQueueControl } from '../src/ipc-policy.mjs';
-import { requireSevenZip } from '../src/seven-zip-policy.mjs';
+import { requireBundledSevenZip, bundledSevenZipVersion } from '../src/bundled-seven-zip.mjs';
+import { assertNtfsStorage } from '../src/windows-prerequisites.mjs';
 import { app, BrowserWindow, session, ipcMain, dialog, Menu, Notification } from 'electron';
 import { existsSync, statSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, basename, win32 } from 'node:path';
@@ -74,10 +75,13 @@ if(!app.requestSingleInstanceLock()) { app.quit(); } else {
 }
 function assertDashboard(event){if(!dashboard||event.sender!==dashboard.webContents||event.senderFrame?.url!==pathToFileURL(uiFile).href||event.senderFrame!==dashboard.webContents.mainFrame)throw new Error('Untrusted IPC sender.');}
 let privilegedRequest=false;
-function handle(channel,fn){ipcMain.handle(channel,async(event,...args)=>{assertDashboard(event);validateIpcArguments(channel,args);if(activeBatch&&!ipcQueueControl(channel))throw Error('Queue processing is active. Pause or stop it before using other tools.');if(ipcQueueControl(channel))return fn(...args);if(ipcReadOnly(channel)){if(channel.startsWith('catalogue:')){const settings=loadSettings();if(settings)await assertStorageReady(settings);}return fn(...args);}if(privilegedRequest)throw Error('Another application operation is active.');privilegedRequest=true;try{const settings=channel.startsWith('catalogue:')?loadSettings():null;if(settings)await assertStorageReady(settings);return settings?await withLibraryLock(settings.libraryRoot,()=>fn(...args)):await fn(...args);}finally{privilegedRequest=false;}});}
+const archiveChannels=new Set(['catalogue:process-queue','catalogue:process-saved','catalogue:update-saved','catalogue:deep-verify-saved','catalogue:clean-completed-staging','catalogue:queue-run-next','catalogue:queue-process-next','catalogue:download-trial','catalogue:recover-variants','catalogue:integrate-variants','catalogue:final-review','catalogue:publish-verified','catalogue:inspect-trial','catalogue:extract-trial','catalogue:classify-trial','catalogue:destination-trial','catalogue:coverage-trial','catalogue:preview-cleanup','catalogue:apply-cleanup']);
+function handle(channel,fn){ipcMain.handle(channel,async(event,...args)=>{assertDashboard(event);validateIpcArguments(channel,args);if(activeBatch&&!ipcQueueControl(channel))throw Error('Queue processing is active. Pause or stop it before using other tools.');if(ipcQueueControl(channel))return fn(...args);if(ipcReadOnly(channel)){if(channel.startsWith('catalogue:')){const settings=loadSettings();if(settings)await assertStorageReady(settings);}return fn(...args);}if(privilegedRequest)throw Error('Another application operation is active.');privilegedRequest=true;try{if(archiveChannels.has(channel))requireSevenZip();const settings=channel.startsWith('catalogue:')?loadSettings():null;if(settings)await assertStorageReady(settings);return settings?await withLibraryLock(settings.libraryRoot,()=>fn(...args)):await fn(...args);}finally{privilegedRequest=false;}});}
 
+function requireSevenZip(){const vendor=join(app.getAppPath(),'vendor','7zip');return requireBundledSevenZip({directory:app.isPackaged?join(process.resourcesPath,'7zip'):vendor,manifestPath:join(vendor,'manifest.json')});}
+function archivePrerequisite(){try{requireSevenZip();return {ready:true,version:bundledSevenZipVersion};}catch(e){return {ready:false,message:e.message};}}
 function protectedStoragePaths(){return resolveProtectedStoragePaths([app.getPath('userData'),app.isPackaged?dirname(app.getPath('exe')):app.getAppPath()]);}
-async function assertStorageReady(settings){validateStorageLocations(settings,await protectedStoragePaths());await checkStorageAvailability(settings);}
+async function assertStorageReady(settings){validateStorageLocations(settings,await protectedStoragePaths());await checkStorageAvailability(settings);await assertNtfsStorage(settings);}
 async function dashboardSettings(){
  const result=inspectSettings();
  if(result.state==='invalid')return {recoveryRequired:true,storageIssue:'Saved settings are invalid. Select your existing library and download folders, then save. The original settings file will be backed up.'};
@@ -456,7 +460,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  assertSavedPlanEligibility(record,legacy,url);assertLegacyPresence(record,legacy);if(activeBatch?.routineReplay?.bundle!==url)assertTrialStatus(record,legacy);assertLegacyReady(settings,url,legacy);if(legacy)assertRoutineReady(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),url);
  if(routine&&(!review.routineQueueToken||missing))throw Error('Routine run requires the approved next queue selection.');
  const sevenZip=requireSevenZip();
- if(!existsSync(sevenZip)||!statSync(sevenZip).isFile())throw new Error('7-Zip is required. Install it at '+sevenZip);
+ if(!existsSync(sevenZip)||!statSync(sevenZip).isFile())throw new Error('Bundled archive tool is unavailable. Reinstall STL Library Manager.');
  if(!existsSync(settings.downloadRoot)||!statSync(settings.downloadRoot).isDirectory())throw new Error('Choose an existing temporary download folder in Settings.');
  return withSupplier(async b=>{b.hide();notice='Refreshing download plan before trial.';sendState();await navigate(b,url);let data,fresh;
  const guardPlan=()=>{if(quitting||automatic&&(!activeBatch||activeBatch.stopped)||reviewedPlan!==review||JSON.stringify(loadSettings())!==JSON.stringify(settings)||snapshotFingerprint(loadSnapshot(settingsDirectory(),settings.libraryRoot))!==review.fingerprint||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Session, queue, settings or management transaction changed.');if(review.routineQueueToken)assertSelection(reviewAwareQueue(loadSnapshot(settingsDirectory(),settings.libraryRoot),settings,legacyQueueEvidence(settings)),review.routineQueueToken,url,review.explicitSelection);};
@@ -869,8 +873,9 @@ async function start(){
  });
  handle('app:version',()=>app.getVersion());
  handle('settings:get',dashboardSettings);
+ handle('settings:prerequisites',archivePrerequisite);
  handle('settings:choose',async()=>{const r=await dialog.showOpenDialog(dashboard,{properties:['openDirectory','createDirectory']});return r.canceled?null:r.filePaths[0];});
- handle('settings:save',async(value)=>{if(busy||activeBatch)throw new Error('Wait for the current browser operation to finish.');reviewedPlan=null;const validated=validateStorageLocations(value,await protectedStoragePaths());await inspectStorageDirectory(validated.libraryRoot);await ensureStorageDirectory(validated.downloadRoot);await assertStorageReady(validated);const data=saveSettings(validated);return {...data,existingInventory:existsSync(win32.join(data.libraryRoot,'Loot Studios','_Management','inventory.json'))};});
+ handle('settings:save',async(value)=>{if(busy||activeBatch)throw new Error('Wait for the current browser operation to finish.');reviewedPlan=null;const validated=validateStorageLocations(value,await protectedStoragePaths());await inspectStorageDirectory(validated.libraryRoot);await assertNtfsStorage(validated);await ensureStorageDirectory(validated.downloadRoot);await assertStorageReady(validated);const data=saveSettings(validated);return {...data,existingInventory:existsSync(win32.join(data.libraryRoot,'Loot Studios','_Management','inventory.json'))};});
  handle('catalogue:sync',syncCatalogue);
  handle('catalogue:audit-library-rebuild',runLibraryRebuildAudit);
  handle('catalogue:clean-completed-staging',()=>cleanCompletedStaging());
@@ -919,6 +924,6 @@ async function start(){
  handle('browser:disconnect',async()=>{if(busy)throw new Error('Wait for the browser operation to finish.');const r=await dialog.showMessageBox(dashboard,{type:'warning',buttons:['Cancel','Disconnect'],defaultId:0,cancelId:0,message:'Clear the saved Loot Studios browser session?'});if(r.response!==1)return browserState();if(browser){browser.destroy();browser=null;}generation++;reviewedPlan=null;await supplierSession.clearStorageData();await supplierSession.clearCache();supplierSession.flushStorageData();notice='Supplier session cleared.';setAuth('sign-in-required');sendState();return browserState();});
  await dashboard.loadFile(uiFile);
  authTimer=setInterval(()=>{if(auth!=='error')void checkAuth();},2000);
- // No user action needed, even on first launch. Never reveal the supplier window automatically.
- void loadSupplier(false).catch(()=>{setAuth('error');});
+ // New installations require an explicit connection; returning users keep automatic session verification.
+ if(startupSettings)void loadSupplier(false).catch(()=>{setAuth('error');});else setAuth('sign-in-required');
 }

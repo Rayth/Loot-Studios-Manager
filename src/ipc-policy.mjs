@@ -1,6 +1,6 @@
 import {bundleUrl} from './supplier-catalogue.mjs';
 import {validateSettings} from './settings.mjs';
-const readOnly=new Set(['app:version','settings:get','catalogue:saved','catalogue:classification-rows']);
+const readOnly=new Set(['app:version','settings:get','settings:prerequisites','catalogue:saved','catalogue:classification-rows']);
 const queueControl=new Set(['browser:state','catalogue:cancel-trial','catalogue:queue-pause','catalogue:queue-resume']);
 const none=new Set([...readOnly,...queueControl,'settings:choose','support:export','catalogue:sync','catalogue:audit-library-rebuild','catalogue:clean-completed-staging','catalogue:queue-preview','catalogue:destination-reconciliation','catalogue:apply-destination-reconciliation','catalogue:resume-destination-reconciliation','catalogue:record-publication','catalogue:preview-reconciliation','catalogue:apply-reconciliation','catalogue:resume-reconciliation','catalogue:preview-cleanup','catalogue:recovery-baseline','catalogue:apply-cleanup','browser:open','browser:hide','browser:probe','browser:disconnect']);
 const bundle=new Set(['catalogue:update-saved','catalogue:deep-verify-saved','catalogue:preview','catalogue:plan','catalogue:process-saved','catalogue:download-trial','catalogue:recover-variants','catalogue:integrate-variants','catalogue:final-review','catalogue:publish-verified','catalogue:inspect-trial','catalogue:extract-trial','catalogue:classify-trial','catalogue:destination-trial','catalogue:coverage-trial','catalogue:classification-review']);

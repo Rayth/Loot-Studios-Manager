@@ -1,6 +1,6 @@
 {
   "name": "stl-library-manager",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,9 +10,10 @@
     "start": "node src/cli.ts",
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "desktop": "electron .",
-    "dist:win": "electron-builder --win nsis --x64 --publish never",
-    "pack:win": "electron-builder --win dir --x64 --publish never"
+    "desktop": "npm run prepare:7zip && electron .",
+    "dist:win": "npm run prepare:7zip && electron-builder --win nsis --x64 --publish never",
+    "pack:win": "npm run prepare:7zip && electron-builder --win dir --x64 --publish never",
+    "prepare:7zip": "node scripts/prepare-7zip.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -40,7 +41,10 @@
       "LICENSE.txt",
       "PRIVACY.md",
       "THIRD-PARTY-NOTICES.md",
-      "!src/cli.ts"
+      "!src/cli.ts",
+      "vendor/7zip/manifest.json",
+      "USER-GUIDE.md",
+      "SECURITY.md"
     ],
     "asar": true,
     "npmRebuild": false,
@@ -80,7 +84,7 @@
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true
     },
-    "copyright": "Copyright © 2026 Ryan Morrison",
+    "copyright": "Copyright \u00a9 2026 Ryan Morrison",
     "extraResources": [
       {
         "from": "LICENSE.txt",
@@ -93,6 +97,32 @@
       {
         "from": "THIRD-PARTY-NOTICES.md",
         "to": "legal/THIRD-PARTY-NOTICES.md"
+      },
+      {
+        "from": "vendor/7zip",
+        "to": "7zip",
+        "filter": [
+          "7z.exe",
+          "7z.dll"
+        ]
+      },
+      {
+        "from": "vendor/7zip",
+        "to": "legal/7zip",
+        "filter": [
+          "License.txt",
+          "Source-License.txt",
+          "copying.txt",
+          "7z2606-src.7z"
+        ]
+      },
+      {
+        "from": "USER-GUIDE.md",
+        "to": "legal/USER-GUIDE.md"
+      },
+      {
+        "from": "SECURITY.md",
+        "to": "legal/SECURITY.md"
       }
     ]
   },
@@ -102,6 +132,6 @@
   "license": "SEE LICENSE IN LICENSE.txt",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Rayth/Loot-Studios-Manager.git"
+    "url": "https://github.com/Rayth/STL-Library-Manager.git"
   }
 }

@@ -27,7 +27,7 @@ test('source-available licence grants free business use and retains restrictions
 test('public documentation and packaged notices identify publisher and preserve separate third-party rights',()=>{
  for(const path of ['LICENSE.txt','PRIVACY.md','THIRD-PARTY-NOTICES.md']){assert.ok(pkg.build.files.includes(path));assert.ok(read(path).length>0);assert.ok(pkg.build.extraResources.some((r:{from:string,to:string})=>r.from===path&&r.to==='legal/'+path));}
  assert.match(text('PRIVACY.md'),/Publisher: Ryan Morrison/);assert.match(text('README.md'),/source-available, not OSI-approved open source/);assert.match(text('THIRD-PARTY-NOTICES.md'),/LICENSES\.chromium\.html/);
- assert.match(text('THIRD-PARTY-NOTICES.md'),/7-Zip is an external prerequisite/);assert.equal(pkg.build.publish,null);
+ assert.match(text('THIRD-PARTY-NOTICES.md'),/7-Zip 26.06 is bundled/);assert.equal(pkg.build.publish,null);
  const lock=JSON.parse(text('package-lock.json'));assert.equal(lock.packages[''].license,pkg.license);
  for(const [name,entry] of Object.entries(lock.packages) as [string,{version:string}][])if(name)assert.ok(text('THIRD-PARTY-NOTICES.md').includes('| `'+name+'` | '+entry.version+' |'));
 });

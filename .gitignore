@@ -5,3 +5,5 @@ dist/
 .browser-profile/
 *.log
 release/
+.build-cache/
+vendor/7zip/

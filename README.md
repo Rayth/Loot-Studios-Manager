@@ -1,15 +1,23 @@
-# STL Library Manager — 1.0.16
+# STL Library Manager — 1.0.17
 
 ![STL Library Manager](assets/logo.png)
 
 Free, source-available Windows desktop application by Ryan Morrison for downloading, verifying and organising owned 3D printing libraries. Currently supports Loot Studios; independent, not an official supplier product. The visual Library browser is reserved for a future release; this release covers library management and downloads.
+
+## v1.0.17 first-run and bundled archive tool (Stage 5)
+
+- See the [user guide](USER-GUIDE.md) for installation, first run, normal processing, recovery and safe support. See [security reporting](SECURITY.md).
+- Fresh profiles do not automatically navigate to the supplier website; select Open login browser explicitly. Existing valid profiles retain automatic session checks.
+- Build preparation pins the official 26.06 x64 MSI and corresponding source archive by published SHA-256, extracts the MSI administrative image without installing 7-Zip, and copies only `7z.exe` and `7z.dll` plus upstream licence files and matching source. The generated manifest is inside the application ASAR. Runtime verifies both binaries, version, architecture and supported archive formats before use. Missing or damaged bundled files block archive operations; no system/PATH fallback or automatic runtime download.
+- Build cache `.build-cache/7zip` and generated `vendor/7zip` are ignored by Git. The preparation step verifies cached upstream bytes again and refuses changed generated files. Network failure or failed verification stops packaging. For an offline build, place the exact official MSI and source archive in `.build-cache/7zip`; the same pinned hashes are required. The developer may run `npm run prepare:7zip` explicitly for troubleshooting. The Windows build must verify actual extraction, licence layout and archive-format output; these binaries could not be fetched or run in the Linux audit environment.
+- Stage 6 still covers installer artifact inspection, signing, build dependency advisories and complete redistribution notices.
 
 ## v1.0.16 branding and licensing (Stage 4)
 
 - Public name: **STL Library Manager**. The approved logo and symbol-only Windows icon are included. Settings includes an About section with publisher and licensing information.
 - Free personal and business use, modification and free redistribution are permitted under [the STL Library Manager Source-Available Licence](LICENSE.txt); selling or monetising the software or its derivatives is prohibited. This is source-available, not OSI-approved open source. Third-party and supplier rights are separate. The custom terms require legal review before broad distribution.
 - The package name, app ID, existing profile path, supplier session partition and library layouts remain unchanged. Install the new release over the existing installation; do not move the profile or library. Confirm the installer recognises the old install and updates shortcuts without leaving a second installation.
-- See [privacy notice](PRIVACY.md) and [third-party notice inventory](THIRD-PARTY-NOTICES.md). Contact via the [existing GitHub repository](https://github.com/Rayth/Loot-Studios-Manager/issues) for non-sensitive issues; a private support/privacy route must be established before broad distribution. Repository rename is not part of this source update.
+- See [privacy notice](PRIVACY.md) and [third-party notice inventory](THIRD-PARTY-NOTICES.md). Contact via the [existing GitHub repository](https://github.com/Rayth/STL-Library-Manager/issues) for non-sensitive issues; a private support/privacy route must be established before broad distribution. The repository was renamed by the maintainer to match the public application name.
 
 ## v1.0.15 portability and reliability (Stage 3)
 
@@ -27,7 +35,7 @@ This targeted correction is separate from Stage 3. It allows exact, verified ind
 
 In Activity & Logs, select **Export sanitised support report**, choose a private JSON diagnostic report (for example from the Queue Runs directory), confirm, and save to a new `.json` file. The export contains selected status/stage codes, numeric counts and verification flags only; paths, filenames, arbitrary strings, ownership identities, hashes, credentials and URLs are not copied. Up to 100 anonymous batch results are included. Reports must be regular JSON files of at most 64 MiB. The original is unchanged; export cannot overwrite a file. Review the summary before sharing. Raw console logs and operational evidence are private, not suitable for public support. See [PRIVACY.md](PRIVACY.md) for the privacy notice.
 
-Stage 1 local acceptance and npm audit were reported complete by the maintainer. The reported build-tool vulnerabilities (`glob`, `minimatch`, `tar`) remain tracked for Stage 6; do not force an incompatible downgrade. Bundling 7-Zip is agreed for Stage 5/6; this release retains the external prerequisite.
+Stage 1 local acceptance and npm audit were reported complete by the maintainer. The reported build-tool vulnerabilities (`glob`, `minimatch`, `tar`) remain tracked for Stage 6; do not force an incompatible downgrade. Stage 5 implements app-managed 7-Zip 26.06; native installer acceptance remains outstanding.
 
 ## v1.0.12 security preparation — read before upgrading
 
@@ -39,7 +47,7 @@ Stage 1 local acceptance and npm audit were reported complete by the maintainer.
 ## Requirements
 
 - Windows x64 (initial public support target Windows 11 x64; this installer requires Windows acceptance).
-- 7-Zip **26.06 or newer**, installed in its normal location, `%ProgramFiles%\7-Zip\7z.exe`. Download from https://www.7-zip.org/. Local NTFS storage is required for the initial supported configuration; exclusive staging finalisation needs hard-link support.
+- No separate 7-Zip installation is required. The installer is configured to include the official 7-Zip 26.06 x64 command-line executable and DLL. Local NTFS storage is required; it is checked at setup and before catalogue operations, and exclusive staging finalisation needs hard-link support.
 - A Loot Studios account with owned bundles, internet connection and enough free disk space for archives, extracted staging and permanent files.
 - Node.js 24 or later is needed to **build from source and run tests**, not to use the packaged application.
 
@@ -53,13 +61,13 @@ npm test
 npm run dist:win
 ```
 
-The expected installer is `release\STL-Library-Manager-1.0.16-Windows-x64-Setup.exe`. The first build requires network access to npm and Electron/electron-builder binary hosts. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
+The expected installer is `release\STL-Library-Manager-1.0.17-Windows-x64-Setup.exe`. The first build requires network access to npm, Electron/electron-builder binary hosts and the official 7-Zip release hosts. `npm run dist:win`, `npm run pack:win` and `npm run desktop` automatically run `npm run prepare:7zip` before proceeding. The source ZIP contains the preparation script, not the upstream Windows binaries; see the build notes below. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
 
-This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer configuration excludes regression fixtures, development history and the CLI entry point; it includes desktop runtime, processing modules, local branding, the project licence, privacy notice and third-party notice inventory. Readable copies of the three legal documents are also configured under `resources/legal` in the installation directory. Actual generated contents still require inspection. ASAR and the production security fuses have been enabled since v1.0.12. Preserve the existing application identity and verify the packaged runtime after every build. ASAR is not encryption. The app's existing per-user data path and supplier session partition are intentionally unchanged.
+This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer configuration excludes regression fixtures, development history and the CLI entry point; it includes desktop runtime, processing modules, local branding, the project licence, privacy notice and third-party notice inventory. Readable copies of legal documents, the user guide and security policy are configured under `resources/legal` in the installation directory. The 7-Zip licence, LGPL text and matching source archive are configured under `resources/legal/7zip`. Actual generated contents still require inspection. ASAR and the production security fuses have been enabled since v1.0.12. Preserve the existing application identity and verify the packaged runtime after every build. ASAR is not encryption. The app's existing per-user data path and supplier session partition are intentionally unchanged.
 
 ## Using the application
 
-1. Open the application, select an existing library folder under Settings, leave the staging location at Default or select a separate suitable folder, and save. Use an empty folder for a new library. Existing application users should retain their existing library and settings.
+1. Open the application. A clean first run opens Settings with a getting-started guide and bundled archive-tool readiness. Select an existing library folder under Settings, leave the staging location at Default or select a separate suitable folder, and save. Use an empty folder for a new library. Existing application users should retain their existing library and settings.
 2. Connect to Loot Studios and sign in directly in the supplier browser. Close the supplier browser to hide it, not sign out.
 3. In Library Management, select **Scan for new bundles**. The app validates ownership and creates/updates the local catalogue and queue. Check the displayed counts. Exclude any unwanted bundle explicitly; exclusions are local to the installation/library.
 4. In Downloads, download an individual pending bundle or start Process Queue. A limit of 0 means all eligible pending bundles at the start. Use pause/stop controls rather than terminating a running transaction.
@@ -82,7 +90,7 @@ The library contains organised models, covers, supplementary files, management r
 
 ## Final installer smoke test
 
-- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.16`.
+- Install to a separate application directory; confirm the installer and executable use the custom icon, Start Menu and desktop shortcuts open the app, and the header reads `v1.0.17`.
 - Confirm previous settings, saved catalogue and session persist. Test a new library only after backing up or selecting a separate root. Confirm a complete bundle download and safe partial publication/recovery on Windows.
 - Confirm advanced diagnostics hidden by default for new installs, normal scan and download statuses, Update, Review, and safe cleanup.
 - Close and reopen. Uninstall via Windows Settings, verify the selected library and its management records remain intact, then reinstall and verify retained preferences and library state.
@@ -90,7 +98,7 @@ The library contains organised models, covers, supplementary files, management r
 
 ## Release build security and reproducibility
 
-The supplied `package-lock.json` is synchronized to the source version. No dependency upgrades are included in v1.0.16. Retain the lockfile and use `npm ci --include=dev` if installing dependencies afresh. The source package does not include preinstalled dependencies.
+The supplied `package-lock.json` is synchronized to the source version. No npm dependency upgrades are included in v1.0.17. Retain the lockfile and use `npm ci --include=dev` if installing dependencies afresh. The source package does not include preinstalled dependencies.
 
 The accepted RC1 build reported zero production npm audit findings, and the reported `tar`, `glob` and `minimatch` advisories affected the packaging toolchain. No forced dependency downgrade or major-version override is included. These build-time vulnerabilities remain open; use trusted build inputs in a controlled build environment. Run `npm audit` and `npm audit --omit=dev` for the actual stable build. A clean npm production audit does not assess the bundled Electron runtime. Verify the unpacked application contains no development dependencies or private test fixtures before distribution.
 

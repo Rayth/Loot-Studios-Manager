@@ -1,12 +1,12 @@
 # Third-party notices and dependency inventory
 
-STL Library Manager v1.0.16 — Ryan Morrison. The project licence does not replace any third-party licence. This inventory records declared lockfile metadata, not verified complete licence texts. Actual installer contents and all applicable notices must be checked at Stage 6 before distribution.
+STL Library Manager v1.0.17 — Ryan Morrison. The project licence does not replace any third-party licence. This inventory records declared lockfile metadata, not verified complete licence texts. Actual installer contents and all applicable notices must be checked at Stage 6 before distribution.
 
 ## Distributed runtime and external tools
 
 - Electron (MIT), Chromium and Node.js (their respective upstream licences and component notices). Preserve the runtime distribution notices, including LICENSE.electron.txt and LICENSES.chromium.html where supplied. Verify exact filenames, contents and any additional required notices in the unpacked Windows artifact. Electron source: https://github.com/electron/electron ; Chromium: https://www.chromium.org/ ; Node.js: https://github.com/nodejs/node .
 - NSIS installer tooling and included runtime components: retain applicable upstream notices and verify redistribution terms in the generated installer. https://nsis.sourceforge.io/License
-- 7-Zip is an external prerequisite in this release, not bundled. Stage 5/6 bundling must include its applicable LGPL/BSD and unRAR restrictions/notices and any source or relinking obligations for the exact chosen components. https://www.7-zip.org/license.txt
+- 7-Zip 26.06 is bundled by the Windows build as separate unmodified x64 `7z.exe` and `7z.dll` processes/components, copyright Igor Pavlov (1999–2026). It is subject to GNU LGPL 2.1-or-later, applicable BSD licences and the unRAR restriction (not for developing RAR compression). The project licence does not restrict third-party rights. Build preparation verifies the official binary archive and matching source archive hashes; the installer includes the upstream binary `License.txt`, source notice `Source-License.txt`, `copying.txt` and `7z2606-src.7z` under `resources/legal/7zip`. Upstream: https://www.7-zip.org/ ; source and releases: https://github.com/ip7z/7zip/releases/tag/26.06 . Final packaged notices and LGPL compliance must be verified in Stage 6.
 - Loot Studios names, catalogue information and assets remain the property of their respective owners. The maintainer confirms permission to create the application; this project licence does not license supplier assets or grant model ownership. No supplier printable models are intended to be included in the installer.
 
 ## Locked development/build dependency declarations

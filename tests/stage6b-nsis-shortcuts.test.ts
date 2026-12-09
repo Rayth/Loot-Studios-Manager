@@ -34,7 +34,7 @@ test('template overlay rejects unreviewed input and restores resolver without mo
  }finally{await rm(dir,{recursive:true,force:true});}
 });
 test('shortcut operations use standard System COM APIs and retain cleanup',()=>{
- const macros=read('assets/nsis-shortcuts.nsh');for(const name of ['IPersistFile::Load','IPropertyStore::SetValue','IPropertyStore::Commit','IPersistFile::Save','InitPropVariantFromString','PropVariantClear','ICustomDestinationList::DeleteList','IApplicationDestinations::RemoveAllDestinations','UnpinShortcut'])assert.ok(macros.includes(name));
+ const macros=read('assets/nsis-shortcuts.nsh');for(const name of ['IPersistFile::Load','IPropertyStore::SetValue','IPropertyStore::Commit','IPersistFile::Save','SHStrDupW','PropVariantClear','ICustomDestinationList::DeleteList','IApplicationDestinations::RemoveAllDestinations','UnpinShortcut'])assert.ok(macros.includes(name));
  assert.doesNotMatch(macros,/WinShell::/);assert.match(read('scripts/build-win.mjs'),/withShortcutTemplates\(require\(/);
 });
 test('both installer scopes reject WinShell, and workflow requires inspection and shortcut identity tests',()=>{
@@ -43,4 +43,15 @@ test('both installer scopes reject WinShell, and workflow requires inspection an
  const collector=read('scripts/collect-nsis-evidence.mjs');assert.match(collector,/assertNoWinShell\(embedded\)/);
  const workflow=read('.github/workflows/installer-safety.yml');assert.doesNotMatch(workflow,/continue-on-error: true\s+run: npm run review:nsis/);
  for(const label of ['fresh-shortcut-app-identity','upgraded-shortcut-app-identity']){assert.ok(workflow.includes(label));assert.ok(read('scripts/installer-safety-guest.ps1').includes(label));}
+});
+
+test('shortcut string variant uses real exported functions, x86 layout and exact status checks',()=>{
+ const macros=read('assets/nsis-shortcuts.nsh');
+ assert.doesNotMatch(macros,/propsys::InitPropVariantFromString/i);
+ assert.ok(macros.includes('shlwapi::SHStrDupW(w "${appid}",*p0.r7)i.r8'));
+ assert.ok(macros.includes('*(&i2 ${VT_LPWSTR},&i2 0,&i2 0,&i2 0,p r7,&i4 0)p.r5'));
+ assert.ok(macros.includes('ole32::CoTaskMemFree(p r7)'));
+ assert.ok(macros.includes('ole32::PropVariantClear(p r5)i'));
+ assert.ok(macros.includes('${If} $8 == "0"'));
+ assert.match(read('scripts/installer-safety-guest.ps1'),/Shortcut AppUserModelID mismatch \(\$location\): expected org\.stllibrarymanager\.desktop; actual/);
 });

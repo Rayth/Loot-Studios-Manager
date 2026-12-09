@@ -9,8 +9,8 @@
 !include "Integration.nsh"
 
 !macro STL_SetShortcutAppId link appid
-  ; Preserve every register used, including the HRESULTs. Load the existing
-  ; shortcut rather than creating a new one (target, args, icon remain intact).
+  ; Preserve all registers. Load the existing shortcut, preserving its target,
+  ; arguments, icon and other properties. The pinned Unicode stub is x86.
   Push $0
   Push $1
   Push $2
@@ -18,42 +18,76 @@
   Push $4
   Push $5
   Push $6
+  Push $7
+  Push $8
   Push $9
-  StrCpy $6 -1
+  StrCpy $6 "CoInitialize"
+  StrCpy $0 0
+  StrCpy $1 0
+  StrCpy $3 0
+  StrCpy $4 0
+  StrCpy $5 0
+  StrCpy $7 0
+  StrCpy $8 "not called"
   System::Call 'ole32::CoInitialize(p0)i.r9'
-  ${If} $9 >= 0
-  ${OrIf} $9 = -2147417850 ; RPC_E_CHANGED_MODE: COM already initialized
-    !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
-    ${If} $0 P<> 0
-      ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
-      ${If} $1 P<> 0
-        ${IPersistFile::Load} $1 '("${link}",${STGM_READWRITE}).r2'
-        ${If} $2 >= 0
-          ${IUnknown::QueryInterface} $0 '("${IID_IPropertyStore}",.r3)'
-          ${If} $3 P<> 0
+  StrCpy $8 $9
+  ; Compare exact return strings: System's nonnumeric error must not be
+  ; coerced to numeric zero by an NSIS integer comparison.
+  ${If} $9 == "0"
+  ${OrIf} $9 == "1"
+  ${OrIf} $9 == "-2147417850" ; RPC_E_CHANGED_MODE: COM already initialized
+    StrCpy $6 "CoCreateInstance"
+    !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 .r8
+    ${If} $8 == "0"
+    ${AndIf} $0 P<> 0
+      StrCpy $6 "QueryInterface(IPersistFile)"
+      ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1).r8'
+      ${If} $8 == "0"
+      ${AndIf} $1 P<> 0
+        StrCpy $6 "IPersistFile.Load"
+        ${IPersistFile::Load} $1 '("${link}",${STGM_READWRITE}).r8'
+        ${If} $8 == "0"
+          StrCpy $6 "QueryInterface(IPropertyStore)"
+          ${IUnknown::QueryInterface} $0 '("${IID_IPropertyStore}",.r3).r8'
+          ${If} $8 == "0"
+          ${AndIf} $3 P<> 0
+            StrCpy $6 "Allocate PROPERTYKEY"
             System::Call '*${SYSSTRUCT_PROPERTYKEY}(${PKEY_AppUserModel_ID})p.r4'
-            ; NSIS 3.12 x86 Unicode: PROPVARIANT is 16 bytes. Use the OS
-            ; initializer and clearer so the LPWSTR is owned correctly.
-            System::Alloc 16
-            Pop $5
             ${If} $4 P<> 0
-            ${AndIf} $5 P<> 0
-              System::Call 'propsys::InitPropVariantFromString(w "${appid}",p r5)i.r2'
-              ${If} $2 >= 0
-                ${IPropertyStore::SetValue} $3 '($4,$5).r2'
-                ${If} $2 >= 0
-                  ${IPropertyStore::Commit} $3 '().r2'
-                  ${If} $2 >= 0
-                    ${IPersistFile::Save} $1 '("${link}",1).r6'
+              ; InitPropVariantFromString is a C++ inline helper, NOT a DLL
+              ; export. Its equivalent uses exported SHStrDupW to allocate
+              ; the string with the COM task allocator. A 32-bit PROPVARIANT
+              ; is 16 bytes: vt + 3 reserved WORDs + 8-byte value union.
+              StrCpy $6 "SHStrDupW"
+              System::Call 'shlwapi::SHStrDupW(w "${appid}",*p0.r7)i.r8'
+              ${If} $8 == "0"
+              ${AndIf} $7 P<> 0
+                StrCpy $6 "Allocate PROPVARIANT"
+                System::Call '*(&i2 ${VT_LPWSTR},&i2 0,&i2 0,&i2 0,p r7,&i4 0)p.r5'
+                ${If} $5 P<> 0
+                  ; Ownership of $7 is now in the variant. Clear exactly once.
+                  StrCpy $7 0
+                  StrCpy $6 "IPropertyStore.SetValue"
+                  ${IPropertyStore::SetValue} $3 '($4,$5).r8'
+                  ${If} $8 == "0"
+                    StrCpy $6 "IPropertyStore.Commit"
+                    ${IPropertyStore::Commit} $3 '().r8'
+                    ${If} $8 == "0"
+                      StrCpy $6 "IPersistFile.Save"
+                      ${IPersistFile::Save} $1 '("${link}",1).r8'
+                      ${If} $8 == "0"
+                        StrCpy $6 "success"
+                      ${EndIf}
+                    ${EndIf}
                   ${EndIf}
+                  System::Call 'ole32::PropVariantClear(p r5)i'
+                  System::Free $5
                 ${EndIf}
-                System::Call 'ole32::PropVariantClear(p r5)i'
               ${EndIf}
-            ${EndIf}
-            ${If} $5 P<> 0
-              System::Free $5
-            ${EndIf}
-            ${If} $4 P<> 0
+              ; If ownership was never transferred, free the allocated string.
+              ${If} $7 P<> 0
+                System::Call 'ole32::CoTaskMemFree(p r7)'
+              ${EndIf}
               System::Free $4
             ${EndIf}
             ${IUnknown::Release} $3 ""
@@ -64,13 +98,16 @@
       ${IUnknown::Release} $0 ""
     ${EndIf}
   ${EndIf}
-  ${If} $9 >= 0
+  ${If} $9 == "0"
+  ${OrIf} $9 == "1"
     System::Call 'ole32::CoUninitialize()'
   ${EndIf}
-  ${If} $6 < 0
-    DetailPrint "Could not set shortcut application identity."
+  ${If} $6 != "success"
+    DetailPrint "Could not set shortcut application identity: $6 (result $8)."
   ${EndIf}
   Pop $9
+  Pop $8
+  Pop $7
   Pop $6
   Pop $5
   Pop $4

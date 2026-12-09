@@ -84,7 +84,10 @@ function Assert-ShortcutIdentity {
   $shell = New-Object -ComObject Shell.Application
   $wscript = New-Object -ComObject WScript.Shell
   try {
+    $shortcutIndex = 0
     foreach ($path in (Shortcut-Paths)) {
+      $location = @('Desktop','Start Menu')[$shortcutIndex]
+      $shortcutIndex++
       Assert-True (Test-Path -LiteralPath $path -PathType Leaf) 'Expected application shortcut missing.'
       $shortcut = $wscript.CreateShortcut($path)
       Assert-True ($shortcut.TargetPath -ieq (Join-Path $install 'STL Library Manager.exe')) 'Application shortcut target mismatch.'
@@ -93,7 +96,7 @@ function Assert-ShortcutIdentity {
       $item = $folder.ParseName((Split-Path -Leaf $path))
       Assert-True ($null -ne $item) 'Could not inspect application shortcut.'
       $appId = $item.ExtendedProperty('System.AppUserModel.ID')
-      Assert-True ($appId -ceq 'org.stllibrarymanager.desktop') 'Shortcut AppUserModelID mismatch.'
+      Assert-True ($appId -ceq 'org.stllibrarymanager.desktop') ("Shortcut AppUserModelID mismatch ($location): expected org.stllibrarymanager.desktop; actual '$appId'.")
     }
   } finally {
     $null = [Runtime.InteropServices.Marshal]::ReleaseComObject($wscript)

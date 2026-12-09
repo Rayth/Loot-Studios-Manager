@@ -1,11 +1,11 @@
 # STL Library Manager — User guide
 
-Version 1.0.17 · Ryan Morrison · Windows 11 x64 · Free, source-available software
+Version 1.0.18 · Ryan Morrison · Windows 11 x64 · Free, open-source software
 
 ## Install and get started
 
 1. Obtain the installer from the project's approved release location at https://github.com/Rayth/STL-Library-Manager (public releases are not yet available). Verify the published checksum/signature when provided; do not bypass Windows security warnings. Current source builds are for controlled acceptance testing.
-2. Close any older running copy. Install in a separate application directory, not your model library or downloads. A packaged installation includes the archive tool and Electron runtime; no separate 7-Zip or Node.js installation is required. No administrator access should normally be needed for the per-user installation.
+2. Close any older running copy. The normal installer no longer offers arbitrary directory selection. Install per-user in the application directory, not your model library or downloads. If upgrading a custom installation, verify its existing destination before continuing; do not use /D= overrides. A packaged installation includes the archive tool and Electron runtime; no separate 7-Zip or Node.js installation is required. No administrator access should normally be needed for the per-user installation.
 3. Start STL Library Manager. On a clean profile, Settings displays Get started and System readiness. Confirm the bundled archive tool is ready. If it is missing or damaged, reinstall from a trusted installer, not an arbitrary download.
 4. Create/select an empty folder on a local NTFS drive for a new library, or select the exact existing library root for an upgrade. Do not select the Loot Studios subfolder itself. Use Default to place downloads in `_Downloads` under the library, or select another local NTFS folder. Allow ample disk space for original archives, extracted files and published models. Save settings. Neither folder may overlap the application or its profile directory.
 5. Select Open login browser in Settings. Sign in to your own Loot Studios account directly on the supplier website. Closing the browser hides it, not signs you out. Disconnect clears the saved supplier session without touching your library. A returning valid profile checks its session at startup.

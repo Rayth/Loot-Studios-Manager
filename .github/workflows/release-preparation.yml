@@ -1,0 +1,120 @@
+name: Release preparation
+on:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Request approved SignPath production installer signing (after onboarding)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: release-preparation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: windows-2025
+    outputs:
+      artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      audit-ok: ${{ steps.audit.outcome == 'success' }}
+      typecheck-ok: ${{ steps.typecheck.outcome == 'success' }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm test
+      - name: Record strict compiler diagnostics (release signing requires success)
+        id: typecheck
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          npm run typecheck *> "$env:RUNNER_TEMP/typecheck.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record locked dependency audit (release signing requires success)
+        id: audit
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          npm audit --include=dev --audit-level=moderate --json | Out-File -Encoding utf8 "$env:RUNNER_TEMP/npm-audit.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and verify unpacked output
+        run: npm run dist:win
+      - name: Collect exact source and dependency inventory
+        id: version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item "$env:RUNNER_TEMP/npm-audit.json" release/evidence/npm-audit.json
+          Copy-Item "$env:RUNNER_TEMP/typecheck.txt" release/evidence/typecheck.txt
+          $v = node -p "require('./package.json').version"
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'Unexpected release version' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          git archive --format=zip --prefix=STL-Library-Manager/ -o "release/STL-Library-Manager-$v-Source.zip" HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }
+          npm sbom --package-lock-only --sbom-format cyclonedx | Out-File -Encoding utf8 release/evidence/npm-sbom.cdx.json
+          if ($LASTEXITCODE -ne 0) { throw 'SBOM generation failed' }
+          Get-Content -Raw release/evidence/npm-sbom.cdx.json | ConvertFrom-Json | Out-Null
+          git rev-parse HEAD | Out-File -Encoding utf8 release/evidence/source-commit.txt
+          Get-FileHash "release/STL-Library-Manager-$v-Source.zip" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  STL-Library-Manager-$v-Source.zip" } | Add-Content -Encoding utf8 release/evidence/SHA256SUMS.txt
+      - name: Upload unsigned installer (not a published release)
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: release/STL-Library-Manager-${{ steps.version.outputs.version }}-Windows-x64-Setup.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence-and-source
+          path: |
+            release/evidence/*
+            release/STL-Library-Manager-${{ steps.version.outputs.version }}-Source.zip
+          if-no-files-found: error
+  sign:
+    needs: build
+    if: inputs.sign && needs.build.outputs.audit-ok == 'true' && needs.build.outputs.typecheck-ok == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 65
+    environment: signpath-production
+    steps:
+      - name: Submit reviewed installer for SignPath manual approval
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ needs.build.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+      - name: Verify returned installer and hash signed bytes
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          EXPECTED_SIGNER_THUMBPRINT: ${{ vars.SIGNPATH_SIGNER_THUMBPRINT }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = "STL-Library-Manager-$env:VERSION-Windows-x64-Setup.exe"
+          $files = @(Get-ChildItem signed -File -Recurse)
+          if ($files.Count -ne 1 -or $files[0].Name -cne $name) { throw 'Unexpected signed artifact contents' }
+          $file = $files[0]
+          $signature = Get-AuthenticodeSignature -FilePath $file.FullName
+          if (-not $env:EXPECTED_SIGNER_THUMBPRINT -or $signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $env:EXPECTED_SIGNER_THUMBPRINT) { throw 'Unexpected or invalid signature' }
+          if ($file.VersionInfo.ProductName -cne 'STL Library Manager') { throw 'Unexpected product name' }
+          if ($file.VersionInfo.ProductVersion -notin @($env:VERSION, "${env:VERSION}.0")) { throw 'Unexpected product version' }
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name" | Set-Content -Encoding utf8 signed/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-installer
+          path: signed/**
+          if-no-files-found: error

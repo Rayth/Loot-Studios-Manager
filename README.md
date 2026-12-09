@@ -1,8 +1,16 @@
-# STL Library Manager — 1.0.17
+# STL Library Manager — 1.0.18
 
 ![STL Library Manager](assets/logo.png)
 
-Free, source-available Windows desktop application by Ryan Morrison for downloading, verifying and organising owned 3D printing libraries. Currently supports Loot Studios; independent, not an official supplier product. The visual Library browser is reserved for a future release; this release covers library management and downloads.
+Free, open-source Windows desktop application by Ryan Morrison for downloading, verifying and organising owned 3D printing libraries. Currently supports Loot Studios; independent, not an official supplier product. The visual Library browser is reserved for a future release; this release covers library management and downloads.
+
+## v1.0.18 — Licensing and release preparation
+
+Copyright © 2026 Ryan Morrison. Licensed under [GNU GPLv3 only](LICENSE.txt) ([copyright and source notice](COPYRIGHT.md)). Official releases are free of charge. Commercial redistribution is permitted under GPLv3 but discouraged; this preference imposes no additional licence conditions. See [branding policy](BRANDING.md). Third-party software and supplier content have separate rights.
+
+## Code signing policy
+
+See [Code signing policy](CODE-SIGNING.md) for the current signing status, roles, privacy notice and approved artifact flow. SignPath approval is pending; no trusted signature is claimed. See [release procedure](RELEASING.md) and [SignPath setup](SIGNPATH.md).
 
 ## v1.0.17 first-run and bundled archive tool (Stage 5)
 
@@ -10,12 +18,12 @@ Free, source-available Windows desktop application by Ryan Morrison for download
 - Fresh profiles do not automatically navigate to the supplier website; select Open login browser explicitly. Existing valid profiles retain automatic session checks.
 - Build preparation pins the official 26.06 x64 MSI and corresponding source archive by published SHA-256, extracts the MSI administrative image without installing 7-Zip, and copies only `7z.exe` and `7z.dll` plus upstream licence files and matching source. The generated manifest is inside the application ASAR. Runtime verifies both binaries, version, architecture and supported archive formats before use. Missing or damaged bundled files block archive operations; no system/PATH fallback or automatic runtime download.
 - Build cache `.build-cache/7zip` and generated `vendor/7zip` are ignored by Git. The preparation step verifies cached upstream bytes again and refuses changed generated files. Network failure or failed verification stops packaging. For an offline build, place the exact official MSI and source archive in `.build-cache/7zip`; the same pinned hashes are required. The developer may run `npm run prepare:7zip` explicitly for troubleshooting. The Windows build must verify actual extraction, licence layout and archive-format output; these binaries could not be fetched or run in the Linux audit environment.
-- Stage 6 still covers installer artifact inspection, signing, build dependency advisories and complete redistribution notices.
+- Stage 6 adds production artifact verification and release preparation; actual Windows installer inspection, signing and dependency remediation remain release gates.
 
 ## v1.0.16 branding and licensing (Stage 4)
 
 - Public name: **STL Library Manager**. The approved logo and symbol-only Windows icon are included. Settings includes an About section with publisher and licensing information.
-- Free personal and business use, modification and free redistribution are permitted under [the STL Library Manager Source-Available Licence](LICENSE.txt); selling or monetising the software or its derivatives is prohibited. This is source-available, not OSI-approved open source. Third-party and supplier rights are separate. The custom terms require legal review before broad distribution.
+- Historical Stage 4 licensing has been superseded in v1.0.18 by GPLv3-only. See the current licence above.
 - The package name, app ID, existing profile path, supplier session partition and library layouts remain unchanged. Install the new release over the existing installation; do not move the profile or library. Confirm the installer recognises the old install and updates shortcuts without leaving a second installation.
 - See [privacy notice](PRIVACY.md) and [third-party notice inventory](THIRD-PARTY-NOTICES.md). Contact via the [existing GitHub repository](https://github.com/Rayth/STL-Library-Manager/issues) for non-sensitive issues; a private support/privacy route must be established before broad distribution. The repository was renamed by the maintainer to match the public application name.
 

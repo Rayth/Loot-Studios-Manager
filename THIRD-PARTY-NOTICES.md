@@ -1,6 +1,6 @@
 # Third-party notices and dependency inventory
 
-STL Library Manager v1.0.17 — Ryan Morrison. The project licence does not replace any third-party licence. This inventory records declared lockfile metadata, not verified complete licence texts. Actual installer contents and all applicable notices must be checked at Stage 6 before distribution.
+STL Library Manager v1.0.18 — Ryan Morrison. The project licence does not replace any third-party licence. This inventory records declared lockfile metadata, not verified complete licence texts. The Stage 6 production verifier checks required runtime notices and archive-tool hashes. Exact upstream licence texts and complete installer component coverage still require Windows artifact inspection and review before distribution.
 
 ## Distributed runtime and external tools
 

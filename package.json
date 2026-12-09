@@ -1,6 +1,6 @@
 {
   "name": "stl-library-manager",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,9 +11,11 @@
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "desktop": "npm run prepare:7zip && electron .",
-    "dist:win": "npm run prepare:7zip && electron-builder --win nsis --x64 --publish never",
+    "dist:win": "npm run prepare:7zip && electron-builder --win nsis --x64 --publish never && npm run verify:release",
     "pack:win": "npm run prepare:7zip && electron-builder --win dir --x64 --publish never",
-    "prepare:7zip": "node scripts/prepare-7zip.mjs"
+    "prepare:7zip": "node scripts/prepare-7zip.mjs",
+    "verify:release": "node scripts/verify-release.mjs",
+    "audit:release": "npm audit --include=dev --audit-level=moderate"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -23,7 +25,7 @@
   },
   "main": "desktop/main.mjs",
   "productName": "STL Library Manager",
-  "description": "Free, source-available Windows desktop manager for owned 3D printing libraries; currently supports Loot Studios.",
+  "description": "Free, open-source Windows desktop manager for owned 3D printing libraries; currently supports Loot Studios.",
   "build": {
     "appId": "org.stllibrarymanager.desktop",
     "productName": "STL Library Manager",
@@ -44,7 +46,10 @@
       "!src/cli.ts",
       "vendor/7zip/manifest.json",
       "USER-GUIDE.md",
-      "SECURITY.md"
+      "SECURITY.md",
+      "COPYRIGHT.md",
+      "BRANDING.md",
+      "CODE-SIGNING.md"
     ],
     "asar": true,
     "npmRebuild": false,
@@ -63,14 +68,14 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
+      "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false,
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
       "installerHeaderIcon": "assets/icon.ico",
-      "runAfterFinish": true,
+      "runAfterFinish": false,
       "shortcutName": "STL Library Manager",
       "uninstallDisplayName": "STL Library Manager",
       "license": "LICENSE.txt"
@@ -123,13 +128,25 @@
       {
         "from": "SECURITY.md",
         "to": "legal/SECURITY.md"
+      },
+      {
+        "from": "COPYRIGHT.md",
+        "to": "legal/COPYRIGHT.md"
+      },
+      {
+        "from": "BRANDING.md",
+        "to": "legal/BRANDING.md"
+      },
+      {
+        "from": "CODE-SIGNING.md",
+        "to": "legal/CODE-SIGNING.md"
       }
     ]
   },
   "author": {
     "name": "Ryan Morrison"
   },
-  "license": "SEE LICENSE IN LICENSE.txt",
+  "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://github.com/Rayth/STL-Library-Manager.git"

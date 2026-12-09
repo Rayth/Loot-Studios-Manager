@@ -9,7 +9,7 @@ const read=(p:string)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('Windows packaging explicitly prepares the locked Electron distribution before building on clean runners',()=>{
  const pkg=JSON.parse(read('package.json'));
  assert.equal(pkg.scripts['prepare:electron'],'node scripts/prepare-electron.mjs');
- for(const key of ['dist:win','pack:win'])assert.match(pkg.scripts[key],/^npm run prepare:7zip && npm run prepare:electron && electron-builder /);
+ for(const key of ['dist:win','pack:win'])assert.match(pkg.scripts[key],/^npm run prepare:7zip && npm run prepare:electron && node scripts\/build-win\.mjs /);
  assert.match(pkg.scripts['dist:win'],/--publish never && npm run verify:release$/);
  const helper=read('scripts/prepare-electron.mjs');
  assert.match(helper,/execFileSync\(process\.execPath,\[join\(projectRoot,'node_modules','electron','install\.js'\)\]/);

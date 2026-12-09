@@ -10,7 +10,7 @@ const root=dirname(dirname(fileURLToPath(import.meta.url)));
 export const expectedBundles=[nsisToolset.label];
 export function relevantToolFile(name){return /\.(?:dll|exe|nsh|nsi|chm|zip|7z|cmd|bin)$/i.test(name)||/^(?:copying|licen[cs]e|notice|copyright|readme|authors|source|version)(?:[._ -].*)?$/i.test(name);}
 async function walk(dir,visit){const st=await lstat(dir);if(!st.isDirectory()||st.isSymbolicLink()||(await realpath(dir)).toLowerCase()!==resolve(dir).toLowerCase())throw Error('Redirected toolset directory refused.');for(const e of await readdir(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isSymbolicLink())throw Error('Redirected toolset entry refused.');if(e.isDirectory())await walk(p,visit);else if(e.isFile())await visit(p);else throw Error('Unexpected toolset entry.');}}
-export function compilerRelativePath(files){const candidates=files.filter(row=>row.path.toLowerCase()===nsisToolset.compiler);if(candidates.length!==1)throw Error(`Expected exactly one Windows makensis entrypoint; found ${candidates.length}.`);return candidates[0].path;}
+export function compilerRelativePath(files){const candidates=files.filter(row=>row.path.toLowerCase()===nsisToolset.compiler.toLowerCase());if(candidates.length!==1)throw Error(`Expected exactly one Windows native compiler; found ${candidates.length}.`);return candidates[0].path;}
 export {assertCompilerVersion};
 function run(exe,args,env=process.env){const r=spawnSync(exe,args,{encoding:'utf8',timeout:120000,maxBuffer:32*1024*1024,windowsHide:true,shell:false,env});if(r.error||r.status!==0)throw Error(`Inspection command failed (${r.status??r.error?.message}): ${r.stderr??''}`);return r.stdout;}
 // Parse only archive members after 7-Zip's technical-listing separator.

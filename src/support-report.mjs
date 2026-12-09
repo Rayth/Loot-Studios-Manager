@@ -10,7 +10,13 @@ const groups=['transfers','extraction','destinations','audit','finalReview','cov
 const lists=['results','rows','bundles','issues','reviewReasons','missingContent','optionalRecovery','fallbackCandidates','retained','deferredReferences','geometryComparisons','untestedAlternatives'];
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const own=(x,k)=>Object.hasOwn(x,k)?x[k]:undefined;
+/**
+ * @typedef {{[key:string]:number|boolean|string|SupportSummary|undefined}} SupportSummary
+ * @typedef {{format:string,schemaVersion:number,notice:string,summary:SupportSummary,runs?:SupportSummary[],omittedRuns?:number}} SupportReport
+ * @returns {SupportSummary}
+ */
 function summary(x,depth=0){
+ /** @type {SupportSummary} */
  const out={};if(!obj(x))return out;
  for(const k of counters){const v=own(x,k);if(Number.isSafeInteger(v)&&v>=0)out[k]=v;}
  for(const k of flags){const v=own(x,k);if(typeof v==='boolean')out[k]=v;}
@@ -21,10 +27,12 @@ function summary(x,depth=0){
  if(depth<3)for(const k of groups){const v=own(x,k);if(obj(v)){const s=summary(v,depth+1);if(Object.keys(s).length)out[k]=s;}}
  return out;
 }
+/** @returns {SupportReport} */
 export function createSupportReport(raw){
  if(!obj(raw))throw Error('Select a JSON diagnostic report containing an object.');
  const info=summary(raw);
  if(!Object.keys(info).length)throw Error('No recognised diagnostic fields were found.');
+ /** @type {SupportReport} */
  const result={format:'stl-library-manager-support-summary',schemaVersion:1,notice:'Sanitised summary only; not verification or recovery evidence. Review before sharing.',summary:info};
  // Batch reports: fixed positional summaries, never names, paths or IDs.
  const runs=own(raw,'results');if(Array.isArray(runs)&&runs.some(x=>obj(x)&&('stage' in x||'bundleCompleted' in x))){result.runs=runs.slice(0,100).map(x=>summary(x));result.omittedRuns=Math.max(0,runs.length-100);}

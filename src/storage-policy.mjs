@@ -16,16 +16,29 @@ export function validateStorageLocations(value,protectedPaths=[]){
 }
 // Protect both the configured and canonical locations of application data and
 // executable directories (e.g. a redirected profile or short-name alias).
+/**
+ * @param {string[]} paths
+ * @param {{canonical?: (path: string) => Promise<string>}} [options]
+ */
 export async function resolveProtectedStoragePaths(paths,{canonical=realpath}={}){
  const result=[];for(const path of paths){if(!path)continue;result.push(path,await canonical(path));}return [...new Set(result)];
 }
 // Read-only checks: an absent drive is never recreated by a processing request.
+/**
+ * @typedef {{isDirectory: () => boolean, isSymbolicLink: () => boolean}} DirectoryInspection
+ * @param {string} path
+ * @param {{inspect?: (path: string) => Promise<DirectoryInspection>, canonical?: (path: string) => Promise<string>, platform?: NodeJS.Platform}} [options]
+ */
 export async function inspectStorageDirectory(path,{inspect=lstat,canonical=realpath,platform=process.platform}={}){
  const equal=(a,b)=>platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
  let st,actual;try{st=await inspect(path);actual=await canonical(path);}catch(e){throw Error('Storage folder unavailable. Reconnect the drive or check Settings before retrying.',{cause:e});}
  if(!st.isDirectory()||st.isSymbolicLink()||!equal(actual,path))throw Error('Storage folder is not a regular, non-redirected directory. Check Settings.');
  return st;
 }
+/**
+ * @param {{libraryRoot: string, downloadRoot: string}} settings
+ * @param {Parameters<typeof inspectStorageDirectory>[1]} [options]
+ */
 export async function checkStorageAvailability(settings,options={}){
  await inspectStorageDirectory(settings.libraryRoot,options);await inspectStorageDirectory(settings.downloadRoot,options);
 }

@@ -17,7 +17,7 @@ test('storage paths retain spaces, Unicode, alternate drives and case-insensitiv
  assert.equal(validateStorageLocations(example,['C:\\Apps\\Manager','C:\\Users\\Example\\AppData\\Roaming\\Manager']).libraryRoot,example.libraryRoot);
 });
 test('unsafe Windows aliases and unsupported namespace paths fail closed',()=>{
- for(const path of ['E:\\Models\\NUL','E:\\Models\\COM1.txt','E:\\Models\\LPT².foo','E:\\Models\\trailing.','E:\\Models\\trailing ','E:\\Models\\..\\other','E:\\Models\\.\\other','E:\\Models\\bad\u0001','\\\\server\\share','\\\\?\\E:\\Models','E:relative','E:\\Models\\x:stream'])assert.throws(()=>normalizeRoot(path),undefined,path);
+ for(const path of ['E:\\Models\\NUL','E:\\Models\\COM1.txt','E:\\Models\\LPT².foo','E:\\Models\\trailing.','E:\\Models\\trailing ','E:\\Models\\..\\other','E:\\Models\\.\\other','E:\\Models\\bad\u0001','\\\\server\\share','\\\\?\\E:\\Models','E:relative','E:\\Models\\x:stream'])assert.throws(()=>normalizeRoot(path),()=>true,path);
  assert.equal(normalizeRoot('E:\\Models\\Console'), 'E:\\Models\\Console');
 });
 test('installation and profile overlap rejected in both directions without rejecting sibling names',()=>{

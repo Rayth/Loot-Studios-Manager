@@ -13,6 +13,11 @@ export function validateBundledManifest(manifest){
 }
 // The manifest is inside the integrity-protected app ASAR, not beside the executables.
 // The runtime never searches PATH, user storage or a system 7-Zip installation.
+/**
+ * @param {{directory?: string, manifestPath?: string, inspect?: typeof lstatSync,
+ * canonical?: typeof realpathSync, read?: typeof readFileSync,
+ * execute?: (file: string, args: string[], options: {cwd: string, windowsHide: boolean, timeout: number, maxBuffer: number, encoding: 'utf8'}) => string}} [options]
+ */
 export function requireBundledSevenZip({directory,manifestPath,inspect=lstatSync,canonical=realpathSync,read=readFileSync,execute=execFileSync}={}){
  const failure=()=>Error(`Bundled 7-Zip ${bundledSevenZipVersion} is missing, damaged or incompatible. Reinstall STL Library Manager from its trusted installer (source builds: run npm run prepare:7zip). Existing library files are unchanged.`);
  try{

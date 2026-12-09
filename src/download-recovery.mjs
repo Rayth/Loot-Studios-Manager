@@ -26,6 +26,15 @@ export async function reuseVerified(row,previous,dir,{sevenZip,verify=validateFi
 // Do not truncate or remove old partials. A transfer without a trusted HTTP
 // validator must restart from byte zero. Preserve orphaned final files too.
 async function retain(path){if(!await regular(path))return false;const dest=path+'.retained-'+randomUUID();await rename(path,dest);return true;}
+/**
+ * @typedef {{id: string, filename: string, selection: string, contexts: object[], proposedCoverage?: string[]}} RecoveryDeliveryRow
+ * @typedef {{filename: string, bytes: number, total: number|null, bytesPerSecond: number, resumedBytes: number, index: number, count: number}} RecoveryProgress
+ * @typedef {(url: string, init: RequestInit) => Promise<Response>} DeliveryFetcher
+ * @typedef {{downloadRoot?: string, libraryRoot?: string, adopt?: boolean, signal?: AbortSignal, sevenZip?: string, checkSpace?: (dir: string, needed?: number) => Promise<void>, verify?: (path: string, ext: string, sevenZip?: string) => Promise<string>, fetcher?: DeliveryFetcher, browserFetcher?: DeliveryFetcher, progress?: (progress: RecoveryProgress) => void, refreshDelivery?: (row: RecoveryDeliveryRow) => Promise<string|null>, onFallback?: (row: RecoveryDeliveryRow) => void, deferReference404?: boolean, retryMissingReferences?: boolean, allowPartial?: boolean, archiveValidationCache?: Map<string,string>}} RecoveryTransferOptions
+ * @param {Parameters<typeof import('./download-engine.mjs').runTrial>[0]} privateData
+ * @param {string} dir
+ * @param {RecoveryTransferOptions} [options]
+ */
 export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot,adopt=false,...options}={}){
  const attemptStartedAt=new Date().toISOString();const {plan,urls}=privateData,roots=await safeTrialRoots(downloadRoot,libraryRoot);await safeDir(dir,roots);const rows=selectedRows(plan);if(!rows.length||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Invalid selected delivery set.');
  const old=adopt?await prior(dir,roots,plan):null;
@@ -79,6 +88,15 @@ export async function runRecoveryTrial(privateData,dir,{downloadRoot,libraryRoot
 }
 
 // Read-only archive inspection, bound to the reviewed plan and existing verified checkpoint.
+/**
+ * @typedef {{path: string, bytes: number, crc32: string|null, directory: boolean}} ListedMember
+ * @typedef {{id:string, filename:string, stagedName:string, bytes:number, sha256:string, contexts:object[], members?: (ListedMember & {kind:string})[], counts?: Record<string,number>, modelCandidates?: {modelId:string, model:string, group:string|null}[], memberCount?:number, uncompressedBytes?:number, verifiedSupplementArchive?:boolean, archiveMemberCount?:number}} InspectedSource
+ * @typedef {{schemaVersion:number,bundle:string,libraryRoot:string,stagingDirectory:string,planHash:string,inspectedAt:string,filesInspected:number,archivesInspected:number,archiveMembers:number,results:InspectedSource[],emptyArchiveSources?:string[],deferredReferences?:{id:string,filename:string,contexts:object[],evidence:unknown}[],issues:string[],coverageVerified:boolean,extractionPerformed:boolean,publicationPerformed:boolean}} InspectionReport
+ * @param {Parameters<typeof selectedRows>[0]} plan
+ * @param {string} dir
+ * @param {{downloadRoot?:string,libraryRoot?:string,sevenZip?:string,verify?:(path:string,ext:string,sevenZip?:string)=>Promise<string>,list?:(path:string,ext:string,sevenZip?:string)=>Promise<ListedMember[]>,deferReference404?:boolean,allowPartial?:boolean,progress?:(row:RecoveryDeliveryRow)=>void,inspectionCache?:Map<string,InspectionReport>|null,archiveValidationCache?:Map<string,string>|null}} [options]
+ * @returns {Promise<InspectionReport>}
+ */
 export async function inspectRecoveryTrial(plan,dir,{downloadRoot,libraryRoot,sevenZip,verify=validateFile,list,deferReference404=false,allowPartial=false,progress=()=>{},inspectionCache=null,archiveValidationCache=null}={}){
  const roots=await safeTrialRoots(downloadRoot,libraryRoot);const old=await prior(dir,roots,plan);
  if(old.libraryRoot==null)throw Error('Revalidate this older trial through download recovery first.');

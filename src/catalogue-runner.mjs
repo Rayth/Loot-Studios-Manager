@@ -17,6 +17,12 @@ export function inputFailure(stage,error){
  const code=/timed out|timeout/.test(msg)?'timeout':/not supported|unsupported/.test(msg)?'unsupported':/not available|no target|target closed|destroyed/.test(msg)?'target-unavailable':/already attached|already in use/.test(msg)?'already-attached':/disabled|not allowed|denied|not permitted/.test(msg)?'disabled-or-denied':/invalid|parameter/.test(msg)?'invalid-argument':'other';
  return {performed:false,method:'wheel',stage,code,reason:'Browser input unavailable'};
 }
+/**
+ * @typedef {{url:string,title:string}} CatalogueCard
+ * @typedef {{ownedSelected:boolean,bundlesSelected:boolean,extraFilterCount:number,challenge:boolean,bottom:boolean,nextPage:boolean,loadMore:boolean,totalCandidates:number[],rows:CatalogueCard[],error?:string}} CatalogueSample
+ * @typedef {{performed:boolean,before?:{top:number},after?:{top:number},method?:string}} CatalogueMotion
+ * @param {{inspect:()=>Promise<CatalogueSample>,scroll:()=>Promise<CatalogueMotion>,wheel:(sample:CatalogueSample,up:boolean)=>Promise<CatalogueMotion>,paint?:(sample:CatalogueSample)=>Promise<CatalogueMotion>,wait:(ms:number)=>Promise<void>,local:{urls:string[],names:Record<string,string>},mode?:string,maxSamples?:number}} options
+ */
 export async function scanAttempt({inspect,scroll,wheel,paint,wait,local,mode='dom',maxSamples=140}){
  const samples=[],moves=[];let previous=-1,stable=0;
  for(let i=0;i<maxSamples;i++){

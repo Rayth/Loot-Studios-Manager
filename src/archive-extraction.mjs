@@ -45,6 +45,12 @@ async function retainedMemberIndex(inspection,downloadRoot){
  }catch{/* retain malformed or incomplete evidence */}}}catch{/* unsafe trial not adopted */}}
  return index;
 }
+/**
+ * @typedef {{path: string, bytes: number, kind: string, crc32?: string|null, sha256?: string}} ExtractionMember
+ * @typedef {{stream: import('node:stream').Readable, completion: Promise<unknown>, stop?: () => unknown}} MemberStream
+ * @param {{stagingDirectory: string, bundle: string, libraryRoot: string, planHash: string, coverageVerified: boolean, publicationPerformed: boolean, extractionPerformed: boolean, results: {id: string, filename: string, stagedName: string, bytes: number, sha256: string, members?: ExtractionMember[], uncompressedBytes?: number}[]}} inspection
+ * @param {{sevenZip?: string, openMember?: (archive: string, ext: string, member: ExtractionMember, sevenZip?: string) => MemberStream, space?: (dir: string, bytes: number) => Promise<void>, progress?: (event: {filename: string, member: string, index: number}) => void, reuseRetainedExtractions?: boolean, downloadRoot?: string, signal?: AbortSignal}} [options]
+ */
 export async function extractInspectedTrial(inspection,{sevenZip,openMember=openArchiveMember,space=checkSpace,progress=()=>{},reuseRetainedExtractions=false,downloadRoot,signal}={}){
  const dir=inspection.stagingDirectory;await assertDir(dir);if(inspection.coverageVerified!==false||inspection.publicationPerformed!==false||inspection.extractionPerformed!==false)throw Error('Invalid inspection scope.');
  const retained=reuseRetainedExtractions?await retainedMemberIndex(inspection,downloadRoot):new Map();let reusedMembers=0,reusedBytes=0;

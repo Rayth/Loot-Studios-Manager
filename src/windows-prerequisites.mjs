@@ -5,6 +5,11 @@ import {normalizeRoot} from './settings.mjs';
 // DriveInfo uses Windows volume APIs. No interpolated user path or network access;
 // only validated drive letters are embedded in the fixed script.
 export function storageDriveLetters(settings){return [...new Set([settings.libraryRoot,settings.downloadRoot].map(p=>normalizeRoot(p).slice(0,1).toUpperCase()))];}
+/**
+ * @param {{libraryRoot: string, downloadRoot: string}} settings
+ * @param {{platform?: NodeJS.Platform, env?: NodeJS.ProcessEnv,
+ * execute?: (file: string, args: string[], options: {windowsHide: boolean, timeout: number, maxBuffer: number, encoding: 'utf8'}) => Promise<{stdout: string}>}} [options]
+ */
 export async function assertNtfsStorage(settings,{platform=process.platform,env=process.env,execute=promisify(execFile)}={}){
  if(platform!=='win32')throw Error('STL Library Manager requires Windows 11 x64 and local NTFS storage.');
  const drives=storageDriveLetters(settings),root=env.SystemRoot;

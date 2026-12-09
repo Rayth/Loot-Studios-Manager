@@ -1,6 +1,6 @@
 {
   "name": "stl-library-manager",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,7 +15,9 @@
     "pack:win": "npm run prepare:7zip && electron-builder --win dir --x64 --publish never",
     "prepare:7zip": "node scripts/prepare-7zip.mjs",
     "verify:release": "node scripts/verify-release.mjs",
-    "audit:release": "npm audit --include=dev --audit-level=moderate"
+    "audit:release": "npm audit --include=dev --audit-level=moderate",
+    "diagnose:release": "node scripts/diagnose-release.mjs",
+    "probe:release-dependencies": "node scripts/probe-release-dependencies.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

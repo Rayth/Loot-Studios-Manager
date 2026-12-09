@@ -1,8 +1,12 @@
-# STL Library Manager — 1.0.18
+# STL Library Manager — 1.0.19
 
 ![STL Library Manager](assets/logo.png)
 
 Free, open-source Windows desktop application by Ryan Morrison for downloading, verifying and organising owned 3D printing libraries. Currently supports Loot Studios; independent, not an official supplier product. The visual Library browser is reserved for a future release; this release covers library management and downloads.
+
+## v1.0.19 — Stage 6A partial remediation (not release-approved)
+
+See [Stage 6A findings and Windows diagnostic instructions](STAGE6A.md). The strict compiler and dependency audit remain release blockers. Run `npm run diagnose:release` to collect current locked-toolchain evidence without changing dependencies or installing the app.
 
 ## v1.0.18 — Licensing and release preparation
 

@@ -1,5 +1,7 @@
 # Release procedure
 
+Stage 6A diagnostic candidate: see [STAGE6A.md](STAGE6A.md). The optional `npm run diagnose:release` collects exact compiler and audit evidence; it does not replace or weaken the existing release gates. Do not publish until those gates are met.
+
 The release workflow is manually dispatched from the default branch on GitHub-hosted Windows. It builds with npm ci, runs tests, records strict typecheck diagnostics and npm audit and generates a lockfile-based CycloneDX development dependency SBOM. It does not publish a GitHub Release or create a tag. The optional signing job is blocked by a failed audit or strict typecheck and requires configured SignPath credentials. Initial signing covers only the outer installer. Version-tagged Actions references must be reviewed and pinned before production use.
 
 Local: npm ci; npm test; npm run typecheck; npm run audit:release; npm run dist:win. The last command verifies the unpacked production tree and installer, creates release/evidence/production-files.json and SHA256SUMS.txt. It does not constitute an install/uninstall or signed artifact test. Check the exact installer and unpacked resources including full third-party notices; inspect installed files after running the installer. Never publish an artifact from a dirty working tree or from a build with unresolved release gates.

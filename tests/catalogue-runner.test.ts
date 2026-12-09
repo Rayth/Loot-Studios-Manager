@@ -31,7 +31,7 @@ test('challenge, extra filter and explicit pagination prevent retry and scrollin
 });
 test('wheel fallback only produces bounded viewport input',()=>{
  assert.equal(wheelParameters({width:0,height:800}),null);assert.equal(wheelParameters({width:NaN,height:800}),null);
- const p=wheelParameters({width:1200,height:811});assert.equal(p.type,'mouseWheel');assert.equal(p.x,864);assert.ok(p.y>0&&p.y<811);assert.ok(p.deltaY>0);assert.ok(wheelParameters({width:1200,height:811},true).deltaY<0);
+ const p=wheelParameters({width:1200,height:811});assert.ok(p);assert.equal(p.type,'mouseWheel');assert.equal(p.x,864);assert.ok(p.y>0&&p.y<811);assert.ok(p.deltaY>0);const up=wheelParameters({width:1200,height:811},true);assert.ok(up);assert.ok(up.deltaY<0);
 });
 
 test('hidden render fallback requests frames without affecting verification',async()=>{

@@ -1,3 +1,9 @@
+# STL Library Manager 1.0.19 — Stage 6A partial remediation (not release-approved)
+
+Accepted baseline: corrected v1.0.18; Stage 6 local tests accepted by the maintainer. This candidate removes 69 of 943 strict compiler diagnostics in the available toolchain; 874 remain. All 730 runtime tests passed (728 retained, two new). No dependency graph, compiler configuration, release signing gate, or historical fixture changes. Registry DNS remains unavailable; dependency remediation is not complete. See STAGE6A.md for exact findings and `npm run diagnose:release` evidence collection. No publication or remote changes.
+
+---
+
 # STL Library Manager 1.0.18 — Stage 6: Installer and distribution (partial implementation; release gates remain open)
 
 Accepted baseline: v1.0.17, all 720 existing automated tests and local Stage 5 acceptance checks passed per maintainer. No remote changes.

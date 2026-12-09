@@ -300,3 +300,7 @@ Electron is a development dependency in npm metadata but is distributed as the p
 | `node_modules/yargs` | 17.7.3 | MIT |
 | `node_modules/yargs-parser` | 21.1.1 | ISC |
 | `node_modules/yocto-queue` | 0.1.0 | MIT |
+
+### NSIS core licence notice (Stage 6B)
+
+The installer includes the exact NSIS 3.04 toolset `COPYING` file at `resources/legal/nsis/NSIS-3.04-COPYING.txt` (source in this repository: `legal/nsis/NSIS-3.04-COPYING.txt`), covering NSIS and the compression modules identified there. Its SHA-256 is checked against the captured upstream toolset notice. Third-party plug-ins and the elevation helper require separate corresponding-source and licence verification; the core notice is not a substitute for those obligations. See `NSIS-REVIEW.md` in the source repository. No public distribution is approved while the component legal review and installer toolset security issue remain unresolved.

@@ -153,3 +153,5 @@ Routine v1.0.20 acceptance is complete. Run `npm run test:installer:prepare` to 
 ### Stage 6B: Windows installer safety (Windows Home supported)
 
 Use the manual **Stage 6B - Installer safety** GitHub Actions workflow for isolated native installer tests. It builds and verifies the candidate, then runs the tests on a separate disposable Windows-hosted runner. It never publishes or signs a release. See [STAGE6B.md](STAGE6B.md) for artifact collection and outstanding acceptance requirements. Never execute the disposable guest test script directly on a normal development computer.
+
+Stage 6B follow-up: prior hosted safety run and maintainer-reported standard-user/historical upgrade acceptance are recorded in `STAGE6B.md`. The next hosted run must demonstrate interrupted upgrade recovery, and the enhanced NSIS collector is diagnostic only. The exact NSIS core notice is included, but complete component licence/source review and remediation of the legacy NSIS toolset security issue remain mandatory before public release. See `NSIS-REVIEW.md`.

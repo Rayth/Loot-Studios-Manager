@@ -76,6 +76,9 @@ jobs:
           & "$env:RUNNER_TEMP\stl-installer-safety\input\installer-safety-guest.ps1" -GitHubHosted
           $report = Get-Content -Raw "$env:RUNNER_TEMP\stl-installer-safety\evidence\installer-safety.json" | ConvertFrom-Json
           if ($report.state -cne 'automated-cases-passed' -or $report.sourceCommit -cne $env:GITHUB_SHA -or @($report.cases | Where-Object status -eq 'failed').Count -ne 0) { throw 'Safety tests did not pass.' }
+          foreach ($required in @('interrupted-upgrade','interrupted-upgrade-retry-refused','interrupted-upgrade-quarantine-and-reinstall')) {
+            if (@($report.cases | Where-Object { $_.name -ceq $required -and $_.status -ceq 'passed' }).Count -ne 1) { throw "Required native upgrade interruption evidence missing: $required" }
+          }
           $skipped = @($report.cases | Where-Object status -eq 'not-run')
           if ($skipped.Count) { Write-Warning "$($skipped.Count) cases were not run; review evidence before acceptance." }
       - name: Retain safety evidence even on failure

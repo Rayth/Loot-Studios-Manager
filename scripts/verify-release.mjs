@@ -49,6 +49,13 @@ export async function verifyLegalResources({projectRoot,must,entries,extract}){
 }
 // Compare shipped third-party notices byte-for-byte with the build inputs, not
 // just their presence. NSIS stub/plugin licences require a separate review.
+export const nsisCoreNotice={input:'legal/nsis/NSIS-3.04-COPYING.txt',path:'resources/legal/nsis/NSIS-3.04-COPYING.txt',sha256:'3c8de989f6504d52f5f8dfafedb6668cd47201f5d01f1319570727c091425dd6'};
+export async function verifyNsisCoreNotice({projectRoot,must}){
+ const expected=await hashFile(join(projectRoot,nsisCoreNotice.input));
+ const actual=must(nsisCoreNotice.path);
+ if(expected.sha256!==nsisCoreNotice.sha256||actual.sha256!==expected.sha256||actual.size!==expected.size)throw Error('NSIS core notice mismatch.');
+ return {path:nsisCoreNotice.path,...expected};
+}
 export async function verifyThirdPartyNotices({projectRoot,must}){
  const inputs=[
   ['node_modules/electron/dist/LICENSE','LICENSE.electron.txt'],
@@ -68,6 +75,7 @@ export async function verifyRelease({projectRoot=root,asar}={}){const pkg=JSON.p
  if(must('resources/legal/7zip/7z2606-src.7z').sha256!==artifacts.source.sha256)throw Error('Bundled source archive mismatch.');
  const archive=join(unpacked,'resources','app.asar');const adapter=asar??require('@electron/asar');const entries=adapter.listPackage(archive);assertArchiveEntries(entries,pkg);const extract=archiveExtractor(entries,adapter,archive);const packed=JSON.parse(extract('package.json').toString());if(packed.version!==pkg.version||packed.name!==pkg.name||packed.license!==pkg.license)throw Error('Packed identity mismatch.');verifyBundledTool(extract,must);await verifyLegalResources({projectRoot,must,entries,extract});
  const thirdPartyNotices=await verifyThirdPartyNotices({projectRoot,must});
+ thirdPartyNotices.push(await verifyNsisCoreNotice({projectRoot,must}));
  const {payloadPolicy,renderPayloadInclude}=await import('./installer-payload.mjs');
  const policy=payloadPolicy(files.map(f=>f.path));
  const generated=await readFile(join(projectRoot,'assets','stage6b-payload.generated.nsh'),'utf8');

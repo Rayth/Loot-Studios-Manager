@@ -202,6 +202,68 @@ try {
  }
  Move-Item -LiteralPath $linkSaved -Destination $linkDir
  Installed
+ # Test a real interrupted upgrade before the fresh-install interruption.
+ # Capture the complete accepted payload and both exact registry keys first.
+ # The old uninstaller deletes those keys only after removing its payload.
+ # A newly appearing payload after both keys disappear proves extraction of
+ # the replacement has started, not just that the installer process exists.
+ $upgradeBefore=Snapshot $install
+ $oldEntry=Uninstall-Entry
+ $oldUninstallKey=$oldEntry.PSPath
+ $oldInstallKeys=@(Get-ChildItem 'HKCU:\Software' | Where-Object { (Get-ItemProperty $_.PSPath -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation -eq $install })
+ Assert-True ($oldInstallKeys.Count -eq 1) 'Expected one install registry key before interrupted upgrade.'
+ $oldInstallKey=$oldInstallKeys[0].PSPath
+ $upgrade=Start-Process -FilePath $candidate -ArgumentList '/S /currentuser' -PassThru
+ $upgradeObserved=$false; $upgradeDeadline=[DateTime]::UtcNow.AddSeconds(150)
+ while (-not $upgrade.HasExited -and [DateTime]::UtcNow -lt $upgradeDeadline) {
+   if (-not (Test-Path -LiteralPath $oldInstallKey) -and -not (Test-Path -LiteralPath $oldUninstallKey) -and ((Test-Path -LiteralPath (Join-Path $install 'STL Library Manager.exe') -PathType Leaf) -or (Test-Path -LiteralPath (Join-Path $install 'resources\app.asar') -PathType Leaf))) {
+     $upgradeObserved=$true; break
+   }
+   Start-Sleep -Milliseconds 25
+   $upgrade.Refresh()
+ }
+ if ($upgradeObserved -and -not $upgrade.HasExited) {
+   Test-Case 'interrupted-upgrade' {
+     & "$env:SystemRoot\System32\taskkill.exe" /PID $upgrade.Id /T /F | Out-Null
+     Assert-True ($LASTEXITCODE -eq 0) 'Could not interrupt the observed upgrade process tree.'
+     Assert-True ($upgrade.WaitForExit(10000)) 'Upgrade process still running.'
+     Start-Sleep -Seconds 2
+     Preserve-Data
+     Assert-True (-not (Test-Path -LiteralPath $oldInstallKey)) 'Upgrade registration already recreated or partially written; stop for review.'
+     Assert-True (-not (Test-Path -LiteralPath $oldUninstallKey)) 'Uninstall registration already recreated or partially written; stop for review.'
+     $script:partialUpgrade=Snapshot $install
+     Assert-True ($script:partialUpgrade -ne '<absent>' -and $script:partialUpgrade.Length -gt 0) 'No interrupted replacement payload to inspect.'
+     $operations.Add(@{case=$script:currentCase;operation='interrupted-upgrade-observed';phase='replacement-payload-after-old-registration-removal';exitCode=$upgrade.ExitCode;payloadMatchesOriginal=($script:partialUpgrade -ceq $upgradeBefore);utc=[DateTime]::UtcNow.ToString('o')})
+   }
+   Test-Case 'interrupted-upgrade-retry-refused' {
+     Expect-Refusal $candidate '/S /currentuser'
+     Assert-True ((Snapshot $install) -ceq $script:partialUpgrade) 'Retry changed partial replacement files.'
+     Assert-True (-not (Test-Path -LiteralPath $oldInstallKey) -and -not (Test-Path -LiteralPath $oldUninstallKey)) 'Retry created registration.'
+     Preserve-Data
+   }
+   Test-Case 'interrupted-upgrade-quarantine-and-reinstall' {
+     # Disposable guest only. The installer must never delete an unregistered
+     # nonempty target automatically. Preserve the complete partial directory.
+     $quarantine=Join-Path (Split-Path -Parent $install) ('STL-Safety-quarantine-'+[guid]::NewGuid().ToString('N'))
+     Assert-True (-not (Test-Path -LiteralPath $quarantine)) 'Quarantine already exists.'
+     Assert-True (-not ((Get-Item -LiteralPath $install -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) 'Partial root redirected.'
+     Assert-True ((Snapshot $install) -ceq $script:partialUpgrade) 'Partial payload changed before quarantine.'
+     [IO.Directory]::Move($install,$quarantine)
+     Assert-True ((Snapshot $quarantine) -ceq $script:partialUpgrade) 'Quarantine changed partial payload.'
+     Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Recovery reinstall failed.'
+     Installed; Preserve-Data
+     Assert-True ((Snapshot $install) -ceq $upgradeBefore) 'Recovered installed payload differs from pre-upgrade payload.'
+     Assert-True ((Snapshot $quarantine) -ceq $script:partialUpgrade) 'Recovery changed quarantined payload.'
+   }
+ } else {
+   if (-not $upgrade.HasExited) { throw 'Upgrade interruption observation timed out; discard the disposable guest.' }
+   Assert-True ($upgrade.ExitCode -eq 0) 'Upgrade failed before interruption observation.'
+   Installed; Preserve-Data
+   Assert-True ((Snapshot $install) -ceq $upgradeBefore) 'Completed upgrade differs from baseline.'
+   Not-Run 'interrupted-upgrade' 'Upgrade completed before replacement extraction could be interrupted.'
+   Not-Run 'interrupted-upgrade-retry-refused' 'No interrupted replacement to test.'
+   Not-Run 'interrupted-upgrade-quarantine-and-reinstall' 'No interrupted replacement to recover.'
+ }
  # Interruption is intentionally last. Do not attempt recovery in the damaged guest.
  Test-Case 'prepare-interruption-fresh-target' { Invoke-OrdinaryUninstall; Assert-True (-not (Test-Path -LiteralPath (Join-Path $install 'STL Library Manager.exe'))) 'Application remained.' }
  $p=Start-Process -FilePath $candidate -ArgumentList '/S /currentuser' -PassThru
@@ -224,6 +286,5 @@ try {
    Assert-True ($p.ExitCode -eq 0) 'Install failed before interruption observation.'; Preserve-Data
    Not-Run 'interrupted-fresh-install' 'Installer completed before a safe interruption could be observed.'
  }
- Not-Run 'interrupted-install-or-upgrade' 'Fresh-install interruption attempted separately; upgrade interruption needs a separate snapshot and observed upgrade phase.'
  Save-Report 'automated-cases-passed'; Write-Host 'Automated cases passed. Review explicit not-run cases before acceptance.'
 } catch { Save-Report 'failed'; Write-Host $_.Exception.Message -ForegroundColor Red; throw }

@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Preserve exact captured upstream licence bytes.
+legal/nsis/NSIS-3.04-COPYING.txt -text

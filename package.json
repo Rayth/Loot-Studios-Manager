@@ -149,6 +149,10 @@
       {
         "from": "CODE-SIGNING.md",
         "to": "legal/CODE-SIGNING.md"
+      },
+      {
+        "from": "legal/nsis/NSIS-3.04-COPYING.txt",
+        "to": "legal/nsis/NSIS-3.04-COPYING.txt"
       }
     ],
     "afterPack": "scripts/after-pack.cjs"

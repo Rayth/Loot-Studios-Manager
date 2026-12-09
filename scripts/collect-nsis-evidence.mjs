@@ -1,9 +1,10 @@
 // Read-only inspection of the exact local toolset and packaged installer. Not a licence approval.
-import {readFile,readdir,mkdir,mkdtemp,writeFile,lstat,realpath} from 'node:fs/promises';
+import {readFile,readdir,mkdir,mkdtemp,writeFile,lstat,realpath,rm} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {join,relative,resolve,dirname,basename} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {hashFile} from './verify-release.mjs';
+import {hashFile,nsisCoreNotice} from './verify-release.mjs';
+import {tmpdir} from 'node:os';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 export const expectedBundles=['nsis-3.0.4.1','nsis-resources-3.4.1'];
 export function relevantToolFile(name){return /\.(?:dll|exe|nsh|nsi|chm|zip|7z)$/i.test(name)||/^(?:copying|licen[cs]e|notice|copyright|readme|authors|source)(?:[._ -].*)?$/i.test(name);}
@@ -11,6 +12,42 @@ async function walk(dir,visit){const st=await lstat(dir);if(!st.isDirectory()||s
 async function findBundles(cache){const found=[];async function scan(dir,depth){if(depth>4)return;for(const e of await readdir(dir,{withFileTypes:true})){if(!e.isDirectory()||e.isSymbolicLink())continue;const p=join(dir,e.name);if(expectedBundles.includes(e.name)){found.push({label:e.name,path:p});continue;}if(depth<4&&(/nsis|electron-builder|Cache/i.test(e.name)))await scan(p,depth+1);}}await scan(cache,0);return found;}
 export function compilerRelativePath(files){const candidates=files.filter(row=>/(^|\/)Bin\/makensis\.exe$/i.test(row.path));if(candidates.length!==1)throw Error(`Expected exactly one Windows Bin/makensis.exe; found ${candidates.length}.`);return candidates[0].path;}
 function run(exe,args,env=process.env){const r=spawnSync(exe,args,{encoding:'utf8',timeout:120000,maxBuffer:32*1024*1024,windowsHide:true,shell:false,env});if(r.error||r.status!==0)throw Error(`Inspection command failed (${r.status??r.error?.message}): ${r.stderr??''}`);return r.stdout;}
+// Parse only archive members after 7-Zip's technical-listing separator.
+// Never execute the installer, the nested uninstaller or an extracted DLL.
+export function embeddedMembers(listing,{nested=false}={}){
+ const lines=listing.split(/\r?\n/);const separator=lines.findIndex(x=>x==='----------');
+ if(separator<0)throw Error('No technical archive member list.');
+ const members=lines.slice(separator+1).filter(x=>x.startsWith('Path = ')).map(x=>x.slice(7));
+ const plugins=members.filter(x=>/\.dll$/i.test(x));
+ for(const p of plugins)if(!/^\$PLUGINSDIR[\\/][A-Za-z0-9_.-]+\.dll$/i.test(p))throw Error(`Unexpected DLL member path: ${p}`);
+ if(new Set(plugins.map(x=>x.toLowerCase())).size!==plugins.length)throw Error('Duplicate embedded plug-in member.');
+ const uninstallers=members.filter(x=>/^\$R0[\\/]Uninstall STL Library Manager\.exe$/i.test(x));
+ if(!plugins.length||(!nested&&uninstallers.length!==1)||nested&&uninstallers.length)throw Error('Incomplete or ambiguous installer member list.');
+ return {plugins,uninstaller:nested?null:uninstallers[0]};
+}
+export function matchingPluginInputs(member,actual,bundles){
+ const name=member.split(/[\\/]/).at(-1).toLowerCase();
+ return bundles.flatMap(b=>b.files.filter(f=>f.path.toLowerCase().endsWith('/x86-unicode/'+name)&&f.sha256===actual.sha256&&f.size===actual.size).map(f=>({bundle:b.label,path:f.path})));
+}
+async function inspectEmbedded({seven,installer,listing,output,bundles,errors}){
+ const temporary=await mkdtemp(join(tmpdir(),'stl-nsis-inspect-'));const artifacts=[];
+ try{
+  async function extractOne(archive,member){
+   const destination=await mkdtemp(join(temporary,'member-'));
+   run(seven,['e','-aos','-spd','-o'+destination,'--',archive,member]);
+   const entries=await readdir(destination);const name=member.split(/[\\/]/).at(-1);
+   if(entries.length!==1||entries[0].toLowerCase()!==name.toLowerCase())throw Error('Unexpected extracted member set: '+member);
+   const file=join(destination,entries[0]);return {file,...await hashFile(file)};
+  }
+  async function plugins(archive,scope,members){
+   for(const member of members){try{const {file,...actual}=await extractOne(archive,member);const matches=matchingPluginInputs(member,actual,bundles);artifacts.push({scope,member,...actual,matches});if(matches.length!==1)errors.push(`${scope} ${member}: expected one exact x86-unicode cache match, found ${matches.length}.`);}catch(e){errors.push(`${scope} ${member}: ${e.message}`);}}
+  }
+  const outer=embeddedMembers(listing);await plugins(installer,'installer',outer.plugins);
+  try{const {file,...actual}=await extractOne(installer,outer.uninstaller);artifacts.push({scope:'installer',member:outer.uninstaller,...actual});const innerListing=run(seven,['l','-slt','--',file]);await writeFile(join(output,'uninstaller-listing.txt'),innerListing);const inner=embeddedMembers(innerListing,{nested:true});await plugins(file,'uninstaller',inner.plugins);}catch(e){errors.push('Nested uninstaller inspection incomplete: '+e.message);}
+ }catch(e){errors.push('Embedded installer inspection incomplete: '+e.message);}
+ finally{await rm(temporary,{recursive:true,force:true});}
+ return artifacts;
+}
 export async function collect({projectRoot=root,cache=process.env.ELECTRON_BUILDER_CACHE||join(process.env.LOCALAPPDATA||'','electron-builder','Cache')}={}){
  const pkg=JSON.parse(await readFile(join(projectRoot,'package.json'),'utf8'));const lock=JSON.parse(await readFile(join(projectRoot,'package-lock.json'),'utf8'));
  const release=join(projectRoot,'release'),report=JSON.parse(await readFile(join(release,'evidence','production-files.json'),'utf8'));
@@ -24,7 +61,13 @@ export async function collect({projectRoot=root,cache=process.env.ELECTRON_BUILD
  if(pkg.build.toolsets?.nsis&&pkg.build.toolsets.nsis!=='0.0.0'||pkg.build.nsis.customNsisBinary||pkg.build.nsis.customNsisResources)errors.push('Custom toolset configured; default-cache provenance insufficient.');
  let roots=[];try{roots=await findBundles(cache);}catch(e){errors.push('Could not read NSIS cache: '+e.code);}
  for(const label of expectedBundles){const matches=roots.filter(x=>x.label===label);if(matches.length!==1){errors.push(`Expected one cached ${label}; found ${matches.length}.`);continue;}const dir=matches[0].path;const files=[],notices=[];try{await walk(dir,async file=>{const rel=relative(dir,file).replaceAll('\\','/');if(!relevantToolFile(basename(file)))return;const row={path:rel,...await hashFile(file)};files.push(row);if(/^(?:copying|licen[cs]e|notice|copyright|readme|authors)(?:[._ -].*)?$/i.test(basename(file))&&row.size<=2*1024*1024&&!/\.(?:exe|dll|zip|7z|chm)$/i.test(file)){const bytes=await readFile(file);const out=`${label}-notice-${notices.length+1}.txt`;await writeFile(join(output,out),bytes,{flag:'wx'});notices.push({...row,evidence:out});}});let version=null,compilerPath=null;if(label==='nsis-3.0.4.1'){try{compilerPath=compilerRelativePath(files);const compiler=join(dir,compilerPath);version=run(compiler,['/VERSION'],{...process.env,NSISDIR:dirname(dirname(compiler))}).trim();if(!version)throw Error('Empty compiler version.');}catch(e){errors.push('Compiler version not available: '+e.message);}}bundles.push({label,compilerPath,compilerVersion:version,files,notices});}catch(e){errors.push(`${label}: ${e.message}`);}}
- const summary={schemaVersion:1,status:'requires-manual-licence-review',version:pkg.version,installer:{name,...binary},electronBuilder:lock.packages['node_modules/electron-builder']?.version,expectedBundles,bundles,listingCollected:!!listing,errors,limitations:['Installer archive listing may omit compressed or nested uninstaller plug-ins.','Cached files and hashes alone do not establish which exact binary was linked.','Licence notices and corresponding source obligations must be mapped to the actual embedded components; no automatic legal approval.']};
+ const coreMatches=bundles.flatMap(b=>b.label==='nsis-3.0.4.1'?b.notices.filter(n=>n.path.endsWith('/COPYING')&&n.sha256===nsisCoreNotice.sha256):[]);
+ if(coreMatches.length!==1)errors.push('Captured NSIS core COPYING does not match exactly one cached compiler notice.');
+ const embedded=listing?await inspectEmbedded({seven,installer,listing,output,bundles,errors}):[];
+ const elevate=report.files.find(f=>f.path==='resources/elevate.exe');
+ const elevateMatches=elevate?bundles.flatMap(b=>b.files.filter(f=>f.path.endsWith('/elevate.exe')&&f.sha256===elevate.sha256&&f.size===elevate.size).map(f=>({bundle:b.label,path:f.path}))):[];
+ if(elevate&&elevateMatches.length!==1)errors.push('Installed elevate.exe does not match exactly one cached input.');
+ const summary={schemaVersion:1,embedded,coreNoticeMatches:coreMatches,elevate:elevate?{...elevate,matches:elevateMatches}:null,status:'requires-manual-licence-review',version:pkg.version,installer:{name,...binary},electronBuilder:lock.packages['node_modules/electron-builder']?.version,expectedBundles,bundles,listingCollected:!!listing,errors,limitations:['7-Zip may be unable to inspect some nested NSIS members; any extraction or matching errors require review.','Binary matches establish cache provenance, not corresponding-source or licence compliance.','Licence notices and corresponding source obligations must be mapped to the actual embedded components; no automatic legal approval.']};
  await writeFile(join(output,'nsis-review.json'),JSON.stringify(summary,null,2)+'\n');console.log(`NSIS review evidence: ${output}\nManual review still required.`);return {output,summary};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){if(process.platform!=='win32'){console.error('Run on the Windows build machine.');process.exitCode=1;}else collect().then(({summary})=>{if(summary.errors.length)process.exitCode=1;}).catch(e=>{console.error(e.message);process.exitCode=1;});}

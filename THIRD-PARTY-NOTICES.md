@@ -304,3 +304,9 @@ Electron is a development dependency in npm metadata but is distributed as the p
 ### NSIS core licence notice (Stage 6B)
 
 The current migration candidate pins the NSIS 3.12 toolset (electron-builder toolset 1.2.1). Its exact upstream `COPYING` notice from NSIS-Dev/nsis tag `v312` is copied from the checksum-pinned toolset's `LICENSE` into `resources/legal/nsis/NSIS-3.12-COPYING.txt` at build time. The original bytes are verified against the upstream SHA-256 and size. The historical NSIS 3.04 notice remains in the source repository for audit provenance but is not the current shipped notice. Third-party plug-ins and the elevation helper require separate licence, copyright and corresponding-source verification; the core notice is not a substitute for those obligations. The source repository's `NSIS-REVIEW.md` records the exact upstream component evidence and remaining gaps. No public distribution is approved while installer migration acceptance, component legal review and other release gates remain unresolved.
+
+### Additional NSIS component notices (Stage 6B)
+
+UAC: zlib/libpng licence, exact upstream notice `resources/legal/nsis/UAC-LICENSE.txt`. StdUtils 1.14 (LoRd_MuldeR, 2004–2018): GNU LGPL 2.1 or later, with author clarification for unmodified DLL inclusion. See `resources/legal/nsis/StdUtils-LGPL.txt`, `StdUtils-LGPL-CLARIFICATION.txt`, `StdUtils-README.txt`, and the exact upstream source archive `StdUtils.2018-10-27.Sources.tar` in the same directory. Official distribution: https://github.com/lordmulder/stdutils/releases/tag/1.14. The build obtains source from the checksum-pinned distribution; the installed source materials and notice bytes are verified during production package verification.
+
+The current per-user installer is configured not to include elevate.exe. WinShell and nsis7z redistribution obligations remain unresolved; this is an internal acceptance candidate only. See NSIS-REVIEW.md.

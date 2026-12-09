@@ -73,9 +73,11 @@ export async function collect({projectRoot=root,cache}={}){
  const coreMatches=bundles.flatMap(b=>b.notices.filter(n=>n.path==='LICENSE'&&n.sha256===nsisCoreNotice.sha256&&n.size===nsisCoreNotice.size));
  if(coreMatches.length!==1)errors.push('Captured NSIS core LICENSE does not match the pinned NSIS 3.12 notice.');
  try{assertNsisCoreNotice(report.thirdPartyNotices?.find(n=>n.path===nsisCoreNotice.path)??{});}catch(e){errors.push(e.message);}
+ try{const source=join(release,'win-unpacked','resources','legal','nsis','StdUtils.2018-10-27.Sources.tar');await writeFile(join(output,'stdutils-source-listing.txt'),run(seven,['l','-slt','--',source]));}catch(e){errors.push('StdUtils source inventory incomplete: '+e.message);}
  const embedded=listing?await inspectEmbedded({seven,installer,listing,output,bundles,errors}):[];
  const elevate=report.files.find(f=>f.path==='resources/elevate.exe');
  const elevateMatches=elevate?bundles.flatMap(b=>b.files.filter(f=>f.path==='elevate.exe'&&f.sha256===elevate.sha256&&f.size===elevate.size).map(f=>({bundle:b.label,path:f.path}))):[];
+ if(elevate&&pkg.build.nsis.packElevateHelper===false)errors.push('Unexpected packaged elevation helper.');
  if(elevate&&elevateMatches.length!==1)errors.push('Installed elevate.exe does not match exactly one cached input.');
  const summary={schemaVersion:2,toolset:nsisToolset,toolsetArchive,embedded,coreNoticeMatches:coreMatches,elevate:elevate?{...elevate,matches:elevateMatches}:null,status:'requires-manual-licence-review',version:pkg.version,installer:{name,...binary},electronBuilder:lock.packages['node_modules/electron-builder']?.version,expectedBundles,bundles,listingCollected:!!listing,errors,limitations:['7-Zip may be unable to inspect some nested NSIS members; any extraction or matching errors require review.','Binary matches establish cache provenance, not corresponding-source or licence compliance. The archive checksum does not independently prove every extracted cache file is identical to the archive.','Licence notices and corresponding source obligations must be mapped to the actual embedded components; no automatic legal approval.']};
  await writeFile(join(output,'nsis-review.json'),JSON.stringify(summary,null,2)+'\n');console.log(`NSIS review evidence: ${output}\nManual review still required.`);return {output,summary};

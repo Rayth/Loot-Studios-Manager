@@ -87,7 +87,8 @@
       "uninstallDisplayName": "STL Library Manager",
       "license": "LICENSE.txt",
       "include": "assets/installer-safety.nsh",
-      "allowElevation": false
+      "allowElevation": false,
+      "packElevateHelper": false
     },
     "publish": null,
     "electronFuses": {

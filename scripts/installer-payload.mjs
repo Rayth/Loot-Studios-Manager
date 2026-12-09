@@ -1,8 +1,9 @@
 // Generate a narrow, build-specific allowlist from electron-builder's actual unpacked payload.
 // Never use this list as permission to delete arbitrary contents of a directory.
 import {inventory,hashFile,nsisCoreNotice,assertNsisCoreNotice} from './verify-release.mjs';
+import {installComponentLegal} from './nsis-component-legal.mjs';
 import {resolvePinnedNsis,nsisToolset,canonicalDirectory} from './nsis-toolset.mjs';
-import {mkdir,writeFile,lstat,copyFile} from 'node:fs/promises';
+import {mkdir,writeFile,lstat,copyFile,readFile} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import {constants} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -36,6 +37,12 @@ export async function afterPack(context){
  const destination=join(context.appOutDir,nsisCoreNotice.path);
  await mkdir(dirname(destination),{recursive:true});await canonicalDirectory(dirname(destination));
  await copyFile(source,destination,constants.COPYFILE_EXCL);assertNsisCoreNotice(await hashFile(destination));
+ const accepted=JSON.parse(await readFile(join(root,'legal','nsis','accepted-3.12-components.json'),'utf8'));
+ for(const name of ['StdUtils.dll','UAC.dll']){
+  const actual=await hashFile(join(bundle,'windows','Plugins','x86-unicode',name));
+  const expected=accepted.components[name];if(actual.size!==expected.size||actual.sha256!==expected.sha256)throw Error(`Reviewed NSIS component changed: ${name}`);
+ }
+ await installComponentLegal(root,context.appOutDir);
  const rows=await inventory(context.appOutDir);const policy=payloadPolicy(rows.map(r=>r.path));
  const include=join(root,'assets','stage6b-payload.generated.nsh');
  const evidence=join(root,'.build-cache','stage6b');await mkdir(evidence,{recursive:true});

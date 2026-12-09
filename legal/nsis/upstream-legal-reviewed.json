@@ -1,0 +1,423 @@
+{
+  "schemaVersion": 1,
+  "status": "requires-manual-licence-review",
+  "accepted": {
+    "schemaVersion": 1,
+    "sourceCommit": "0e1ecdf89ea6b5b4a3963e95856880f6905a2b4c",
+    "runId": "48392609723",
+    "candidateSha256": "ee953bc176198878047acb295fd1fadeb4131261199174db1889c5f574bff89f",
+    "toolsetArchive": {
+      "size": 4337619,
+      "sha256": "56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4"
+    },
+    "components": {
+      "System.dll": {
+        "size": 12288,
+        "sha256": "996645d7f16a6294babb6da83478062aed7b72318d7a51b66e90ab5d3edc51a5"
+      },
+      "StdUtils.dll": {
+        "size": 102400,
+        "sha256": "b72e9013a6204e9f01076dc38dabbf30870d44dfc66962adbf73619d4331601e"
+      },
+      "UAC.dll": {
+        "size": 14848,
+        "sha256": "2f7f8fc05dc4fd0d5cda501b47e4433357e887bbfed7292c028d99c73b52dc08"
+      },
+      "nsDialogs.dll": {
+        "size": 9728,
+        "sha256": "715a9b58de0995d1a08384c522ad9af210e2791aaf8e87a6c07bfe72ebfd2cb5"
+      },
+      "nsExec.dll": {
+        "size": 7168,
+        "sha256": "3a101fa91d4e8831dfb748a1e345ab74fd4a551e64254710bdf53972ba9b473c"
+      },
+      "nsis7z.dll": {
+        "size": 434176,
+        "sha256": "b393f05e8ff919ef071181050e1873c9a776e1a0ae8329aefff7007d0cadf592"
+      },
+      "WinShell.dll": {
+        "size": 3072,
+        "sha256": "9be85b986ea66a6997dde658abe82b3147ed2a1a3dcb784bb5176f41d22815a6"
+      },
+      "elevate.exe": {
+        "size": 33280,
+        "sha256": "bb01cf9f5e651ab16804d37a7269db932664989c34d26ccd204038995aa8fad3"
+      }
+    }
+  },
+  "reviewSourceCommit": "1d60490ece80e769eb4e3aa94cc878d9dccdf4ec",
+  "errors": [],
+  "limitations": [
+    "No upstream component executable was executed.",
+    "Archive membership and binary hashes are evidence, not permission to redistribute.",
+    "Elevate is rebuilt by upstream; source archive provenance is not a reproducible binary match.",
+    "Corresponding source, downstream modifications, copyright notices, and LGPL/CPL obligations still require review."
+  ],
+  "results": [
+    {
+      "id": "nsis-core",
+      "url": "https://sourceforge.net/projects/nsis/files/NSIS%203/3.12/nsis-3.12.zip/download",
+      "expectedSha256": "56581f90db321581c5381193d796fffcf2d24b2f8fed2160a6c6a3baa67f2c4f",
+      "archiveVerified": true,
+      "archiveSize": 2362938,
+      "archiveSha256": "56581f90db321581c5381193d796fffcf2d24b2f8fed2160a6c6a3baa67f2c4f",
+      "memberCount": 441,
+      "components": [
+        {
+          "name": "System.dll",
+          "expected": {
+            "size": 12288,
+            "sha256": "996645d7f16a6294babb6da83478062aed7b72318d7a51b66e90ab5d3edc51a5"
+          },
+          "matches": [
+            {
+              "path": "nsis-3.12\\Plugins\\x86-unicode\\System.dll",
+              "size": 12288,
+              "sha256": "996645d7f16a6294babb6da83478062aed7b72318d7a51b66e90ab5d3edc51a5"
+            }
+          ],
+          "status": "binary-match"
+        },
+        {
+          "name": "nsDialogs.dll",
+          "expected": {
+            "size": 9728,
+            "sha256": "715a9b58de0995d1a08384c522ad9af210e2791aaf8e87a6c07bfe72ebfd2cb5"
+          },
+          "matches": [
+            {
+              "path": "nsis-3.12\\Plugins\\x86-unicode\\nsDialogs.dll",
+              "size": 9728,
+              "sha256": "715a9b58de0995d1a08384c522ad9af210e2791aaf8e87a6c07bfe72ebfd2cb5"
+            }
+          ],
+          "status": "binary-match"
+        },
+        {
+          "name": "nsExec.dll",
+          "expected": {
+            "size": 7168,
+            "sha256": "3a101fa91d4e8831dfb748a1e345ab74fd4a551e64254710bdf53972ba9b473c"
+          },
+          "matches": [
+            {
+              "path": "nsis-3.12\\Plugins\\x86-unicode\\nsExec.dll",
+              "size": 7168,
+              "sha256": "3a101fa91d4e8831dfb748a1e345ab74fd4a551e64254710bdf53972ba9b473c"
+            }
+          ],
+          "status": "binary-match"
+        }
+      ],
+      "notices": [
+        {
+          "path": "nsis-3.12\\COPYING",
+          "size": 15632,
+          "sha256": "388357c1215ff403c5ebde3a5ecd273e68f8b79a579996775245d1ee65442aba",
+          "evidence": "nsis-core-notice-1.txt"
+        },
+        {
+          "path": "nsis-3.12\\Contrib\\Modern UI 2\\Pages\\License.nsh",
+          "size": 4477,
+          "sha256": "5a0e23d50459dd45efe7e03fad862abd76deae8bc007148d24be7f5b5e2ecc7c",
+          "evidence": "nsis-core-notice-2.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\Banner\\Readme.txt",
+          "size": 1215,
+          "sha256": "7af71b9e45165775685edab6a6041582b30a0b82d2aa0ab0533026c0ed49a30a",
+          "evidence": "nsis-core-notice-3.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\InstallOptions\\Changelog.txt",
+          "size": 6314,
+          "sha256": "42e533b26da9672ce6a94601bc1671d4b181ce1cd20a1665ce6ccf43a55cb630",
+          "evidence": "nsis-core-notice-4.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\InstallOptions\\Readme.html",
+          "size": 52108,
+          "sha256": "f710ff36c847f8e03b8389c64413cd7ca9080a6bf360bdecee8ceffc895119d4",
+          "evidence": "nsis-core-notice-5.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\makensisw\\License.txt",
+          "size": 910,
+          "sha256": "5ab8e53598d27d3d06eda02ac0b42d462e9ff6f81ca406273004ebf53cd9ad42",
+          "evidence": "nsis-core-notice-6.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\makensisw\\Readme.txt",
+          "size": 7396,
+          "sha256": "9fad664d6c78a195ff1ce14951b1c96821e6e5ff861b2ef2f8aa7a22a630738a",
+          "evidence": "nsis-core-notice-7.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\Modern UI\\Changelog.txt",
+          "size": 11738,
+          "sha256": "714426e60941f08ddebc5269964a8d722ca49f4f1df1b8a0d8c5c4a0443847f4",
+          "evidence": "nsis-core-notice-8.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\Modern UI\\License.txt",
+          "size": 840,
+          "sha256": "c762b5c6f3baf0e034794926cdb11e7e7df7a042dc1cf9a4fd60e5366f10e508",
+          "evidence": "nsis-core-notice-9.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\Modern UI\\Readme.html",
+          "size": 81810,
+          "sha256": "28af7aa7491588c4d01dc57243088d5ec1f688af64987a57cb6eba90812c358a",
+          "evidence": "nsis-core-notice-10.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\Modern UI 2\\License.txt",
+          "size": 840,
+          "sha256": "36608f72902ac188e45eab9bf6f673df72dd76f871f61d0c6d60592dfc15461c",
+          "evidence": "nsis-core-notice-11.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\Modern UI 2\\Readme.html",
+          "size": 78646,
+          "sha256": "0159f25598ab466a58b6e96a5944a1114d32eeee9ccc600426607c4aa0024abf",
+          "evidence": "nsis-core-notice-12.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\MultiUser\\Readme.html",
+          "size": 16615,
+          "sha256": "cb450724804a7db34a0ed6fb6e7e5584922b2cdfe50c72272f9826c075a67202",
+          "evidence": "nsis-core-notice-13.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\nsDialogs\\Readme.html",
+          "size": 39832,
+          "sha256": "d31c6a356b6d265d805546bea5800921d6ba94d685830ee586cb998f6c3d7e0b",
+          "evidence": "nsis-core-notice-14.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\NSISdl\\License.txt",
+          "size": 943,
+          "sha256": "326e587f36ca58e14bd09cca153f9e69f1c5ed701189aa47d2d0627af7e16280",
+          "evidence": "nsis-core-notice-15.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\NSISdl\\ReadMe.txt",
+          "size": 2969,
+          "sha256": "876948b4fbdcc1f7c3cc7462fee15f5d080fc13cdc4435d5f2e38c0391297dac",
+          "evidence": "nsis-core-notice-16.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\StartMenu\\Readme.txt",
+          "size": 2264,
+          "sha256": "6eb3175c027fd97a903cfcc1a3d952b658385b794d22097c5c9becc071a1fb01",
+          "evidence": "nsis-core-notice-17.txt"
+        },
+        {
+          "path": "nsis-3.12\\Docs\\VPatch\\Readme.html",
+          "size": 14024,
+          "sha256": "6620653202d756efcc6d687aea61df8924d94dfb5ff64a010599772f39731049",
+          "evidence": "nsis-core-notice-18.txt"
+        }
+      ]
+    },
+    {
+      "id": "stdutils",
+      "url": "https://github.com/lordmulder/stdutils/releases/download/1.14/StdUtils.2018-10-27.zip",
+      "expectedSha256": "3ffe893dc7477fdb1cac551a86ae017509e1f2d0ebdc7185fd0fbaf20870688c",
+      "archiveVerified": true,
+      "archiveSize": 391785,
+      "archiveSha256": "3ffe893dc7477fdb1cac551a86ae017509e1f2d0ebdc7185fd0fbaf20870688c",
+      "memberCount": 34,
+      "components": [
+        {
+          "name": "StdUtils.dll",
+          "expected": {
+            "size": 102400,
+            "sha256": "b72e9013a6204e9f01076dc38dabbf30870d44dfc66962adbf73619d4331601e"
+          },
+          "matches": [
+            {
+              "path": "Plugins\\Unicode\\StdUtils.dll",
+              "size": 102400,
+              "sha256": "b72e9013a6204e9f01076dc38dabbf30870d44dfc66962adbf73619d4331601e"
+            }
+          ],
+          "status": "binary-match"
+        }
+      ],
+      "notices": [
+        {
+          "path": "LGPL.txt",
+          "size": 27032,
+          "sha256": "1e7e6bae5a5bde32f1ae5a7c37a082d1ab03cf89354f7f936ac40be9e39a6531",
+          "evidence": "stdutils-notice-1.txt"
+        },
+        {
+          "path": "LGPL_CLARIFICATION.txt",
+          "size": 2734,
+          "sha256": "ae0ab3f49b4473152181c1fe5670435faaca079eda0b261ee31a51a6180bc9e7",
+          "evidence": "stdutils-notice-2.txt"
+        },
+        {
+          "path": "ReadMe.txt",
+          "size": 1380,
+          "sha256": "31b67e463c6e5695e9ffaf62dd077d9bd62df34026593c2f29bc9ea87fdac72f",
+          "evidence": "stdutils-notice-3.txt"
+        }
+      ]
+    },
+    {
+      "id": "uac",
+      "url": "https://nsis.sourceforge.io/mediawiki/images/8/8f/UAC.zip",
+      "expectedSha256": "20e3192af5598568887c16d88de59a52c2ce4a26e42c5fb8bee8105dcbbd1760",
+      "archiveVerified": true,
+      "archiveSize": 52034,
+      "archiveSha256": "20e3192af5598568887c16d88de59a52c2ce4a26e42c5fb8bee8105dcbbd1760",
+      "memberCount": 18,
+      "components": [
+        {
+          "name": "UAC.dll",
+          "expected": {
+            "size": 14848,
+            "sha256": "2f7f8fc05dc4fd0d5cda501b47e4433357e887bbfed7292c028d99c73b52dc08"
+          },
+          "matches": [
+            {
+              "path": "Plugins\\x86-unicode\\UAC.dll",
+              "size": 14848,
+              "sha256": "2f7f8fc05dc4fd0d5cda501b47e4433357e887bbfed7292c028d99c73b52dc08"
+            }
+          ],
+          "status": "binary-match"
+        }
+      ],
+      "notices": [
+        {
+          "path": "License.txt",
+          "size": 956,
+          "sha256": "997fd014643f27a2f240faf9b9b54a98371775c63eb38134829154794f7326fa",
+          "evidence": "uac-notice-1.txt"
+        }
+      ]
+    },
+    {
+      "id": "winshell",
+      "url": "https://nsis.sourceforge.io/mediawiki/images/5/54/WinShell.zip",
+      "expectedSha256": "34e111f8aacf64c540d848fd06b9d6f3e2c10cb825ec9329a01d1141973e749b",
+      "archiveVerified": true,
+      "archiveSize": 2864,
+      "archiveSha256": "34e111f8aacf64c540d848fd06b9d6f3e2c10cb825ec9329a01d1141973e749b",
+      "memberCount": 4,
+      "components": [
+        {
+          "name": "WinShell.dll",
+          "expected": {
+            "size": 3072,
+            "sha256": "9be85b986ea66a6997dde658abe82b3147ed2a1a3dcb784bb5176f41d22815a6"
+          },
+          "matches": [
+            {
+              "path": "Plugins\\x86-unicode\\WinShell.dll",
+              "size": 3072,
+              "sha256": "9be85b986ea66a6997dde658abe82b3147ed2a1a3dcb784bb5176f41d22815a6"
+            }
+          ],
+          "status": "binary-match"
+        }
+      ],
+      "notices": []
+    },
+    {
+      "id": "nsis7z",
+      "url": "https://nsis.sourceforge.io/mediawiki/images/6/69/Nsis7z_19.00.7z",
+      "expectedSha256": "6f2f3730049926f40442ee0c8b7d3e3dee7ace544d82467ff8059ea3f4201c58",
+      "archiveVerified": true,
+      "archiveSize": 461078,
+      "archiveSha256": "6f2f3730049926f40442ee0c8b7d3e3dee7ace544d82467ff8059ea3f4201c58",
+      "memberCount": 45,
+      "components": [
+        {
+          "name": "nsis7z.dll",
+          "expected": {
+            "size": 434176,
+            "sha256": "b393f05e8ff919ef071181050e1873c9a776e1a0ae8329aefff7007d0cadf592"
+          },
+          "matches": [
+            {
+              "path": "Plugins\\x86-unicode\\nsis7z.dll",
+              "size": 434176,
+              "sha256": "b393f05e8ff919ef071181050e1873c9a776e1a0ae8329aefff7007d0cadf592"
+            }
+          ],
+          "status": "binary-match"
+        }
+      ],
+      "notices": [
+        {
+          "path": "Contrib\\nsis7z\\DOC\\License.txt",
+          "size": 476,
+          "sha256": "63fcfe54826809b5a9f9df8a8ff53c04330122319ec67a2dd815085586adaf0e",
+          "evidence": "nsis7z-notice-1.txt"
+        }
+      ]
+    },
+    {
+      "id": "elevate",
+      "url": "https://code.kliu.org/misc/elevate/elevate-1.3.0-redist.7z",
+      "expectedSha256": "b1b3f070353a0eadee2cea3a575049d10df9763ff24e39313da4cec9455382e1",
+      "archiveVerified": true,
+      "archiveSize": 11552,
+      "archiveSha256": "b1b3f070353a0eadee2cea3a575049d10df9763ff24e39313da4cec9455382e1",
+      "memberCount": 16,
+      "components": [
+        {
+          "name": "elevate.exe",
+          "expected": {
+            "size": 33280,
+            "sha256": "bb01cf9f5e651ab16804d37a7269db932664989c34d26ccd204038995aa8fad3"
+          },
+          "matches": [],
+          "status": "rebuilt-source-review-required"
+        }
+      ],
+      "notices": [
+        {
+          "path": "src\\libs\\SimpleString.h",
+          "size": 11236,
+          "sha256": "daab1f3bf308967cf210004b439c0442a794a0a7ccc020153ba636892484a1b3",
+          "evidence": "elevate-notice-1.txt"
+        },
+        {
+          "path": "src\\libs\\StringIntrinsics.h",
+          "size": 4848,
+          "sha256": "67686e41629130dcdce6c65a8a8f356387f385f73f335322e0276af3ac384d8f",
+          "evidence": "elevate-notice-2.txt"
+        },
+        {
+          "path": "src\\version.h",
+          "size": 405,
+          "sha256": "a15f8d5fd2f26eeb01cf74c9490b34352a7e46884f86c22953d3194f2a44384c",
+          "evidence": "elevate-notice-3.txt"
+        },
+        {
+          "path": "src\\elevate.c",
+          "size": 7674,
+          "sha256": "0e4eabfd7c3abc1bc56357449737b0f77eeecbcd102e3640de2bc46776471d9e",
+          "evidence": "elevate-notice-4.txt"
+        },
+        {
+          "path": "src\\elevate.rc",
+          "size": 1068,
+          "sha256": "ee90420d4b175e78c9caa4adf868583408b615a1d1625431e3ad27aa3e2930c0",
+          "evidence": "elevate-notice-5.txt"
+        },
+        {
+          "path": "readme.txt",
+          "size": 2419,
+          "sha256": "2f0a386237f706a13daa94890b7b43fa12a2773d66b87de7bec8ad36b3b1e899",
+          "evidence": "elevate-notice-6.txt"
+        }
+      ]
+    }
+  ]
+}

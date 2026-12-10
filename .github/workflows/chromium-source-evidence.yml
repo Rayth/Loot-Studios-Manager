@@ -1,0 +1,44 @@
+name: Stage 6B - Scoped Chromium source evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: stage6b-chromium-source-evidence
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.repository == 'Rayth/STL-Library-Manager' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test source collector
+        run: python3 -m unittest discover -s tests -p test_chromium_source.py -v
+      - name: Download retained exact runtime and notice artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/chromium-input"
+          gh api repos/Rayth/STL-Library-Manager/actions/artifacts/16357549484/zip > "$RUNNER_TEMP/chromium-input/runtime.zip"
+          gh api repos/Rayth/STL-Library-Manager/actions/artifacts/16404475026/zip > "$RUNNER_TEMP/chromium-input/materials.zip"
+      - name: Collect and verify pinned source trees without builds
+        run: |
+          set -euo pipefail
+          python3 scripts/collect-chromium-source.py --runtime "$RUNNER_TEMP/chromium-input/runtime.zip" --materials "$RUNNER_TEMP/chromium-input/materials.zip" --output "$RUNNER_TEMP/chromium-source" 2>&1 | tee "$RUNNER_TEMP/chromium-source.log"
+      - name: Retain source and diagnostic evidence (no publication)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6b-chromium-source-evidence-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/chromium-source/**
+            ${{ runner.temp }}/chromium-source.log
+          if-no-files-found: warn
+          retention-days: 14

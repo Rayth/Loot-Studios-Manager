@@ -117,3 +117,7 @@ For the current unresolved licensing decision and exact source map, see `STAGE6B
 ## Stage 6C parallel evidence review (10 December 2026)
 
 Actual retained production Chromium credits and the pinned source metadata have been reviewed further in `STAGE6B-LICENSING-DECISION.md`, including NSPR's exact modified source location and Hunspell's declared MPL 1.1. Source scope and LGPL linking/build closure are still unresolved. The non-publishing Stage 6C dry run is authorised, reuses accepted exact source TARs and installer, and retains an explicitly blocked distribution manifest. No new runtime, licence or public release approval.
+
+## 10 December 2026 — Scoped Chromium source collection implementation
+
+See `CHROMIUM-SOURCE-REVIEW.md` for the pinned LGPL/MPL review, new source collector and acceptance criteria. Exact retained Electron release args set noncomponent build with shared FFmpeg; 112 of 344 Chromium patches touch Blink (478 distinct paths), and the upstream GN component template establishes static linkage evidence. Full covered build/relink closure remains open. Conservative collection now targets 21 pinned Chromium trees plus 25 build/metadata files, two DEPS repositories and the original AXE source revision; no claim of complete corresponding source. Hosted collection and offline archive verification acceptance pending. No rebuild or repeat of the accepted installer tests.

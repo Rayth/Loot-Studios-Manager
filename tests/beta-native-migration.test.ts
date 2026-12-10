@@ -47,14 +47,40 @@ test('candidate verifies upstream native compiler resolution without allowing ba
  assert.throws(()=>assertNativeCompiler({...expected,env:{NSISDIR:'elsewhere'}},expected),/differs/);
  assert.throws(()=>assertNativeCompiler({...expected,env:{...expected.env,OTHER:'1'}},expected),/differs/);
 });
+function safetyJob(source:string){
+ const parts=source.replaceAll('\r\n','\n').split('  safety:\n');
+ assert.equal(parts.length,2,'Expected exactly one safety job');
+ assert.ok(parts[1].trim().length>0,'Safety job must not be empty');
+ return parts[1];
+}
 test('workflow isolates exact candidate and runs existing native safety only on separate runner',()=>{
- const w=read('.github/workflows/beta-native-migration.yml').toString();
+ const w=read('.github/workflows/beta-native-migration.yml').toString().replaceAll('\r\n','\n');
  assert.match(w,/git archive --format=zip/);assert.match(w,/npm.cmd ci --ignore-scripts --engine-strict/);assert.match(w,/vulnerabilities.total -ne 0/);
  assert.match(w,/build-win-v27-candidate','verify-release','collect-nsis-evidence','prepare-distribution-materials'/);
  assert.match(w,/needs: build\s+runs-on: windows-2025/);assert.match(w,/permissions: \{\}/);assert.match(w,/if: always\(\)/);
  assert.doesNotMatch(w,/contents: write|gh release|--publish always|signpath/);
- const old=read('.github/workflows/installer-safety.yml').toString().split('  safety:\n')[1];
- const safety=w.split('  safety:\n')[1];assert.equal(safety,old.replaceAll('stage6b-test-inputs-','stage6a-beta-native-test-inputs-').replaceAll('stage6b-installer-safety-','stage6a-beta-native-safety-'));
+ const old=read('.github/workflows/installer-safety.yml').toString();
+ const expected=safetyJob(old).replaceAll('stage6b-test-inputs-','stage6a-beta-native-test-inputs-').replaceAll('stage6b-installer-safety-','stage6a-beta-native-safety-');
+ for(const source of [w,w.replaceAll('\n','\r\n')]){
+  assert.equal(safetyJob(source),expected);
+  assert.equal(safetyJob(source),safetyJob(old.replaceAll('\r\n','\n').replaceAll('\n','\r\n')).replaceAll('stage6b-test-inputs-','stage6a-beta-native-test-inputs-').replaceAll('stage6b-installer-safety-','stage6a-beta-native-safety-'));
+ }
+ assert.throws(()=>safetyJob('jobs:\n  build:\n'),/exactly one safety job/);
+ assert.throws(()=>safetyJob(w+'\n  safety:\n'),/exactly one safety job/);
+ assert.notEqual(safetyJob(w.replace('needs: build','needs: other')),expected);
+});
+test('early regression failures retain diagnostics without allowing candidate build',()=>{
+ const w=read('.github/workflows/beta-native-migration.yml').toString().replaceAll('\r\n','\n');
+ const build=w.split('  safety:\n')[0];
+ assert.ok(build.indexOf('Initialise migration evidence')<build.indexOf('actions/checkout@v6'));
+ assert.ok(build.indexOf('Initialise migration evidence')<build.indexOf('Run baseline regression suite'));
+ assert.match(build,/npm\.cmd test \*> "\$evidence\/baseline-tests\.txt"[\s\S]*?\$code = \$LASTEXITCODE[\s\S]*?if \(\$code -ne 0\) \{ throw/);
+ assert.match(build,/Retain migration build evidence even if blocked\s+if: always\(\)/);
+ assert.match(build,/migration-start\.json/);
+ assert.match(build,/if-no-files-found: error/);
+ assert.doesNotMatch(build,/continue-on-error:/);
+ assert.ok(build.indexOf('Run baseline regression suite')<build.indexOf('Stage tracked source'));
+
 });
 
 test('actual synchronous ESM loader redirects only the disposable module and leaves disk bytes unchanged',async()=>{

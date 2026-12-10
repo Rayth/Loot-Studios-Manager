@@ -12,6 +12,14 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 40
     steps:
+      - name: Initialise migration evidence before checkout and tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'stl-beta-native-evidence'
+          if (Test-Path -LiteralPath $evidence) { throw 'Evidence directory must be fresh.' }
+          New-Item -ItemType Directory -Path $evidence | Out-Null
+          [ordered]@{ schemaVersion = 1; sourceCommit = $env:GITHUB_SHA; runId = $env:GITHUB_RUN_ID; runAttempt = $env:GITHUB_RUN_ATTEMPT; status = 'migration-started-not-release-approval'; publicationAllowed = $false; promotionAllowed = $false } | ConvertTo-Json | Set-Content -Encoding utf8 "$evidence/migration-start.json"
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -22,7 +30,14 @@ jobs:
       - name: Prepare canonical Windows test temporary directory
         run: node scripts/prepare-ci-temp.mjs
       - name: Run baseline regression suite without changing production dependencies
-        run: npm test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'stl-beta-native-evidence'
+          npm.cmd test *> "$evidence/baseline-tests.txt"
+          $code = $LASTEXITCODE
+          Get-Content "$evidence/baseline-tests.txt"
+          if ($code -ne 0) { throw "Baseline regression suite failed ($code)." }
       - name: Stage tracked source into an isolated candidate workspace
         shell: pwsh
         env:
@@ -32,8 +47,9 @@ jobs:
           $work = Join-Path $env:RUNNER_TEMP 'stl-beta-native-work'
           $evidence = Join-Path $env:RUNNER_TEMP 'stl-beta-native-evidence'
           $archive = Join-Path $env:RUNNER_TEMP 'stl-beta-native-source.zip'
-          if ((Test-Path -LiteralPath $work) -or (Test-Path -LiteralPath $evidence) -or (Test-Path -LiteralPath $archive)) { throw 'Candidate directories must be fresh.' }
-          New-Item -ItemType Directory -Path $work,$evidence | Out-Null
+          if ((Test-Path -LiteralPath $work) -or (Test-Path -LiteralPath $archive)) { throw 'Candidate directories must be fresh.' }
+          if (-not (Test-Path -LiteralPath "$evidence/migration-start.json" -PathType Leaf)) { throw 'Missing initial migration evidence.' }
+          New-Item -ItemType Directory -Path $work | Out-Null
           git archive --format=zip -o $archive HEAD
           if ($LASTEXITCODE -ne 0) { throw 'Source archive failed.' }
           Expand-Archive -LiteralPath $archive -DestinationPath $work
@@ -102,7 +118,7 @@ jobs:
             ${{ runner.temp }}/stl-beta-native-evidence/**
             ${{ runner.temp }}/stl-beta-native-work/release/evidence/**
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
       - name: Verify baseline checkout remains unchanged
         if: always()
         shell: pwsh

@@ -247,3 +247,22 @@ Workflow 48540719708, source commit `ffef92d2a7ce81493b5b8041d3c8fa6f486c34e3`, 
 Hosted production alternative acceptance is complete. Prior 8/8 manual installer tests on run 48446612150 remain historical, as does the successful isolated renderer comparison on the original accepted payload with the alternate DLL substituted. Perform targeted manual supplier/browser acceptance on the exact new candidate from run 48540719708, artifact 16403496743 (`stage6b-test-inputs-1`, expires 2026-12-17 12:03:39 UTC). Verify candidate.exe hash before installing; use a standard-user test account and a separate disposable library/configuration, or back up the existing configuration and leave the real library untouched. Test normal launch and readiness; open Loot Studios embedded browser, sign in, navigate owned bundles, scan metadata; download and process one small owned bundle to the disposable library, verify completion/organisation, images and archive integrity; close/reopen and verify persistence and no unexpected crashes. If the site includes relevant media, record whether it functions; an untested feature is not a pass. Stop on errors and retain redacted diagnostics without session tokens. Record pass/fail against this candidate, without claiming independent modified-source DLL compatibility or repeating unrelated full installer scenarios. Keep the verified candidate and uploaded evidence outside expiring CI storage. No rebuild or repeat workflow required for this documentation-only checkpoint.
 
 The 14-file distribution artifact does not itself contain Electron and patched FFmpeg source archives. Retain and bind the previously verified matching source trees, exact alternate build configuration and licence/notice materials to the final release. Outstanding: applicable Chromium/WebKit/MPL/data source obligations; corresponding-source/build/replacement adequacy including independently modified compatible FFmpeg; codec patent considerations (disabling proprietary codecs reduces risk, not clearance); targeted legal determination. Keep existing Stage 6A audit and signing/publication gates. Stage 6B remains open pending targeted manual supplier acceptance and runtime licensing; Stage 6C publication remains on hold. No public release approval. Overall 5/10 stages complete.
+
+
+# 10 December 2026 — Maintainer manual runtime acceptance
+
+Workflow 48540719708, tested source `ffef92d2a7ce81493b5b8041d3c8fa6f486c34e3`, expected installer SHA-256 `73f2900f47e1b201aa297e54869521f7d74594aada799f313dde3a835b652cd7`. The maintainer submitted all nine checks as passed for this run; additional observations: none provided.
+
+- [x] Installation and normal application startup
+- [x] Embedded Loot Studios browser loads correctly
+- [x] Loot Studios sign-in succeeds
+- [x] Owned bundle pages display correctly
+- [x] Library scan completes successfully
+- [x] Download and process one small owned bundle
+- [x] Verify model files, organisation and reference images
+- [x] Restart application and confirm settings and session persistence
+- [x] No unexpected application or renderer crashes
+
+Accepted as maintainer-reported functional evidence. Prior 8/8 manual installer checks remain bound to run 48446612150; hosted 23/23 safety and 368/368 file checks for the current installer remain recorded. The maintainer did not separately report the locally calculated installer hash, test account privileges, test library isolation, specific bundle identity, media decoding or an independently rebuilt modified DLL. Do not infer those details or count them as independently verified. No functional defect was reported. Stage 6B planned functional acceptance is complete; no repeat of the same hosted or manual scenarios is needed unless shipped inputs or relevant behavior change. Runtime redistribution determination, Stage 6A dependency audit and signing/publication gates remain outstanding; no public release approval. Stage 6C publication validation remains on hold. Overall 5/10 stages complete.
+
+For the current unresolved licensing decision and exact source map, see `STAGE6B-LICENSING-DECISION.md`. The companion internal evidence ZIP consolidates the accepted source and existing reports; no shipped input changes or new build required.

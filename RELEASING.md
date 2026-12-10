@@ -28,3 +28,7 @@ Retain the exact accepted `stage6b-chromium-source-evidence-1.zip` (run 48593129
 ### Local evidence preservation and Windows source-route checkpoint
 
 Keep the maintainer evidence archive in the ignored `keep-these/` folder and retain a separate backup. Never remove it during source updates or include it in public project source archives. See [WINDOWS-SOURCE-ROUTE-ACCEPTANCE.md](WINDOWS-SOURCE-ROUTE-ACCEPTANCE.md) for accepted hosted source availability evidence and the remaining decisions. The profile checks do not establish a final source distribution route. Publication remains blocked; do not recreate historical installer evidence as final acceptance.
+
+## Stage 7 manual release discovery (private acceptance)
+
+See [STAGE7.md](STAGE7.md) for the new manual-only update check, [BETA-READINESS.md](BETA-READINESS.md) for the beta critical path. Keep the normal release workflow blocked. A future approved release uses canonical `vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-beta.N` tags, matching prerelease status and matching version in installer and project source asset names, `SHA256SUMS.txt` and `RELEASE-MANIFEST.json`. The check requires the public GitHub installer digest and presence of these assets; it does not download or validate their contents or establish approval. Do not publish a dummy release for testing. Native tests use the empty official feed and offline synthetic fixtures. Beta version, final candidate and signing choice remain subject to explicit approval. The ignored `keep-these/` directory and all historical evidence remain unchanged.

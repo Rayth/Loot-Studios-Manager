@@ -843,3 +843,7 @@ Prior hosted run 48378202582 passed all 18 executed native checks; maintainer su
 ## v1.0.20 — Model update manual acceptance / runtime source route (10 December 2026)
 
 Maintainer confirmed the corrected update worked and manually verified the files. This accepts the reported real-bundle addition scenario, not a fresh live replacement case or a formally hash-bound final installer. Successful-attempt JSON was not supplied. Preserve both revision and handoff fixes. Stage 6 licensing work resumes with the pinned Windows x64 scenario report and bounded source endpoint probes; see CHROMIUM-BUILD-ROUTE.md and RELEASE-AUDIT.md. No shipped behaviour changed from the successful handoff package.
+
+## 10 December 2026 — Stage 7 initial manual application update check
+
+Settings adds explicit stable/beta release metadata check and fixed official release page action. No network request on startup for this feature, no automatic binary download or execution, no library or settings migration, no added npm dependencies. Strict release tag and asset metadata filtering, response bounds, no redirect/credentials and no arbitrary IPC URL. Updated privacy, support and user documentation. Public release and automatic updater remain disabled. See STAGE7.md and BETA-READINESS.md for scope and required native acceptance. The build dependency investigation remains separate.

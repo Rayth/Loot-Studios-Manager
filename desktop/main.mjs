@@ -1,3 +1,4 @@
+import {checkApplicationUpdate,officialReleasesPage} from '../src/application-updates.mjs';
 import {checkStorageAvailability,validateStorageLocations,inspectStorageDirectory,resolveProtectedStoragePaths} from '../src/storage-policy.mjs';
 import {readSupportReport,saveSupportReport} from '../src/support-report.mjs';
 import {withLibraryLock} from '../src/library-operation-lock.mjs';
@@ -45,7 +46,7 @@ import {planScript as basePlanScript, buildDownloadPlan, assertSavedPlanEligibil
 import { validateIpcArguments, ipcReadOnly, ipcQueueControl } from '../src/ipc-policy.mjs';
 import { requireBundledSevenZip, bundledSevenZipVersion } from '../src/bundled-seven-zip.mjs';
 import { assertNtfsStorage } from '../src/windows-prerequisites.mjs';
-import { app, BrowserWindow, session, ipcMain, dialog, Menu, Notification } from 'electron';
+import { app, BrowserWindow, session, ipcMain, dialog, Menu, Notification, shell } from 'electron';
 import { existsSync, statSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, basename, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -874,6 +875,9 @@ async function start(){
   return {saved:true};
  });
  handle('app:version',()=>app.getVersion());
+ handle('app:update-check',()=>checkApplicationUpdate(app.getVersion(),false));
+ handle('app:update-check-beta',()=>checkApplicationUpdate(app.getVersion(),true));
+ handle('app:open-releases',async()=>{await shell.openExternal(officialReleasesPage);return {opened:true};});
  handle('settings:get',dashboardSettings);
  handle('settings:prerequisites',archivePrerequisite);
  handle('settings:choose',async()=>{const r=await dialog.showOpenDialog(dashboard,{properties:['openDirectory','createDirectory']});return r.canceled?null:r.filePaths[0];});

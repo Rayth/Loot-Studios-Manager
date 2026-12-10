@@ -60,3 +60,7 @@ All prior runtime tests and JSON fixtures are retained. The workflow retains man
 The 586 test-only diagnostics remain technical debt, not corrected errors. Dependency vulnerabilities, installer safety, third-party compliance, private reporting/contact, native acceptance, live workflow validation and signing remain outstanding. No runtime or dependency changes, remote changes or publication. The accepted installed baseline remains corrected v1.0.18.
 
 Verification: all 735 runtime tests passed (733 retained, two added) under Linux Node 22.16.0 with experimental type stripping and concurrency 4. TypeScript 5.8.3 with local Node types 25.1.0 reports zero production errors and the same 586 test diagnostics. Windows locked-toolchain verification and live GitHub Actions validation remain required. Source comparison confirms all production source, desktop files, recorded fixtures and lockfile unchanged.
+
+## 10 December 2026 — upstream dependency checkpoint
+
+Upstream node-gyp PR 3396 merged 8 December and v13.2.0 released 9 December (see BETA-READINESS.md). Electron Rebuild main still declares node-gyp ^12.2.0 and latest release is v4.2.1; electron-builder issue 10683 remains open, newest builder prerelease is 27.0.0-alpha.17. The upstream fix is promising but not an accepted compatible locked dependency chain. No audit was rerun in this checkpoint, no package/lock changes or security gate waiver. Wait for compatible dependency-chain evidence before promoting a build candidate; independently advance private beta preparation.

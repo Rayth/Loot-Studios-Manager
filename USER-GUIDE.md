@@ -1,6 +1,6 @@
 # STL Library Manager — User guide
 
-Version 1.0.18 · Ryan Morrison · Windows 11 x64 · Free, open-source software
+Version 1.0.20 · Ryan Morrison · Windows 11 x64 · Free, open-source software
 
 ## Install and get started
 
@@ -36,6 +36,10 @@ Version 1.0.18 · Ryan Morrison · Windows 11 x64 · Free, open-source software
 ## Support and privacy
 
 Use Activity & Logs → Export sanitised support report, select the existing JSON diagnostic report, save the new summary and review it before sharing. Raw reports, logs and settings can contain personal paths and account-related data. Do not upload them to public issues. Public non-sensitive issue reporting: https://github.com/Rayth/STL-Library-Manager/issues . A private support/privacy channel must be established before public distribution. See PRIVACY.md and SECURITY.md.
+
+## Application updates
+
+In Settings → Application updates, select Check for application updates. Stable releases are checked by default; tick Include beta releases for this check to include beta versions. This selection is not saved. The check uses public GitHub metadata only and can report that no newer eligible release was found, incomplete metadata, or an unavailable check. Open official releases opens the official release page in your default browser. No installer is downloaded or executed by the application. A listed release is not a signature or checksum verification result. Before installing manually, check the published installer SHA-256 (for example, `Get-FileHash -Algorithm SHA256 -LiteralPath "<downloaded installer path>"` in PowerShell), review release notes and signature status, and do not bypass Windows security warnings.
 
 ## Upgrade and uninstall
 

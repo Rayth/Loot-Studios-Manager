@@ -29,9 +29,43 @@ class ReleaseDryRunTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Artifact hash mismatch'): m.verified_zip(p,'0'*64)
 
     def test_reject_traversal_and_case_alias(self):
-        for i,items in enumerate([{'../escape':'x'},{'a':'x','A':'y'},{'C:/unsafe':'x'},{'dir\\file':'x'}]):
-            p=self.zip(f'bad{i}.zip',items)
-            with self.assertRaises(ValueError): m.verified_zip(p,m.file_row(p)['sha256'])
+        for i,items in enumerate([{'../escape':'x'},{'a':'x','A':'y'},{'C:/unsafe':'x'}]):
+            with self.subTest(items=items):
+                p=self.zip(f'bad{i}.zip',items)
+                with self.assertRaises(ValueError): m.verified_zip(p,m.file_row(p)['sha256'])
+
+    def raw_bad_name_zip(self, filename, bad_name):
+        # Write a valid name first, then patch both ZIP filename fields with
+        # equal-length bytes. ZipFile.writestr sanitizes backslashes on Windows
+        # and NUL on every platform; the raw bytes must survive fixture creation.
+        good=b'folder/file'; self.assertEqual(len(good),len(bad_name))
+        p=self.zip(filename,{good.decode():'synthetic'})
+        data=p.read_bytes(); self.assertEqual(data.count(good),2)
+        p.write_bytes(data.replace(good,bad_name))
+        with zipfile.ZipFile(p) as z:
+            self.assertEqual(z.infolist()[0].orig_filename,bad_name.decode())
+        return p
+
+    def test_raw_backslash_and_nul_rejected_on_every_platform(self):
+        for i,bad in enumerate((b'folder\\file',b'folder\x00file')):
+            with self.subTest(bad=bad):
+                p=self.raw_bad_name_zip(f'raw{i}.zip',bad)
+                with self.assertRaisesRegex(ValueError,'Unsafe ZIP path'):
+                    m.verified_zip(p,m.file_row(p)['sha256'])
+
+    def test_normalized_windows_zip_entry_still_rejected(self):
+        p=self.raw_bad_name_zip('windows.zip',b'folder\\file')
+        original=zipfile.ZipInfo.__init__
+        def windows_init(entry,*args,**kwargs):
+            original(entry,*args,**kwargs)
+            entry.filename=entry.filename.replace('\\','/')
+        # Model Windows reader normalization, independently of host OS.
+        with patch.object(zipfile.ZipInfo,'__init__',windows_init):
+            with zipfile.ZipFile(p) as z:
+                self.assertEqual(z.namelist(),['folder/file'])
+                self.assertEqual(z.infolist()[0].orig_filename,'folder\\file')
+            with self.assertRaisesRegex(ValueError,'Unsafe ZIP path'):
+                m.verified_zip(p,m.file_row(p)['sha256'])
 
     def test_manifest_rows_reject_duplicate_or_invalid_hash(self):
         row={'path':'a','size':1,'sha256':'a'*64}

@@ -80,11 +80,18 @@ def verified_zip(path, expected):
     require(file_row(path)['sha256'] == expected, 'Artifact hash mismatch: '+path.name)
     z = zipfile.ZipFile(path)
     try:
-        names = z.namelist()
-        require(len(names) == len({n.casefold() for n in names}), 'Ambiguous ZIP paths')
-        for n in names:
+        # ZipInfo.filename may be normalized by Python on Windows (or truncated
+        # at NUL on any platform). Validate the original central-directory name
+        # before using normalized lookups or reading member contents.
+        names = []
+        for entry in z.infolist():
+            n = entry.orig_filename
             p = PurePosixPath(n)
-            require(not p.is_absolute() and '..' not in p.parts and '\\' not in n and ':' not in n, 'Unsafe ZIP path')
+            require(n == entry.filename and bool(p.parts) and not p.is_absolute() and
+                    '..' not in p.parts and '\\' not in n and ':' not in n and '\x00' not in n,
+                    'Unsafe ZIP path')
+            names.append(n)
+        require(len(names) == len({n.casefold() for n in names}), 'Ambiguous ZIP paths')
         require(z.testzip() is None, 'ZIP CRC failure')
         return z
     except BaseException:

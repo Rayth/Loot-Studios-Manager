@@ -1,0 +1,78 @@
+name: Stage 6C - Accepted candidate release dry run
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: stage6c-accepted-candidate-dry-run
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'Rayth/STL-Library-Manager' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test asset preparation without candidate binaries
+        run: python -m unittest discover -s tests -p test_stage6c_release_dry_run.py -v
+      - name: Create isolated workspace and download exact retained artifact ZIPs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$(cygpath -u "$RUNNER_TEMP")/stl6c-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir "$dir"
+          mkdir "$dir/input" "$dir/review" "$dir/lock"
+          cd "$dir/input"
+          for pair in candidate:16403496743 build:16404176033 safety:16404440336 materials:16404475026 runtime:16357549484; do
+            name="${pair%%:*}"; id="${pair##*:}"
+            gh api "repos/Rayth/STL-Library-Manager/actions/artifacts/$id/zip" > "$name.zip"
+          done
+      - name: Generate lockfile-only SBOM from exact accepted source
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$(cygpath -u "$RUNNER_TEMP")/stl6c-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          commit=ffef92d2a7ce81493b5b8041d3c8fa6f486c34e3
+          git show "$commit:package.json" > "$dir/lock/package.json"
+          git show "$commit:package-lock.json" > "$dir/lock/package-lock.json"
+          cd "$dir/lock"
+          npm sbom --package-lock-only --sbom-format cyclonedx > "$dir/input/SBOM.cdx.json"
+      - name: Assemble and verify historical release assets without signing or installing
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP "stl6c-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          python scripts/stage6c-release-dry-run.py --root "$env:GITHUB_WORKSPACE" --inputs "$dir/input" --output "$dir/assets" --review "$dir/review" --workflow-commit "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw 'Dry-run asset verification failed' }
+      - name: Retain failure or success status without uploading binaries
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP "stl6c-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $review = Join-Path $dir review
+          New-Item -ItemType Directory -Path $review -Force | Out-Null
+          $status = Join-Path $review status.json
+          if (-not (Test-Path -LiteralPath $status)) {
+            '{"status":"preparation-incomplete","publicationAllowed":false}' | Set-Content -Encoding utf8 $status
+          }
+      - name: Upload review metadata only (not distribution assets)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6c-dry-run-evidence-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stl6c-${{ github.run_id }}-${{ github.run_attempt }}/review/*
+          if-no-files-found: error
+          retention-days: 14

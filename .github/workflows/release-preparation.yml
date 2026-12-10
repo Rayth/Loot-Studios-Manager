@@ -21,6 +21,8 @@ jobs:
       audit-ok: ${{ steps.audit.outcome == 'success' }}
       typecheck-ok: ${{ steps.typecheck.outcome == 'success' }}
       version: ${{ steps.version.outputs.version }}
+      # Deliberately closed until Stage 6B/6C distribution acceptance and signing policy review.
+      distribution-approved: 'false'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -56,6 +58,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and verify unpacked output
         run: npm run dist:win
+      - name: Verify and collect separate third-party distribution materials
+        run: node scripts/prepare-distribution-materials.mjs
       - name: Collect exact source and dependency inventory
         id: version
         shell: pwsh
@@ -88,9 +92,14 @@ jobs:
             release/evidence/*
             release/STL-Library-Manager-${{ steps.version.outputs.version }}-Source.zip
           if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-distribution-materials
+          path: release/distribution-materials/**
+          if-no-files-found: error
   sign:
     needs: build
-    if: inputs.sign && needs.build.outputs.audit-ok == 'true' && needs.build.outputs.typecheck-ok == 'true'
+    if: inputs.sign && needs.build.outputs.audit-ok == 'true' && needs.build.outputs.typecheck-ok == 'true' && needs.build.outputs.distribution-approved == 'true'
     runs-on: windows-2025
     timeout-minutes: 65
     environment: signpath-production

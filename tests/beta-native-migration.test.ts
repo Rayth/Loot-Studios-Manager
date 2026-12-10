@@ -7,7 +7,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join} from 'node:path';
 import {candidateInputs,migratedManifest,acceptedCandidate,assertHostedCandidate,sha256} from '../scripts/beta-native-candidate.mjs';
 import {verifyCandidateLock} from '../scripts/probe-beta-build-candidate.mjs';
-import {redirectTemplateBinding,templateLoadHook,assertNativeCompiler,reviewedV27Templates} from '../scripts/build-win-v27-candidate.mjs';
+import {redirectTemplateBinding,templateLoadHook,assertNativeCompiler,reviewedV27Templates,reviewedV27InstallSection,removeV27UpdaterMarker,verifiedV27InstallSection} from '../scripts/build-win-v27-candidate.mjs';
 import {assertNsisConfiguration} from '../scripts/nsis-toolset.mjs';
 import {directCompiler} from '../scripts/build-win.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url));
@@ -92,4 +92,36 @@ test('actual synchronous ESM loader redirects only the disposable module and lea
  const hook=registerHooks({load:templateLoadHook(url,source,overlay,()=>count++)});
  try{const module=await import(url);assert.equal(module.nsisTemplatesDir,overlay);assert.equal(module.untouched,7);assert.equal(count,1);assert.deepEqual(readFileSync(file),source);}
  finally{hook.deregister();rmSync(temporary,{recursive:true,force:true});}
+});
+
+// Exact upstream context independently checked against the pinned v27 Git blob.
+const upstreamMarkerContext=[
+ '!insertmacro installApplicationFiles','',
+ '# Self-identify the install method for the auto-updater (parity with the Linux `package-type` marker).',
+ '# This is the only install-time signal that differs between nsis and nsis-web — the app payload itself is',
+ '# byte-identical (both targets share one app archive). electron-updater reads this to default',
+ '# disableWebInstaller=false for nsis-web installs.',
+ 'FileOpen $0 "$INSTDIR\\resources\\package-type" w',
+ '!ifdef APP_PACKAGE_URL','  FileWrite $0 "nsis-web"','!else','  FileWrite $0 "nsis"','!endif','FileClose $0','ClearErrors','',
+ '!insertmacro registryAddInstallInfo'
+].join('\n');
+test('v27 removes the exact automatic-updater marker, retaining payload installation and registration',()=>{
+ let hash=14695981039346656037n;for(const c of upstreamMarkerContext)hash=BigInt.asUintN(64,(hash^BigInt(c.charCodeAt(0)))*1099511628211n);
+ assert.equal(hash.toString(16),'d9c37ae1212dded3');
+ const before='SetOutPath $INSTDIR\n',after='\n!insertmacro addStartMenuLink $keepShortcuts\n';
+ assert.equal(removeV27UpdaterMarker(before+upstreamMarkerContext+after),before+'!insertmacro installApplicationFiles\n\n!insertmacro registryAddInstallInfo'+after);
+ assert.equal(reviewedV27InstallSection.blob,'ba85784c5ccb3b2390fa9931df17e5d6d20e37e4');
+ assert.throws(()=>verifiedV27InstallSection(Buffer.from(upstreamMarkerContext)),/Unreviewed v27 installSection template bytes/);
+ for(const changed of [upstreamMarkerContext.replace('FileWrite $0 "nsis"','FileWrite $0 "other"'),upstreamMarkerContext+upstreamMarkerContext,'!insertmacro installApplicationFiles\n!insertmacro registryAddInstallInfo'])assert.throws(()=>removeV27UpdaterMarker(changed),/Unreviewed/);
+ assert.throws(()=>removeV27UpdaterMarker(upstreamMarkerContext+'\nFileOpen $0 "$INSTDIR\\resources\\package-type" w'),/reference remains/);
+});
+test('only the isolated v27 overlay removes the marker; exact installed payload checks remain mandatory',()=>{
+ const candidate=read('scripts/build-win-v27-candidate.mjs').toString();
+ assert.match(candidate,/join\(overlay,reviewedV27InstallSection.path\)/);
+ assert.match(candidate,/writeFile\(installSection,verifiedV27InstallSection\(await readFile\(installSection\)\)\)/);
+ assert.ok(candidate.indexOf('report.updaterMarkerRemoved=true')<candidate.indexOf('hook=registerHooks'));
+ assert.doesNotMatch(read('scripts/build-win.mjs').toString(),/removeV27UpdaterMarker|verifiedV27InstallSection/);
+ const guest=read('scripts/installer-safety-guest.ps1').toString();
+ assert.match(guest,/\$extra = @\('uninstallerIcon.ico', \(Split-Path -Leaf \(Uninstaller\)\)\)/);
+ assert.match(guest,/Unexpected installed candidate file/);
 });

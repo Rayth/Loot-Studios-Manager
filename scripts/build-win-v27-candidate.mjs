@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {assertHostedCandidate,verifyNativeCandidate,sha256} from './beta-native-candidate.mjs';
 import {assertNsisConfiguration,resolvePinnedNsis,experimentalBuilderVersion} from './nsis-toolset.mjs';
 import {directCompiler,smokeNativeCompiler} from './build-win.mjs';
-import {prepareShortcutOverlay} from './nsis-shortcut-templates.mjs';
+import {prepareShortcutOverlay,gitBlob} from './nsis-shortcut-templates.mjs';
 import {nativePayloadOptions} from './nsis-native-payload.mjs';
 import {assertAlternateFFmpegConfig} from './runtime-ffmpeg.mjs';
 import {assertLockedReleaseVersion} from './release-version.mjs';
@@ -16,6 +16,34 @@ export const reviewedV27Templates=Object.freeze([
  {path:'include/installer.nsh',blob:'b6dcc0d5b9c6634efd02b5a323096e424164ea35',counts:{SetLnkAUMI:5,UninstShortcut:2,UninstAppUserModelId:0}},
  {path:'uninstaller.nsh',blob:'5288b27e1eea057d4df42d0c15307dc59bd0b127',counts:{SetLnkAUMI:0,UninstShortcut:2,UninstAppUserModelId:1}}
 ]);
+// The upstream v27 installSection writes a marker solely for electron-updater.
+// We ship no automatic updater and require installed files to match the exact
+// unpacked payload. Remove the reviewed block, not the safety assertion.
+export const reviewedV27InstallSection=Object.freeze({path:'installSection.nsh',blob:'ba85784c5ccb3b2390fa9931df17e5d6d20e37e4'});
+const updaterMarkerBlock=String.raw`# Self-identify the install method for the auto-updater (parity with the Linux `+'`package-type`'+String.raw` marker).
+# This is the only install-time signal that differs between nsis and nsis-web — the app payload itself is
+# byte-identical (both targets share one app archive). electron-updater reads this to default
+# disableWebInstaller=false for nsis-web installs.
+FileOpen $0 "$INSTDIR\resources\package-type" w
+!ifdef APP_PACKAGE_URL
+  FileWrite $0 "nsis-web"
+!else
+  FileWrite $0 "nsis"
+!endif
+FileClose $0
+ClearErrors
+`;
+export function removeV27UpdaterMarker(source){
+ const reviewedContext='!insertmacro installApplicationFiles\n\n'+updaterMarkerBlock+'\n!insertmacro registryAddInstallInfo';
+ if(source.split(reviewedContext).length!==2)throw Error('Unreviewed v27 updater package marker block.');
+ const result=source.replace(reviewedContext,'!insertmacro installApplicationFiles\n\n!insertmacro registryAddInstallInfo');
+ if(/package-type/i.test(result))throw Error('Unexpected v27 package marker reference remains.');
+ return result;
+}
+export function verifiedV27InstallSection(bytes){
+ if(gitBlob(bytes)!==reviewedV27InstallSection.blob)throw Error('Unreviewed v27 installSection template bytes.');
+ return removeV27UpdaterMarker(bytes.toString('utf8'));
+}
 export function redirectTemplateBinding(source,overlay){
  const pattern=/^export const nsisTemplatesDir = getTemplatePath\(["']nsis["']\);?\r?$/gm;
  if([...source.matchAll(pattern)].length!==1)throw Error('Unreviewed v27 NSIS ESM template binding.');
@@ -44,9 +72,12 @@ export async function buildV27Candidate(root){
  const lib=join(root,'node_modules','app-builder-lib'),modulePath=join(lib,'dist','targets','win','nsis','nsisUtil.js');
  const moduleUrl=pathToFileURL(modulePath).href,original=await readFile(modulePath);
  const temporary=await mkdtemp(join(tmpdir(),'stl-v27-nsis-')),overlay=join(temporary,'nsis');
- let calls=0,hook;const report={schemaVersion:1,sourceCommit:process.env.GITHUB_SHA,builderVersion:experimentalBuilderVersion,templateModuleSha256:sha256(original),templates:reviewedV27Templates,status:'failed',publicationAllowed:false,promotionAllowed:false};
+ let calls=0,hook;const report={schemaVersion:1,sourceCommit:process.env.GITHUB_SHA,builderVersion:experimentalBuilderVersion,templateModuleSha256:sha256(original),templates:reviewedV27Templates,installSection:reviewedV27InstallSection,updaterMarkerRemoved:false,status:'failed',publicationAllowed:false,promotionAllowed:false};
  try{
   await prepareShortcutOverlay(join(lib,'templates','nsis'),overlay,reviewedV27Templates);
+  const installSection=join(overlay,reviewedV27InstallSection.path);
+  await writeFile(installSection,verifiedV27InstallSection(await readFile(installSection)));
+  report.updaterMarkerRemoved=true;
   // Register before any builder or internal module import. ESM exports are immutable.
   hook=registerHooks({load:templateLoadHook(moduleUrl,original,overlay,()=>{if(++calls!==1)throw Error('Unexpected repeated v27 template load.');})});
   const {bundle}=await resolvePinnedNsis({projectRoot:root,download:true});

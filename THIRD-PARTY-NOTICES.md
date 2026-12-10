@@ -1,12 +1,12 @@
 # Third-party notices and dependency inventory
 
-STL Library Manager v1.0.20 — Ryan Morrison. The project licence does not replace any third-party licence. This inventory records declared lockfile metadata, not verified complete licence texts. The Stage 6B verifier requires byte-for-byte matches to the Electron distribution notices and the prepared upstream 7-Zip licence/source files; the verified hashes appear in production-files.json. This is not a complete installer component licence review: the actual NSIS stub and plug-ins, and any additional runtime obligations, require native artifact inspection before distribution.
+STL Library Manager v1.0.20 — Ryan Morrison. The project licence does not replace any third-party licence. This inventory records declared lockfile metadata, not verified complete licence texts. The Stage 6B verifier requires byte-for-byte matches to the Electron distribution notices and the prepared upstream 7-Zip licence/source files; the verified hashes appear in production-files.json. The current installer component inventory below is based on hosted binary inspection; the source and notice delivery requirements apply to every public release. Build-time dependency declarations are not a binary inventory or a legal certification.
 
 ## Distributed runtime and external tools
 
 - Electron (MIT), Chromium and Node.js (their respective upstream licences and component notices). Preserve the runtime distribution notices, including LICENSE.electron.txt and LICENSES.chromium.html where supplied. Verify exact filenames, contents and any additional required notices in the unpacked Windows artifact. Electron source: https://github.com/electron/electron ; Chromium: https://www.chromium.org/ ; Node.js: https://github.com/nodejs/node .
 - NSIS installer tooling and included runtime components: retain applicable upstream notices and verify redistribution terms in the generated installer. https://nsis.sourceforge.io/License
-- 7-Zip 26.06 is bundled by the Windows build as separate unmodified x64 `7z.exe` and `7z.dll` processes/components, copyright Igor Pavlov (1999–2026). It is subject to GNU LGPL 2.1-or-later, applicable BSD licences and the unRAR restriction (not for developing RAR compression). The project licence does not restrict third-party rights. Build preparation verifies the official binary archive and matching source archive hashes; the installer includes the upstream binary `License.txt`, source notice `Source-License.txt`, `copying.txt` and `7z2606-src.7z` under `resources/legal/7zip`. Upstream: https://www.7-zip.org/ ; source and releases: https://github.com/ip7z/7zip/releases/tag/26.06 . Final packaged notices and LGPL compliance must be verified in Stage 6.
+- 7-Zip 26.06 is bundled by the Windows build as separate unmodified x64 `7z.exe` and `7z.dll` processes/components, copyright Igor Pavlov (1999–2026). It is subject to GNU LGPL 2.1-or-later, applicable BSD licences and the unRAR restriction (not for developing RAR compression). The project licence does not restrict third-party rights. Build preparation verifies the official binary archive and matching source archive hashes; the installer includes the upstream binary `License.txt`, source notice `Source-License.txt`, `copying.txt` and `7z2606-src.7z` under `resources/legal/7zip`. Upstream: https://www.7-zip.org/ ; source and releases: https://github.com/ip7z/7zip/releases/tag/26.06 . The release must provide equivalent access to the corresponding source and notices alongside the installer. The separate tools retain their upstream licence terms; nothing in the application licence restricts recipients from modifying or replacing these components under their licences.
 - Loot Studios names, catalogue information and assets remain the property of their respective owners. The maintainer confirms permission to create the application; this project licence does not license supplier assets or grant model ownership. No supplier printable models are intended to be included in the installer.
 
 ## Locked development/build dependency declarations
@@ -301,20 +301,45 @@ Electron is a development dependency in npm metadata but is distributed as the p
 | `node_modules/yargs-parser` | 21.1.1 | ISC |
 | `node_modules/yocto-queue` | 0.1.0 | MIT |
 
-### NSIS core licence notice (Stage 6B)
+## Current installer components and corresponding source
 
-The current migration candidate pins the NSIS 3.12 toolset (electron-builder toolset 1.2.1). Its exact upstream `COPYING` notice from NSIS-Dev/nsis tag `v312` is copied from the checksum-pinned toolset's `LICENSE` into `resources/legal/nsis/NSIS-3.12-COPYING.txt` at build time. The original bytes are verified against the upstream SHA-256 and size. The historical NSIS 3.04 notice remains in the source repository for audit provenance but is not the current shipped notice. Third-party plug-ins and the elevation helper require separate licence, copyright and corresponding-source verification; the core notice is not a substitute for those obligations. The source repository's `NSIS-REVIEW.md` records the exact upstream component evidence and remaining gaps. No public distribution is approved while installer migration acceptance, component legal review and other release gates remain unresolved.
+The reviewed Windows x64 installer uses NSIS 3.12 (electron-builder toolset 1.2.1), native Deflate file embedding and the standard NSIS System, nsDialogs and nsExec plug-ins. The exact NSIS 3.12 COPYING notice is installed at `resources/legal/nsis/NSIS-3.12-COPYING.txt`. NSIS core and these plug-ins are covered by the upstream terms, including zlib/libpng; the COPYING file also preserves bzip2 and CPL/LZMA terms and the LZMA exception. Upstream source: https://github.com/NSIS-Dev/nsis/tree/v312 ; toolset recipes and provenance: https://github.com/electron-userland/electron-builder-binaries/tree/nsis%401.2.1/packages/nsis .
 
-### Additional NSIS component notices (Stage 6B)
+- UAC 0.2.4c: unmodified upstream DLL, zlib/libpng notice `resources/legal/nsis/UAC-LICENSE.txt`. Upstream: https://nsis.sourceforge.io/UAC_plug-in .
+- StdUtils 1.14 (LoRd_MuldeR, 2004–2018): unmodified upstream DLL, LGPL 2.1 or later, with the author's clarification for use through the NSIS plug-in interface. See `resources/legal/nsis/StdUtils-LGPL.txt`, `StdUtils-LGPL-CLARIFICATION.txt`, `StdUtils-README.txt`, and `StdUtils.2018-10-27.Sources.tar`. Official release: https://github.com/lordmulder/stdutils/releases/tag/1.14 . The corresponding source TAR is extracted from the checksum-pinned release archive and verified in the installed payload. The application and installer source, including build scripts, is available with each public release. Recipients may modify the build scripts and rebuild the installer with a compatible modified StdUtils DLL, including adjusting the official-build checksum and verification pins for their modified library; such a build is not an official verified release. No project terms restrict modification or reverse engineering for debugging such modifications. The upstream library remains subject to its own licence.
+- The reviewed installer does not distribute WinShell, nsis7z, nsisunz or elevate.exe. These are not required runtime components. Shortcut handling uses the standard NSIS System/Integration headers and Windows COM, with project source in `assets/nsis-shortcuts.nsh` and the reviewed template overlay in `scripts/nsis-shortcut-templates.mjs`.
+- The separate 7-Zip 26.06 tool and source are installed as described above; its exact corresponding source archive is `resources/legal/7zip/7z2606-src.7z`.
 
-UAC: zlib/libpng licence, exact upstream notice `resources/legal/nsis/UAC-LICENSE.txt`. StdUtils 1.14 (LoRd_MuldeR, 2004–2018): GNU LGPL 2.1 or later, with author clarification for unmodified DLL inclusion. See `resources/legal/nsis/StdUtils-LGPL.txt`, `StdUtils-LGPL-CLARIFICATION.txt`, `StdUtils-README.txt`, and the exact upstream source archive `StdUtils.2018-10-27.Sources.tar` in the same directory. Official distribution: https://github.com/lordmulder/stdutils/releases/tag/1.14. The build obtains source from the checksum-pinned distribution; the installed source materials and notice bytes are verified during production package verification.
+## Runtime source provenance and distribution materials
 
-The current per-user installer is configured not to include elevate.exe. WinShell and nsis7z redistribution obligations remain unresolved; this is an internal acceptance candidate only. See NSIS-REVIEW.md.
+The locked Electron 45.6.1 runtime includes Chromium 156.0.8078.129 and Node.js 24.23.0. Upstream runtime release and source: https://github.com/electron/electron/releases/tag/v45.6.1 and https://github.com/electron/electron/tree/v45.6.1 . The exact Electron source tag's `DEPS` and patches identify its Chromium, Node.js, V8 and other source dependencies; see https://github.com/electron/electron/blob/v45.6.1/DEPS and https://www.electronjs.org/docs/latest/development/build-instructions-gn . Upstream Chromium: https://chromium.googlesource.com/chromium/src/+/refs/tags/156.0.8078.129/ ; Node.js: https://github.com/nodejs/node/tree/v24.23.0 . The distributed Electron and Chromium notices (`LICENSE.electron.txt` and `LICENSES.chromium.html`) remain verbatim. These source references do not replace any component-specific source or notice obligation.
 
-#### Stage 6B — WinShell replacement candidate (9 December 2026)
+For each public release, offer the exact matching project source ZIP (including build scripts, lockfile and project licence) and the verified third-party source/notice materials from the same release page as the installer, without requiring installation or additional payment. The materials include the two corresponding-source archives above, their original notices, the NSIS core and UAC notices, and the exact runtime notices. Review all applicable runtime component obligations from the actual Chromium/Electron notices, including any additional corresponding source or build/relinking materials required, before publication. Build scripts and lockfile identify the inputs; build-only packages are not automatically distributed. Do not imply upstream endorsement or a legal certification. The public release gates remain in force.
 
-WinShell is not approved for redistribution. This candidate replaces its calls in the reviewed electron-builder NSIS templates with project GPL-3.0-only build macros using the standard NSIS System/Integration headers and operating-system COM interfaces. The existing NSIS core notice is retained. WinShell remains in the upstream build toolset but must not appear in either distributed installer executable; hosted embedded binary inspection must verify absence. This change is pending native Windows acceptance. The preceding candidate passed hosted checks for UAC/StdUtils notice/source packaging and absence of the packaged elevation helper. nsis7z 19.00 corresponding source and applicable notices remain unresolved. This is an internal test candidate and not approved for public redistribution.
+## electron-builder installer template licence
 
-#### Stage 6B — Native payload candidate (10 December 2026)
+Portions of the generated installer use electron-builder 26.18.0 templates (with reviewed project adaptations). Upstream: https://github.com/electron-userland/electron-builder/tree/electron-builder%4026.18.0 . Original MIT notice:
 
-The preceding WinShell replacement passed hosted native shortcut and installer safety checks. This candidate selects the standard native NSIS `File /r` embedding branch rather than distributing the nsis7z plug-in or introducing nsisunz. The upstream toolset contains binaries used only as possible build inputs; their presence in its cache is not permission to distribute them. Production component inspection must confirm that WinShell, nsis7z, nsisunz and elevate.exe are absent. NSIS core COPYING, exact UAC and StdUtils legal materials and StdUtils corresponding-source TAR, and the separate bundled 7-Zip 26.06 licence/source resources remain included. The exact allowed plug-in set is checked against reviewed binary hashes. Hosted Windows validation and final legal approval remain pending; this candidate is not approved for public redistribution.
+```text
+The MIT License (MIT)
+
+Copyright (c) 2015 Loopline Systems
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

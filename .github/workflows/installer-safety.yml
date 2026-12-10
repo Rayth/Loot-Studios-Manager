@@ -30,6 +30,15 @@ jobs:
         run: npm run dist:win
       - name: Collect NSIS evidence (no legal approval implied)
         run: npm run review:nsis
+      - name: Prepare verified separate source and notice materials
+        run: node scripts/prepare-distribution-materials.mjs
+      - name: Retain separate source and notice materials (not a public release)
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6b-distribution-materials-${{ github.run_attempt }}
+          path: release/distribution-materials/**
+          retention-days: 14
+          if-no-files-found: error
       - name: Prepare verified test inputs for separate disposable runner
         id: inputs
         shell: pwsh

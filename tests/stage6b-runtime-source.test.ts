@@ -18,3 +18,14 @@ test('alternate runtime probe pins the accepted installer and official alternate
 test('alternate runtime workflow consumes only the fixed previous run, without building, signing or publishing',async()=>{
  const text=await readFile(new URL('../.github/workflows/runtime-alternate-probe.yml',import.meta.url),'utf8');assert.match(text,/run-id: 48452161169/);assert.match(text,/name: stage6b-test-inputs-1/);assert.match(text,/actions: read/);assert.match(text,/windows-2025/);assert.match(text,/persist-credentials: false/);assert.match(text,/if: always\(\)/);assert.doesNotMatch(text,/contents: write|gh release create|npm run dist:win|signpath/);
 });
+test('alternate probe persists primary evidence before cleanup and handles disappearing processes',async()=>{
+ const text=await readFile(new URL('../scripts/probe-alternate-ffmpeg.ps1',import.meta.url),'utf8');
+ assert.match(text,/\$report\.cases \+= \$case\s+Save-Report\s+try/);
+ assert.match(text,/\$case\.error=\$_\.Exception\.Message; \$case\.errorStack=\$_\.ScriptStackTrace/);
+ assert.match(text,/finally \{\s*# Save primary evidence before cleanup[^\n]*\s+Save-Report/);
+ assert.match(text,/cleanupErrors/);assert.match(text,/Get-CopyProcesses/);assert.match(text,/\$child\.Path -ieq \$exe/);
+ assert.match(text,/\$child\.Kill\(\)/);assert.doesNotMatch(text,/taskkill\.exe|Stop-Process -Id/);
+ assert.match(text,/TotalSeconds -ge 5/);assert.match(text,/RedirectStandardOutput/);assert.match(text,/RedirectStandardError/);
+ assert.match(text,/launchExitCode/);assert.match(text,/7e700613cfdf5df4a610aa46b45f955efb5212c0813278dfd6d2b2cb79241630/);
+ assert.match(text,/Both startup cases must pass/);
+});

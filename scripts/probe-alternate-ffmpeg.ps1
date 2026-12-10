@@ -11,34 +11,61 @@ $report = [ordered]@{schemaVersion=1;state='running';candidateRun='48452161169';
 function Assert-True($condition,[string]$message) { if (-not $condition) { throw $message } }
 function Sha([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
 function Save-Report { $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'alternate-ffmpeg-probe.json') -Encoding utf8 }
+# Electron child processes can exit between enumeration and inspection. Only return
+# live processes whose executable path is the exact disposable copy.
+function Get-CopyProcesses([string]$exe, $case) {
+  foreach ($child in @(Get-Process -Name 'STL Library Manager' -ErrorAction SilentlyContinue)) {
+    try {
+      if (-not $child.HasExited -and $child.Path -ieq $exe) { $child }
+    } catch {
+      if ($case.processInspectionErrors.Count -lt 30) { $case.processInspectionErrors += $_.Exception.Message }
+    }
+  }
+}
 function Test-Startup([string]$label,[string]$dir,[string]$expectedHash) {
   $exe = Join-Path $dir 'STL Library Manager.exe'
   $dll = Join-Path $dir 'ffmpeg.dll'
-  Assert-True ((Sha $dll) -ceq $expectedHash) 'Unexpected probe DLL hash.'
   $probeProfile = Join-Path $work "profile-$label"
-  New-Item -ItemType Directory -Path $probeProfile | Out-Null
   $p = $null
-  $case = [ordered]@{name=$label;status='failed';dllSha256=$expectedHash;windowTitle=$null;ffmpegLoadedFromCopy=$false;moduleInspectionErrors=@()}
+  $case = [ordered]@{name=$label;status='running';phase='prepare';dllSha256=$expectedHash;launchPid=$null;launchExitCode=$null;windowPid=$null;windowTitle=$null;ffmpegLoadedFromCopy=$false;processInspectionErrors=@();moduleInspectionErrors=@();cleanupErrors=@();stdout="$label-stdout.txt";stderr="$label-stderr.txt";electronLog="$label-electron.log"}
+  # Persist the case before launch, and preserve the primary exception before cleanup.
+  $report.cases += $case
+  Save-Report
   try {
-    # Start only the application copy, with a separate empty profile for each case.
-    $p = Start-Process -FilePath $exe -WorkingDirectory $dir -Environment @{APPDATA=$probeProfile} -PassThru
+    Assert-True ((Sha $dll) -ceq $expectedHash) 'Unexpected probe DLL hash.'
+    New-Item -ItemType Directory -Path $probeProfile | Out-Null
+    $case.phase='launch'
+    $p = Start-Process -FilePath $exe -WorkingDirectory $dir -ArgumentList '--enable-logging' -Environment @{APPDATA=$probeProfile;ELECTRON_ENABLE_LOGGING='1';ELECTRON_LOG_FILE=(Join-Path $OutputDirectory $case.electronLog)} -RedirectStandardOutput (Join-Path $OutputDirectory $case.stdout) -RedirectStandardError (Join-Path $OutputDirectory $case.stderr) -PassThru
+    $case.launchPid=$p.Id
+    $case.phase='wait-for-window'
+    Save-Report
     $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    $stableSince = $null
     do {
       Start-Sleep -Milliseconds 500
-      $p.Refresh()
-      Assert-True (-not $p.HasExited) "Application exited during $label startup."
-      $case.windowTitle = $p.MainWindowTitle
-    } until (($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -ceq 'STL Library Manager') -or [DateTime]::UtcNow -ge $deadline)
-    Assert-True ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -ceq 'STL Library Manager') "Expected application window not observed ($label)."
-    Start-Sleep -Seconds 5
-    $p.Refresh()
-    Assert-True (-not $p.HasExited -and $p.MainWindowTitle -ceq 'STL Library Manager') "Application window did not remain open ($label)."
-    # Delay-loaded FFmpeg may not be used at startup. Record, rather than infer, loading.
-    foreach ($child in @(Get-Process -Name 'STL Library Manager' -ErrorAction SilentlyContinue)) {
-      try {
-        if ($child.Path -ine $exe) { continue }
-        $modules = @($child.Modules)
-      } catch { $case.moduleInspectionErrors += $_.Exception.Message; continue }
+      # A launcher or transient child may exit before the actual dashboard appears.
+      # Require a live window belonging to this exact executable, stable for 5 seconds.
+      try { if ($p.HasExited) { $case.launchExitCode=$p.ExitCode } } catch {
+        if ($case.processInspectionErrors.Count -lt 30) { $case.processInspectionErrors += $_.Exception.Message }
+      }
+      $window = $null
+      foreach ($child in @(Get-CopyProcesses $exe $case)) {
+        try {
+          $child.Refresh()
+          if (-not $child.HasExited -and $child.MainWindowHandle -ne 0 -and $child.MainWindowTitle -ceq 'STL Library Manager') { $window=$child; break }
+        } catch {
+          if ($case.processInspectionErrors.Count -lt 30) { $case.processInspectionErrors += $_.Exception.Message }
+        }
+      }
+      if ($null -eq $window) { $stableSince=$null; $case.windowPid=$null; $case.windowTitle=$null; continue }
+      if ($case.windowPid -ne $window.Id -or $null -eq $stableSince) {
+        $case.windowPid=$window.Id; $case.windowTitle='STL Library Manager'; $stableSince=[DateTime]::UtcNow
+      }
+    } until (($null -ne $stableSince -and ([DateTime]::UtcNow - $stableSince).TotalSeconds -ge 5) -or [DateTime]::UtcNow -ge $deadline)
+    Assert-True ($null -ne $stableSince -and ([DateTime]::UtcNow - $stableSince).TotalSeconds -ge 5) "Expected application window not observed continuously for five seconds ($label); launch exit code: $($case.launchExitCode)."
+    $case.phase='inspect-modules'
+    foreach ($child in @(Get-CopyProcesses $exe $case)) {
+      try { $modules = @($child.Modules) } catch { $case.moduleInspectionErrors += $_.Exception.Message; continue }
       foreach ($module in $modules) {
         if ($module.ModuleName -ieq 'ffmpeg.dll') {
           Assert-True ($module.FileName -ieq $dll) 'FFmpeg loaded from an unexpected path.'
@@ -47,16 +74,40 @@ function Test-Startup([string]$label,[string]$dir,[string]$expectedHash) {
       }
     }
     Assert-True ((Sha $dll) -ceq $expectedHash) 'Probe DLL changed during execution.'
+    $case.phase='startup-complete'
     $case.status='passed'
+  } catch {
+    $case.status='failed'; $case.error=$_.Exception.Message; $case.errorStack=$_.ScriptStackTrace
   } finally {
-    if ($p -and -not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F | Out-Null }
-    # Only terminate any remaining processes whose executable is this disposable copy.
-    foreach ($child in @(Get-Process -Name 'STL Library Manager' -ErrorAction SilentlyContinue)) {
-      if ($child.Path -ieq $exe) { Stop-Process -Id $child.Id -Force -ErrorAction Stop }
+    # Save primary evidence before cleanup, even if the process has already disappeared.
+    Save-Report
+    try {
+      for ($attempt=0; $attempt -lt 3; $attempt++) {
+        $remaining=@(Get-CopyProcesses $exe $case)
+        if ($remaining.Count -eq 0) { break }
+        foreach ($child in $remaining) {
+          try {
+            if (-not $child.HasExited -and $child.Path -ieq $exe) { $child.Kill(); [void]$child.WaitForExit(3000) }
+          } catch {
+            # Normal process disappearance is not a cleanup failure. Never kill a
+            # replacement PID or an unrelated executable by PID alone.
+            $live=Get-Process -Id $child.Id -ErrorAction SilentlyContinue
+            if ($live) {
+              try { if (-not $live.HasExited -and $live.Path -ieq $exe) { $case.cleanupErrors += $_.Exception.Message } }
+              catch { $case.cleanupErrors += $_.Exception.Message }
+            }
+          }
+        }
+        Start-Sleep -Milliseconds 250
+      }
+      if (@(Get-CopyProcesses $exe $case).Count -gt 0) { $case.cleanupErrors += 'Disposable copy still has running processes.' }
+    } catch { $case.cleanupErrors += $_.Exception.Message }
+    if ($case.cleanupErrors.Count -gt 0 -and $case.status -eq 'passed') {
+      $case.status='failed'; $case.phase='cleanup'; $case.error='Unable to confirm clean shutdown of disposable copy.'
     }
-    $report.cases += $case
     Save-Report
   }
+  Assert-True ($case.status -eq 'passed') "Startup probe $label failed in $($case.phase): $($case.error)"
 }
 try {
   Save-Report
@@ -95,7 +146,7 @@ try {
   } finally { $archive.Dispose() }
   $report.alternateDllSha256=Sha $alternate
   $report.alternateDllSize=(Get-Item -LiteralPath $alternate).Length
-  Assert-True ($report.alternateDllSha256 -cne $report.originalDllSha256) 'Alternate DLL unexpectedly identical to original.'
+  Assert-True ($report.alternateDllSha256 -ceq '7e700613cfdf5df4a610aa46b45f955efb5212c0813278dfd6d2b2cb79241630' -and $report.alternateDllSize -eq 1675776) 'Alternate DLL does not match the previously verified member.'
   # Never modify the installed payload; use independent test copies.
   $baseline=Join-Path $work 'baseline'; $replacement=Join-Path $work 'replacement'
   Copy-Item -LiteralPath $install -Destination $baseline -Recurse
@@ -104,6 +155,7 @@ try {
   Test-Startup 'original' $baseline $report.originalDllSha256
   Test-Startup 'alternate' $replacement $report.alternateDllSha256
   Assert-True ((Sha (Join-Path $install 'ffmpeg.dll')) -ceq $report.originalDllSha256) 'Original installed DLL changed.'
+  Assert-True ($report.cases.Count -eq 2 -and @($report.cases | Where-Object { $_.status -eq 'passed' }).Count -eq 2) 'Both startup cases must pass.'
   $report.state='startup-passed-not-release-approval'
 } catch {
   $report.state='failed'; $report.error=$_.Exception.Message

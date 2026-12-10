@@ -32,9 +32,9 @@ test('native extraction branch retains exact file embedding and cache copy but s
 });
 test('native installer listing distinguishes exact production DLL paths from plug-ins and rejects missing, duplicate or unexpected members',()=>{
  const payloadFiles=[{path:'resources/7zip/7z.dll',sha256:'a'.repeat(64),size:1},{path:'ffmpeg.dll',sha256:'b'.repeat(64),size:2}];
- const base='----------\nPath = $PLUGINSDIR\\System.dll\nPath = $R0\\Uninstall STL Library Manager.exe\n';
+ const base='----------\nPath = $PLUGINSDIR\\System.dll\nPath = Uninstall STL Library Manager.exe\n';
  const native=base+'Path = resources\\7zip\\7z.dll\nPath = $INSTDIR\\ffmpeg.dll\n';
- const parsed=embeddedMembers(native,{payloadFiles});assert.deepEqual(parsed.plugins,['$PLUGINSDIR\\System.dll']);assert.equal(parsed.payloadDlls.length,2);
+ const parsed=embeddedMembers(native,{payloadFiles});assert.deepEqual(parsed.plugins,['$PLUGINSDIR\\System.dll']);assert.equal(parsed.payloadDlls.length,2);assert.equal(parsed.uninstaller,'Uninstall STL Library Manager.exe');
  assert.throws(()=>embeddedMembers(base,{payloadFiles}),/Missing native/);assert.throws(()=>embeddedMembers(native+'Path = ffmpeg.dll\n',{payloadFiles}),/Unexpected DLL/);assert.throws(()=>embeddedMembers(native+'Path = other.dll\n',{payloadFiles}),/Unexpected DLL/);assert.throws(()=>embeddedMembers(native+'Path = $PLUGINSDIR\\app-64.7z\n',{payloadFiles}),/Unexpected embedded/);
  assert.throws(()=>embeddedMembers('----------\nPath = $PLUGINSDIR\\System.dll\nPath = ffmpeg.dll\n',{nested:true,payloadFiles}),/Unexpected DLL/);
 });
@@ -51,4 +51,14 @@ test('candidate manifest rejects unsafe paths, invalid hashes or sizes and ambig
  const row={path:'resources/7zip/7z.dll',size:0,sha256:'a'.repeat(64)};assert.deepEqual(validatePayloadManifest([row]),[row]);
  for(const rows of [[],[{...row,path:'../other.dll'}],[{...row,sha256:'bad'}],[{...row,size:-1}],[row,{...row,path:'Resources/7zip/7z.dll'}]])assert.throws(()=>validatePayloadManifest(rows));
  const guest=read('scripts/installer-safety-guest.ps1');assert.match(guest,/Hash-At \$item\.FullName\) -ceq \$row\.sha256/);assert.match(guest,/Missing installed payload files/);assert.match(guest,/Unexpected installed candidate file/);assert.match(guest,/candidate-payload-verified/);assert.match(read('.github/workflows/installer-safety.yml'),/Required exact installed payload verification missing/);
+});
+
+test('native uninstaller listing accepts the observed root member and the legacy $R0 layout without allowing ambiguous or foreign paths',()=>{
+ const listing='----------\nPath = $PLUGINSDIR\\System.dll\nPath = Uninstall STL Library Manager.exe\n';
+ assert.equal(embeddedMembers(listing).uninstaller,'Uninstall STL Library Manager.exe');
+ const legacy=listing.replace('Path = Uninstall','Path = $R0\\Uninstall');
+ assert.equal(embeddedMembers(legacy).uninstaller,'$R0\\Uninstall STL Library Manager.exe');
+ for(const duplicate of ['Uninstall STL Library Manager.exe','$R0\\Uninstall STL Library Manager.exe'])assert.throws(()=>embeddedMembers(listing+'Path = '+duplicate+'\n'),/Incomplete or ambiguous/);
+ for(const foreign of ['resources\\Uninstall STL Library Manager.exe','$PLUGINSDIR\\Uninstall STL Library Manager.exe','Other Uninstall STL Library Manager.exe'])assert.throws(()=>embeddedMembers(listing.replace('Uninstall STL Library Manager.exe',foreign)),/Incomplete or ambiguous/);
+ for(const inner of [listing,legacy])assert.throws(()=>embeddedMembers(inner,{nested:true}),/Incomplete or ambiguous/);
 });

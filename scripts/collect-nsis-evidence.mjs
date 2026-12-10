@@ -32,7 +32,10 @@ export function embeddedMembers(listing,{nested=false,payloadFiles=[]}={}){
  if(expected.size)throw Error('Missing native application DLL members: '+[...expected.keys()].join(', '));
  if(payloadFiles.length&&members.some(x=>/^\$PLUGINSDIR[\\/]app-.*\.(?:7z|zip)$/i.test(x)))throw Error('Unexpected embedded application archive.');
  if(new Set(plugins.map(x=>x.toLowerCase())).size!==plugins.length)throw Error('Duplicate embedded plug-in member.');
- const uninstallers=members.filter(x=>/^\$R0[\\/]Uninstall STL Library Manager\.exe$/i.test(x));
+ // Native File /r embedding writes the nested uninstaller at the archive root.
+ // The older archive-extraction layout used $R0. Recognize only those two
+ // exact locations, with exactly one outer member and none in the nested list.
+ const uninstallers=members.filter(x=>/^(?:\$R0[\\/])?Uninstall STL Library Manager\.exe$/i.test(x));
  if(!plugins.length||(!nested&&uninstallers.length!==1)||nested&&uninstallers.length)throw Error('Incomplete or ambiguous installer member list.');
  return {plugins,payloadDlls,uninstaller:nested?null:uninstallers[0]};
 }

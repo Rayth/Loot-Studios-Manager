@@ -1,6 +1,7 @@
 // Generate a narrow, build-specific allowlist from electron-builder's actual unpacked payload.
 // Never use this list as permission to delete arbitrary contents of a directory.
 import {inventory,hashFile,nsisCoreNotice,assertNsisCoreNotice} from './verify-release.mjs';
+import {assertAlternateFFmpeg} from './runtime-ffmpeg.mjs';
 import {installComponentLegal} from './nsis-component-legal.mjs';
 import {resolvePinnedNsis,nsisToolset,canonicalDirectory} from './nsis-toolset.mjs';
 import {mkdir,writeFile,lstat,copyFile,readFile} from 'node:fs/promises';
@@ -30,6 +31,9 @@ export function renderPayloadInclude(policy){
 }
 export async function afterPack(context){
  if(context.electronPlatformName!=='win32')throw Error('Only Windows installer payloads are supported.');
+ // The builder injects the alternate DLL during Electron preparation, before afterPack.
+ assertAlternateFFmpeg(await hashFile(join(context.appOutDir,'ffmpeg.dll')));
+ console.log('Verified official alternate FFmpeg DLL (Chromium branding, proprietary codecs disabled).');
  // Install the modern core notice before generating the exact payload policy.
  // Keep only the old notice's exact path in the policy for safe upgrades.
  const {bundle}=await resolvePinnedNsis({projectRoot:root,download:true});

@@ -6,6 +6,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import {validateBundledManifest} from '../src/bundled-seven-zip.mjs';
 import {artifacts} from './prepare-7zip.mjs';
+import {assertAlternateFFmpeg,assertAlternateFFmpegConfig} from './runtime-ffmpeg.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const require=createRequire(import.meta.url);
 const slash=s=>s.replaceAll('\\','/');
@@ -73,6 +74,8 @@ export async function verifyThirdPartyNotices({projectRoot,must}){
  return verified;
 }
 export async function verifyRelease({projectRoot=root,asar}={}){const pkg=JSON.parse(await readFile(join(projectRoot,'package.json'),'utf8'));const release=join(projectRoot,'release'),unpacked=join(release,'win-unpacked');await regularDirectory(release);const files=await inventory(unpacked);const byPath=new Map(files.map(f=>[f.path,f]));const must=name=>{const f=byPath.get(name);if(!f||!f.size)throw Error(`Missing production file: ${name}`);return f;};for(const name of ['STL Library Manager.exe','LICENSE.electron.txt','LICENSES.chromium.html','resources/app.asar','resources/7zip/7z.exe','resources/7zip/7z.dll','resources/legal/7zip/License.txt','resources/legal/7zip/Source-License.txt','resources/legal/7zip/copying.txt','resources/legal/7zip/7z2606-src.7z'])must(name);for(const item of pkg.build.extraResources.filter(r=>r.from.endsWith('.md')||r.from==='LICENSE.txt')){if(must('resources/'+item.to).sha256!==(await hashFile(join(projectRoot,item.from))).sha256)throw Error(`Legal document mismatch: ${item.to}`);}
+ assertAlternateFFmpegConfig(pkg,JSON.parse(await readFile(join(projectRoot,'package-lock.json'),'utf8')));
+ const runtimeFFmpeg=assertAlternateFFmpeg(must('ffmpeg.dll'));
  if(must('resources/legal/7zip/7z2606-src.7z').sha256!==artifacts.source.sha256)throw Error('Bundled source archive mismatch.');
  const archive=join(unpacked,'resources','app.asar');const adapter=asar??require('@electron/asar');const entries=adapter.listPackage(archive);assertArchiveEntries(entries,pkg);const extract=archiveExtractor(entries,adapter,archive);const packed=JSON.parse(extract('package.json').toString());if(packed.version!==pkg.version||packed.name!==pkg.name||packed.license!==pkg.license)throw Error('Packed identity mismatch.');verifyBundledTool(extract,must);await verifyLegalResources({projectRoot,must,entries,extract});
  const {verifyComponentLegal,assertNoElevationHelper}=await import('./nsis-component-legal.mjs');
@@ -83,6 +86,6 @@ export async function verifyRelease({projectRoot=root,asar}={}){const pkg=JSON.p
  const policy=payloadPolicy(files.map(f=>f.path));
  const generated=await readFile(join(projectRoot,'assets','stage6b-payload.generated.nsh'),'utf8');
  if(generated!==renderPayloadInclude(policy))throw Error('Installer payload allowlist does not match the final unpacked artifact.');
- const installer=`STL-Library-Manager-${pkg.version}-Windows-x64-Setup.exe`;const binary=await hashFile(join(release,installer));if(!binary.size)throw Error('Empty installer.');return {schemaVersion:1,version:pkg.version,installer:{path:installer,...binary},files,thirdPartyNotices};}
+ const installer=`STL-Library-Manager-${pkg.version}-Windows-x64-Setup.exe`;const binary=await hashFile(join(release,installer));if(!binary.size)throw Error('Empty installer.');return {schemaVersion:1,version:pkg.version,installer:{path:installer,...binary},files,thirdPartyNotices,runtimeFFmpeg};}
 async function main(){const report=await verifyRelease();const output=join(root,'release','evidence');await mkdir(output,{recursive:true});await regularDirectory(output);for(const [name,data] of [['production-files.json',JSON.stringify(report,null,2)+'\n'],['SHA256SUMS.txt',`${report.installer.sha256}  ${report.installer.path}\n`]]){const path=join(output,name);try{await hashFile(path);}catch(e){if(e.code!=='ENOENT')throw e;}await writeFile(path,data);}console.log(`Verified unpacked application (${report.files.length} files) and hashed ${report.installer.path}.`);}
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)main().catch(e=>{console.error(e.message);process.exitCode=1;});

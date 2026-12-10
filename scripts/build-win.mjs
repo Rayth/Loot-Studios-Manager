@@ -11,6 +11,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {nsisToolset,nsisOverrides,resolvePinnedNsis,assertNsisConfiguration} from './nsis-toolset.mjs';
 import {hashFile} from './verify-release.mjs';
 import {withShortcutTemplates} from './nsis-shortcut-templates.mjs';
+import {assertAlternateFFmpegConfig} from './runtime-ffmpeg.mjs';
 import {nativePayloadOptions} from './nsis-native-payload.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 export function parseBuildArgs(args){
@@ -55,6 +56,7 @@ export async function buildWindows(args){
  const pkg=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
  const lock=JSON.parse(await readFile(join(root,'package-lock.json'),'utf8'));
  assertNsisConfiguration(pkg,lock);
+ assertAlternateFFmpegConfig(pkg,lock);
  const require=createRequire(join(root,'package.json'));
  for(const name of ['electron-builder','app-builder-lib']){
   const installed=JSON.parse(await readFile(join(root,'node_modules',name,'package.json'),'utf8'));

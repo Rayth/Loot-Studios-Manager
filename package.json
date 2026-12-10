@@ -60,6 +60,7 @@
     ],
     "asar": true,
     "npmRebuild": false,
+    "downloadAlternateFFmpeg": true,
     "win": {
       "target": [
         {

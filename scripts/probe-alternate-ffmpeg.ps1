@@ -7,7 +7,7 @@ $expectedOutput = Join-Path $env:RUNNER_TEMP 'alternate-ffmpeg-evidence'
 if ([IO.Path]::GetFullPath($InputDirectory) -ine $expectedInput -or [IO.Path]::GetFullPath($OutputDirectory) -ine $expectedOutput) { throw 'Unexpected probe directories.' }
 if (Test-Path -LiteralPath $OutputDirectory) { throw 'Evidence directory must be fresh.' }
 New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
-$report = [ordered]@{schemaVersion=2;state='running';candidateRun='48452161169';candidateCommit='3ba8dec60c1244721c2df76d25a59861c14e6faf';candidateSha256='f6f846c39c109b4bf2a601d2370519690cc6a3910e6564471cb368292ede182d';electronVersion='45.6.1';originalDllSha256='cd214d64bfe65edeee5c6ea292779724f700ae278f21c6d327c117af87202385';alternateZipSha256='efc62d5b97290331b2edde98c6d818b4d53b645a4274f7e24c640908bf16dfc8';payloadChecks=0;cases=@();limitations='Startup, accessibility-based local renderer navigation, IPC readiness, observed loaded modules and graceful shutdown only; no supplier access, media decoding, source rebuild, modified-source binary test, standard-user acceptance, patent clearance or public release approval.'}
+$report = [ordered]@{schemaVersion=3;state='running';candidateRun='48452161169';candidateCommit='3ba8dec60c1244721c2df76d25a59861c14e6faf';candidateSha256='f6f846c39c109b4bf2a601d2370519690cc6a3910e6564471cb368292ede182d';electronVersion='45.6.1';originalDllSha256='cd214d64bfe65edeee5c6ea292779724f700ae278f21c6d327c117af87202385';alternateZipSha256='efc62d5b97290331b2edde98c6d818b4d53b645a4274f7e24c640908bf16dfc8';payloadChecks=0;cases=@();limitations='Startup, accessibility-based local renderer navigation, IPC readiness, observed loaded modules and graceful shutdown only; no supplier access, media decoding, source rebuild, modified-source binary test, standard-user acceptance, patent clearance or public release approval.'}
 function Assert-True($condition,[string]$message) { if (-not $condition) { throw $message } }
 function Sha([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
 function Save-Report { $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'alternate-ffmpeg-probe.json') -Encoding utf8 }
@@ -78,7 +78,7 @@ function Test-Startup([string]$label,[string]$dir,[string]$expectedHash) {
   $dll = Join-Path $dir 'ffmpeg.dll'
   $probeProfile = Join-Path $work "profile-$label"
   $p = $null
-  $case = [ordered]@{name=$label;status='running';phase='prepare';dllSha256=$expectedHash;launchPid=$null;launchExitCode=$null;windowPid=$null;windowTitle=$null;ffmpegLoadedFromCopy=$false;rendererChecks=@();lastAccessibilityNames=@();activeRendererCrash=$null;gracefulShutdown=$false;processInspectionErrors=@();moduleInspectionErrors=@();cleanupErrors=@();stdout="$label-stdout.txt";stderr="$label-stderr.txt";electronLog="$label-electron.log"}
+  $case = [ordered]@{name=$label;status='running';phase='prepare';dllSha256=$expectedHash;launchPid=$null;launchExitCode=$null;dashboardExitCode=$null;dashboardHandleRetained=$false;windowPid=$null;windowTitle=$null;ffmpegLoadedFromCopy=$false;rendererChecks=@();lastAccessibilityNames=@();activeRendererCrash=$null;gracefulShutdown=$false;processInspectionErrors=@();moduleInspectionErrors=@();cleanupErrors=@();stdout="$label-stdout.txt";stderr="$label-stderr.txt";electronLog="$label-electron.log"}
   # Persist the case before launch, and preserve the primary exception before cleanup.
   $report.cases += $case
   Save-Report
@@ -156,12 +156,26 @@ function Test-Startup([string]$label,[string]$dir,[string]$expectedHash) {
     Assert-True ($case.ffmpegLoadedFromCopy) 'Expected FFmpeg DLL was not observed loaded.'
     $case.phase='graceful-shutdown'
     Save-ActiveLogs $case
-    $main=Get-Process -Id $case.windowPid -ErrorAction Stop
-    Assert-True (-not $main.HasExited -and $main.Path -ieq $exe) 'Dashboard process changed before shutdown.'
-    Assert-True ($main.CloseMainWindow()) 'Could not request ordinary window close.'
-    Assert-True ($main.WaitForExit(15000)) 'Dashboard did not exit after ordinary window close.'
-    $case.launchExitCode=$main.ExitCode
-    Assert-True ($main.ExitCode -eq 0) "Dashboard exited with code $($main.ExitCode)."
+    # Open and retain a process handle BEFORE requesting closure. A PID-only
+    # Process wrapper may lose access to the exit status once the process exits.
+    # Read the underlying .NET property on that same live-acquired object.
+    $main=[System.Diagnostics.Process]::GetProcessById([int]$case.windowPid)
+    try {
+      $dashboardHandle=$main.Handle
+      Assert-True ($dashboardHandle -ne [IntPtr]::Zero -and $dashboardHandle -ne [IntPtr](-1)) 'Could not retain dashboard process handle.'
+      $case.dashboardHandleRetained=$true
+      $main.Refresh()
+      Assert-True (-not $main.HasExited -and $main.MainModule.FileName -ieq $exe -and $main.MainWindowHandle -ne 0 -and $main.MainWindowTitle -ceq 'STL Library Manager') 'Dashboard process changed before shutdown.'
+      Save-Report
+      Assert-True ($main.CloseMainWindow()) 'Could not request ordinary window close.'
+      Assert-True ($main.WaitForExit(15000)) 'Dashboard did not exit after ordinary window close.'
+      Assert-True ($main.HasExited) 'Dashboard exit was not confirmed.'
+      $case.dashboardExitCode=$main.PSBase.ExitCode
+      if ($case.launchPid -eq $case.windowPid) { $case.launchExitCode=$case.dashboardExitCode }
+      Save-Report
+      Assert-True ($null -ne $case.dashboardExitCode -and $case.dashboardExitCode -is [int]) 'Dashboard exit code could not be retrieved from retained process handle.'
+      Assert-True ($case.dashboardExitCode -eq 0) "Dashboard exited with code $($case.dashboardExitCode)."
+    } finally { $main.Dispose() }
     $deadline=[DateTime]::UtcNow.AddSeconds(10)
     while (@(Get-CopyProcesses $exe $case).Count -gt 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
     Assert-True (@(Get-CopyProcesses $exe $case).Count -eq 0) 'Child processes remained after ordinary shutdown.'

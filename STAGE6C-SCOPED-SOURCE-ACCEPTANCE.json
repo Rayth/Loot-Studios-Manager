@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "status": "scoped-source-supplement-verified-not-release-approval",
+  "publicationAllowed": false,
+  "version": "1.0.20",
+  "sourceCommit": "ffef92d2a7ce81493b5b8041d3c8fa6f486c34e3",
+  "installer": {
+    "path": "STL-Library-Manager-1.0.20-Windows-x64-Setup.exe",
+    "size": 162123501,
+    "sha256": "73f2900f47e1b201aa297e54869521f7d74594aada799f313dde3a835b652cd7"
+  },
+  "historicalDryRun": {
+    "runId": 48571642171,
+    "artifactId": 16417648060,
+    "artifactSha256": "4d7461027b16743eae8f938fc6a90d725c5932165440fc469c09472357260b3d",
+    "manifestSha256": "4b4b089905cde1f9757f6a151ef13d0ca70f0b01a7db85ac338172ac1d99fe33"
+  },
+  "scopedCollection": {
+    "runId": 48593129969,
+    "artifactId": 16426324759,
+    "artifactSha256": "6abd4ed958a2831c4b5b5bc9b13f24f4f79d765207b3777a8e1c443e8a09643b",
+    "chromiumCommit": "1a2e4e6fe632976b81792a677a258fff32de7c05",
+    "electronCommit": "5be310e6f2e0fe786f6496fb7cfbf113f99c8139"
+  },
+  "historicalAssetsNotReverified": {
+    "RELEASE-NOTES.md": {
+      "size": 1038,
+      "sha256": "a9f82989d91bae3a37f72879c6a17fc472dbf9a3cab888a1b91a03ceb96e005c"
+    },
+    "SBOM.cdx.json": {
+      "size": 259586,
+      "sha256": "ca32ef9a279fffd48361695e0741df8581a241db2c0dd3aa0cfdcb8d0de471c0"
+    },
+    "SOURCE-INDEX.md": {
+      "size": 4378,
+      "sha256": "e35dfd15d374ca786e434e052842239a2e63dd65df89d52435142f51365f0f96"
+    },
+    "STL-Library-Manager-1.0.20-Runtime-Build-Materials.zip": {
+      "size": 383092,
+      "sha256": "485c629c6b6ea310f14bf1852fb75c07128007c63a64586284a6352b9e2ec59c"
+    },
+    "STL-Library-Manager-1.0.20-Source.zip": {
+      "size": 2478917,
+      "sha256": "55a1a3b789dd5b067b6128d401848a0cd3ddc7ac35e9625307deb2c2f70646ef"
+    },
+    "STL-Library-Manager-1.0.20-Third-Party-Materials.zip": {
+      "size": 2528249,
+      "sha256": "728c495fb6952c0b8f46f67ba68353a7abc7fef550526964c88ea7207ef2ce49"
+    },
+    "STL-Library-Manager-1.0.20-Windows-x64-Setup.exe": {
+      "size": 162123501,
+      "sha256": "73f2900f47e1b201aa297e54869521f7d74594aada799f313dde3a835b652cd7"
+    },
+    "electron-v45.6.1-source.tar.gz": {
+      "size": 21372356,
+      "sha256": "8a67af3cba3490c97a06ac487c41f635a852a088f084c1994594848e0b7d8be1"
+    },
+    "ffmpeg-electron-v45.6.1-patched-source.tar.gz": {
+      "size": 18558301,
+      "sha256": "cd7321a7adfb8f67fcd5e0eae1c4415d190e4ab0b28bf3600ed3c605b5d20a3e"
+    }
+  },
+  "supplementAsset": {
+    "path": "STL-Library-Manager-1.0.20-Chromium-Scoped-Source.zip",
+    "size": 78065105,
+    "sha256": "1996575598a76f1e27cec3cb51fb573277851d04a016d83392cd57c9e0220fee"
+  },
+  "sourceArchives": [
+    {
+      "path": "axe-core-upstream-source.tar.gz",
+      "size": 512522,
+      "sha256": "86bef76ec145d7524bb8f4bd7621b70e38b1f69b5cfad5187c9a86adff480269"
+    },
+    {
+      "path": "chromium-scoped-source.tar.gz",
+      "size": 4542614,
+      "sha256": "3884f14f3041b512c7a97008a7ca1407dba0deaa3b84fc21515ae301c4129076"
+    },
+    {
+      "path": "eigen-source.tar.gz",
+      "size": 4146714,
+      "sha256": "f2a3bec78405c0a66f6f0adcc55f2939feb3c718d53f10ed0f7ef4faf17e9114"
+    },
+    {
+      "path": "hunspell-dictionaries-source.tar.gz",
+      "size": 68785211,
+      "sha256": "28abae03f9ffb017ade013bab512f160914fb1926e4ec36ce57749ea7aeab409"
+    }
+  ],
+  "outstanding": [
+    "Blink LGPL covered-source and complete build/relinking closure not established; Blink metadata and ordered Electron patch inventory only",
+    "Windows linkage and data inclusion not established from credits",
+    "Permanent source availability and recipient notices pending",
+    "AXE generated build equivalence and other component notice scope and FFmpeg replacement review remain open",
+    "Final release assembly, source availability, dependency audit, signing and public acceptance remain open."
+  ]
+}

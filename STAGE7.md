@@ -23,3 +23,7 @@ Automatic downloading/installing, signed manifests, persisted channel, periodic 
 ## Local verification result
 
 Full Node runtime suite: 826 tests, 825 passed, zero failed, one existing Windows-only test skipped (Linux Node 22.16.0, experimental TypeScript stripping); nine new update tests. All 44 Python tests passed; production TypeScript 5.8.3 with available Node 25.1.0 types passed. Exact locked Windows toolchain, live GUI and network behaviour remain unverified. All original application processing modules except IPC request policy are unchanged. No public beta version assigned, no live release created, no deployment or dependency audit gate changed. Original 291-file GitHub baseline verified by blob-inventory fingerprint `2f27006926d3bbdf`; source package has 295 files (278 unchanged, 13 modified, four added), no removals. The ignored evidence folder is not in the archive.
+
+## Maintainer acceptance — 10 December 2026
+
+The maintainer reported all six private Windows smoke checks passed for v1.0.20 Stage 7. Accept manual-only update discovery scope. No actual public release existed to exercise discovery of an eligible published version or installation of that release; those checks remain part of final acceptance. Full native network privacy and final-candidate verification remain outstanding. Stage 7 accepted; six of ten main stages accepted.

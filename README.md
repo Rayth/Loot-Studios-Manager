@@ -118,7 +118,7 @@ The supplied `package-lock.json` is synchronized to the source version. No npm d
 
 The accepted RC1 build reported zero production npm audit findings, and the reported `tar`, `glob` and `minimatch` advisories affected the packaging toolchain. No forced dependency downgrade or major-version override is included. These build-time vulnerabilities remain open; use trusted build inputs in a controlled build environment. Run `npm audit` and `npm audit --omit=dev` for the actual stable build. A clean npm production audit does not assess the bundled Electron runtime. Verify the unpacked application contains no development dependencies or private test fixtures before distribution.
 
-The package author is Ryan Morrison. This attribution is not a verified Windows publisher or a claim of affiliation with Loot Studios. Signing remains unconfigured. Keep the installer unsigned only for trusted local testing; establish publisher identity and signing before broad distribution.
+The package author is Ryan Morrison. This attribution is not a verified Windows publisher or a claim of affiliation with Loot Studios. Signing remains unconfigured. The maintainer has approved an unsigned initial beta in principle (see CODE-SIGNING.md); publication remains blocked until every other applicable release gate is satisfied and the exact candidate is approved. Do not bypass Windows security warnings.
 
 See `RELEASE-NOTES.md` for the stable release scope and outstanding limitations.
 

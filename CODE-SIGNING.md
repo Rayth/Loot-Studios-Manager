@@ -7,3 +7,7 @@ Status (9 December 2026): the application for free code signing through [SignPat
 - Restrict product name to STL Library Manager and product version to the approved build version in SignPath artifact configuration. The initial workflow submits only the outer NSIS installer; inner executable and uninstaller signing requires separate approved integration and verification before claiming full signing coverage.
 - Privacy: see [privacy notice](PRIVACY.md). Supplier authentication and download traffic are described there; supplier website behaviour is subject to its own policies. No automatic diagnostics upload. Report suspected signature misuse privately to the maintainer or SignPath.
 - Publication is a separate explicit maintainer action, never automatic after signing. Use the release procedure and include a link to this policy on every download page.
+
+## Initial unsigned beta decision (10 December 2026)
+
+The maintainer explicitly accepts an unsigned initial public beta, conditional on all other release gates and explicit final publication approval. Do not claim Windows publisher verification or a signature; clearly disclose the unsigned status on the release page and in the installer verification instructions. Do not instruct users to bypass Windows security warnings. Reapply to SignPath Foundation after sufficient public history and adoption; no paid signing service selected. This decision does not approve publication, change the signing workflow, or waive security, licensing, privacy or native acceptance requirements.

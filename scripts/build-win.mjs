@@ -13,6 +13,7 @@ import {hashFile} from './verify-release.mjs';
 import {withShortcutTemplates} from './nsis-shortcut-templates.mjs';
 import {assertAlternateFFmpegConfig} from './runtime-ffmpeg.mjs';
 import {nativePayloadOptions} from './nsis-native-payload.mjs';
+import {assertLockedReleaseVersion} from './release-version.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 export function parseBuildArgs(args){
  if(args.length!==5||args[0]!=='--win'||!['nsis','dir'].includes(args[1])||args[2]!=='--x64'||args[3]!=='--publish'||args[4]!=='never')throw Error('Only reviewed unsigned Windows x64 build targets are supported.');
@@ -55,6 +56,7 @@ export async function buildWindows(args){
  if(process.platform!=='win32')throw Error('Build on a Windows machine.');
  const pkg=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
  const lock=JSON.parse(await readFile(join(root,'package-lock.json'),'utf8'));
+ assertLockedReleaseVersion(pkg,lock);
  assertNsisConfiguration(pkg,lock);
  assertAlternateFFmpegConfig(pkg,lock);
  const require=createRequire(join(root,'package.json'));

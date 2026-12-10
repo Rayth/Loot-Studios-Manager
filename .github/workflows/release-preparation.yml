@@ -31,6 +31,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Validate locked release version before building
+        run: node scripts/release-version.mjs
       - name: Prepare canonical Windows test temporary directory
         run: node scripts/prepare-ci-temp.mjs
       - run: npm ci
@@ -68,8 +70,8 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP/npm-audit.json" release/evidence/npm-audit.json
           Copy-Item "$env:RUNNER_TEMP/typecheck.txt" release/evidence/typecheck.txt
           Copy-Item "$env:RUNNER_TEMP/typecheck-tests.txt" release/evidence/typecheck-tests.txt
-          $v = node -p "require('./package.json').version"
-          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'Unexpected release version' }
+          $v = node scripts/release-version.mjs
+          if ($LASTEXITCODE -ne 0 -or -not $v) { throw 'Unexpected release version' }
           "version=$v" >> $env:GITHUB_OUTPUT
           git archive --format=zip --prefix=STL-Library-Manager/ -o "release/STL-Library-Manager-$v-Source.zip" HEAD
           if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }

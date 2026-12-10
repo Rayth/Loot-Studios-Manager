@@ -16,7 +16,7 @@ test('distribution evidence requires each exact source and notice, rejects missi
  assert.throws(()=>distributionRows({...r,thirdPartyNotices:r.thirdPartyNotices.slice(1)}),/Unexpected/);
  assert.throws(()=>distributionRows({...r,thirdPartyNotices:r.thirdPartyNotices.map((f,i)=>i===0?{...f,sha256:'0'.repeat(64)}:f)}),/mismatch/);
 });
-async function withFixture(fn:(root:string)=>Promise<void>){const root=await realpath(await mkdtemp(join(tmpdir(),'stl-materials-')));try{await mkdir(join(root,'release','evidence'),{recursive:true});await writeFile(join(root,'package.json'),JSON.stringify({version}));await writeFile(join(root,'release',name),name);for(const path of distributionPaths){const target=join(root,'release','win-unpacked',...path.split('/'));await mkdir(dirname(target),{recursive:true});await writeFile(target,path);}await writeFile(join(root,'release','evidence','production-files.json'),JSON.stringify(report()));await fn(root);}finally{await rm(root,{recursive:true,force:true});}}
+async function withFixture(fn:(root:string)=>Promise<void>,candidateVersion=version){const root=await realpath(await mkdtemp(join(tmpdir(),'stl-materials-')));const candidateName=`STL-Library-Manager-${candidateVersion}-Windows-x64-Setup.exe`;try{await mkdir(join(root,'release','evidence'),{recursive:true});await writeFile(join(root,'package.json'),JSON.stringify({version:candidateVersion}));await writeFile(join(root,'release',candidateName),candidateName);for(const path of distributionPaths){const target=join(root,'release','win-unpacked',...path.split('/'));await mkdir(dirname(target),{recursive:true});await writeFile(target,path);}await writeFile(join(root,'release','evidence','production-files.json'),JSON.stringify({...report(),version:candidateVersion,installer:fixture(candidateName)}));await fn(root);}finally{await rm(root,{recursive:true,force:true});}}
 test('distribution preparation copies exact files and binds manifest to installer and source commit',()=>withFixture(async root=>{
  const result=await prepareDistributionMaterials({projectRoot:root,sourceCommit});assert.equal(result.sourceCommit,sourceCommit);assert.equal(result.installer.sha256,fixture(name).sha256);assert.equal(result.status,'verified-materials-not-release-approval');
  for(const path of distributionPaths)assert.equal(await readFile(join(root,'release','distribution-materials',...path.split('/')),'utf8'),path);
@@ -29,3 +29,10 @@ test('distribution preparation refuses changed installer, changed legal resource
  await writeFile(join(root,'release','win-unpacked',...thirdPartyPaths[0].split('/')),'changed');await assert.rejects(prepareDistributionMaterials({projectRoot:root,sourceCommit}),/material mismatch/);
 }));
 test('manual installer safety workflow retains legal materials separately and never publishes',async()=>{const workflow=await readFile(new URL('../.github/workflows/installer-safety.yml',import.meta.url),'utf8');assert.match(workflow,/node scripts\/prepare-distribution-materials.mjs/);assert.match(workflow,/stage6b-distribution-materials-/);assert.doesNotMatch(workflow,/contents: write|gh release create|--publish always/);});
+
+test('beta distribution binds exact prerelease filename and version and rejects stable-version substitution',()=>withFixture(async root=>{
+ const version='1.0.21-beta.1',name=`STL-Library-Manager-${version}-Windows-x64-Setup.exe`;
+ const result=await prepareDistributionMaterials({projectRoot:root,sourceCommit});assert.equal(result.version,version);assert.equal(result.installer.path,name);assert.equal(result.installer.sha256,fixture(name).sha256);
+ await writeFile(join(root,'release','evidence','production-files.json'),JSON.stringify({...report(),version:'1.0.21',installer:fixture(name)}));
+ await assert.rejects(prepareDistributionMaterials({projectRoot:root,sourceCommit}),/identity mismatch/);
+},'1.0.21-beta.1'));

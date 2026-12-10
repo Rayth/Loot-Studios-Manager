@@ -5,6 +5,7 @@ import {readFile,writeFile,mkdir,lstat,realpath} from 'node:fs/promises';
 import {join,dirname,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {hashFile} from './verify-release.mjs';
+import {assertReleaseVersion} from './release-version.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 export const thirdPartyPaths=Object.freeze([
  'LICENSE.electron.txt','LICENSES.chromium.html',
@@ -32,8 +33,9 @@ export async function prepareDistributionMaterials({projectRoot=root,sourceCommi
  for(const dir of [release,unpacked,evidence])await regularDirectory(dir);
  const report=JSON.parse(await readFile(join(evidence,'production-files.json'),'utf8'));
  const pkg=JSON.parse(await readFile(join(projectRoot,'package.json'),'utf8'));
- const name=`STL-Library-Manager-${pkg.version}-Windows-x64-Setup.exe`;
- if(!/^\d+\.\d+\.\d+$/.test(pkg.version)||report.version!==pkg.version||report.installer?.path!==name||!same(report.installer,await hashFile(join(release,name))))throw Error('Distribution installer identity mismatch.');
+ const version=assertReleaseVersion(pkg.version);
+ const name=`STL-Library-Manager-${version}-Windows-x64-Setup.exe`;
+ if(report.version!==version||report.installer?.path!==name||!same(report.installer,await hashFile(join(release,name))))throw Error('Distribution installer identity mismatch.');
  const rows=distributionRows(report),data=[];
  // Validate all inputs before creating the output. Only fixed paths are used.
  for(const row of rows){const file=join(unpacked,...row.path.split('/'));await regularDirectory(dirname(file));if(!same(row,await hashFile(file)))throw Error(`Distribution material mismatch: ${row.path}`);const bytes=await readFile(file);if(!same(row,{size:bytes.length,sha256:sha(bytes)}))throw Error(`Distribution material changed: ${row.path}`);data.push({row,bytes});}

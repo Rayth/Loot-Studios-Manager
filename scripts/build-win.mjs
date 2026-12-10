@@ -11,6 +11,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {nsisToolset,nsisOverrides,resolvePinnedNsis,assertNsisConfiguration} from './nsis-toolset.mjs';
 import {hashFile} from './verify-release.mjs';
 import {withShortcutTemplates} from './nsis-shortcut-templates.mjs';
+import {nativePayloadOptions} from './nsis-native-payload.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 export function parseBuildArgs(args){
  if(args.length!==5||args[0]!=='--win'||!['nsis','dir'].includes(args[1])||args[2]!=='--x64'||args[3]!=='--publish'||args[4]!=='never')throw Error('Only reviewed unsigned Windows x64 build targets are supported.');
@@ -66,7 +67,8 @@ export async function buildWindows(args){
  if(target==='nsis')await smokeNativeCompiler(compiler);
  await withNativeCompiler(toolsets,bundle,async()=>{
   const {build,createTargets,Platform}=require('electron-builder');
-  const run=()=>build({projectDir:root,targets:createTargets([Platform.WINDOWS],target,'x64'),publish:'never'});
+  const native=target==='nsis'?nativePayloadOptions(root,pkg):null;
+  const run=async()=>{const result=await build({projectDir:root,targets:createTargets([Platform.WINDOWS],target,'x64'),publish:'never',...(native?{effectiveOptionComputed:native.configure}:{})});native?.assertUsed();return result;};
   if(target==='nsis')return withShortcutTemplates(require('app-builder-lib/out/targets/nsis/nsisUtil.js'),run);
   return run();
  },{requireInvocation:target==='nsis'});

@@ -76,6 +76,40 @@ function Installed {
   Assert-True (Test-Path -LiteralPath (Join-Path $install 'resources\app.asar') -PathType Leaf) 'ASAR missing.'
   $null=Uninstaller
 }
+# Verify the complete candidate payload, not only application.exe and app.asar.
+# Called after successful candidate installs only (never against a legacy or
+# deliberately damaged negative-test installation).
+function Assert-CandidatePayload {
+  $expected = [System.Collections.Generic.Dictionary[string,object]]::new([StringComparer]::OrdinalIgnoreCase)
+  foreach ($row in @($inputInfo.payload)) {
+    Assert-True ($row.path -and $row.sha256 -cmatch '^[a-f0-9]{64}$' -and $row.size -ge 0) 'Invalid candidate payload manifest row.'
+    Assert-True (-not $expected.ContainsKey([string]$row.path)) 'Duplicate candidate payload manifest path.'
+    $expected.Add([string]$row.path,$row)
+  }
+  Assert-True ($expected.Count -gt 0) 'Missing candidate payload manifest.'
+  $count = $expected.Count
+  $extra = @('uninstallerIcon.ico', (Split-Path -Leaf (Uninstaller)))
+  $pending = [System.Collections.Generic.Stack[string]]::new()
+  $pending.Push($install)
+  while ($pending.Count -gt 0) {
+    $dir = $pending.Pop()
+    Assert-True (-not ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) 'Redirected candidate payload directory.'
+    foreach ($item in @(Get-ChildItem -LiteralPath $dir -Force)) {
+      Assert-True (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) 'Redirected candidate payload entry.'
+      if ($item.PSIsContainer) { $pending.Push($item.FullName); continue }
+      $rel = $item.FullName.Substring($install.Length+1).Replace('\','/')
+      if ($expected.ContainsKey($rel)) {
+        $row = $expected[$rel]
+        Assert-True ($rel -ceq $row.path -and $item.Length -eq $row.size -and (Hash-At $item.FullName) -ceq $row.sha256) "Candidate payload mismatch: $rel"
+        $null = $expected.Remove($rel)
+      } else {
+        Assert-True ($extra -ccontains $rel) "Unexpected installed candidate file: $rel"
+      }
+    }
+  }
+  Assert-True ($expected.Count -eq 0) ('Missing installed payload files: ' + ($expected.Keys -join ', '))
+  $operations.Add(@{case=$script:currentCase;operation='candidate-payload-verified';files=$count;utc=[DateTime]::UtcNow.ToString('o')})
+}
 # Verify the actual shortcut target and AppUserModelID without launching it.
 function Shortcut-Paths {
   @((Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'STL Library Manager.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'STL Library Manager.lnk'))
@@ -171,15 +205,15 @@ try {
      $legacy=Join-Path $work 'legacy.exe'; Copy-Item (Join-Path $inputDir 'legacy.exe') $legacy
      Assert-True ((Hash-At $legacy) -ceq $inputInfo.files.legacy.sha256) 'Legacy hash mismatch.'
      Assert-True ((Run-Binary $legacy '/S /currentuser') -eq 0) 'Legacy install failed.'; Installed; Preserve-Data
-     Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Legacy upgrade failed.'; Installed; Preserve-Data
+     Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Legacy upgrade failed.'; Installed; Assert-CandidatePayload; Preserve-Data
    }
-   Test-Case 'clean-candidate-install-after-legacy' { Invoke-OrdinaryUninstall; Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Clean reinstall failed.'; Installed; Preserve-Data }
+   Test-Case 'clean-candidate-install-after-legacy' { Invoke-OrdinaryUninstall; Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Clean reinstall failed.'; Installed; Assert-CandidatePayload; Preserve-Data }
  } else {
    Not-Run 'legacy-install-and-upgrade' 'No reviewed legacy installer supplied.'
-   Test-Case 'fresh-candidate-install' { Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Fresh install failed.'; Installed; Preserve-Data }
+   Test-Case 'fresh-candidate-install' { Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Fresh install failed.'; Installed; Assert-CandidatePayload; Preserve-Data }
  }
  Test-Case 'fresh-shortcut-app-identity' { Assert-ShortcutIdentity; Preserve-Data }
- Test-Case 'silent-same-version-upgrade' { Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Silent upgrade failed.'; Installed; Preserve-Data }
+ Test-Case 'silent-same-version-upgrade' { Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Silent upgrade failed.'; Installed; Assert-CandidatePayload; Preserve-Data }
  Test-Case 'upgraded-shortcut-app-identity' { Assert-ShortcutIdentity; Preserve-Data }
  Test-Case 'reject-legacy-custom-registry-path' {
    $entry=Uninstall-Entry; $guid=$entry.PSChildName
@@ -216,7 +250,7 @@ try {
  Test-Case 'reject-nested-junction-uninstall' { Expect-UninstallRefusal; Preserve-Junction }
  [IO.Directory]::Delete($dir,$false); Move-Item -LiteralPath $saved -Destination $dir; Installed
  Test-Case 'reject-app-data-deletion-uninstall' { $before=Snapshot $install; Expect-UninstallRefusal '/S /currentuser --delete-app-data'; Assert-True ((Snapshot $install) -ceq $before) 'Uninstall changed files.'; Installed; Preserve-Data }
- Test-Case 'ordinary-uninstall-and-reinstall' { Invoke-OrdinaryUninstall; Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Reinstall failed.'; Installed; Preserve-Data }
+ Test-Case 'ordinary-uninstall-and-reinstall' { Invoke-OrdinaryUninstall; Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Reinstall failed.'; Installed; Assert-CandidatePayload; Preserve-Data }
  if ($admin) { Not-Run 'non-administrator-token' 'Test token is elevated; test separately in a standard-user VM.' } else { $results.Add(@{name='non-administrator-token';status='passed'}) }
  # Run a true symbolic-link test if the disposable guest supports creation.
  $linkDir=Join-Path $install 'resources\7zip'; $linkSaved=Join-Path $work 'symlink-saved-7zip'
@@ -281,7 +315,7 @@ try {
      [IO.Directory]::Move($install,$quarantine)
      Assert-True ((Snapshot $quarantine) -ceq $script:partialUpgrade) 'Quarantine changed partial payload.'
      Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Recovery reinstall failed.'
-     Installed; Preserve-Data
+     Installed; Assert-CandidatePayload; Preserve-Data
      Assert-True ((Snapshot $install) -ceq $upgradeBefore) 'Recovered installed payload differs from pre-upgrade payload.'
      Assert-True ((Snapshot $quarantine) -ceq $script:partialUpgrade) 'Recovery changed quarantined payload.'
    }

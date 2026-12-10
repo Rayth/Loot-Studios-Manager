@@ -7,6 +7,7 @@ import {hashFile,nsisCoreNotice,assertNsisCoreNotice} from './verify-release.mjs
 import {tmpdir} from 'node:os';
 import {resolvePinnedNsis,nsisToolset,nsisOverrides,assertCompilerVersion} from './nsis-toolset.mjs';
 import {assertNoWinShell} from './nsis-shortcut-templates.mjs';
+import {assertApprovedPlugins,assertNoUnapprovedPayloadComponents} from './nsis-native-payload.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 export const expectedBundles=[nsisToolset.label];
 export function relevantToolFile(name){return /\.(?:dll|exe|nsh|nsi|chm|zip|7z|cmd|bin)$/i.test(name)||/^(?:copying|licen[cs]e|notice|copyright|readme|authors|source|version)(?:[._ -].*)?$/i.test(name);}
@@ -16,23 +17,31 @@ export {assertCompilerVersion};
 function run(exe,args,env=process.env){const r=spawnSync(exe,args,{encoding:'utf8',timeout:120000,maxBuffer:32*1024*1024,windowsHide:true,shell:false,env});if(r.error||r.status!==0)throw Error(`Inspection command failed (${r.status??r.error?.message}): ${r.stderr??''}`);return r.stdout;}
 // Parse only archive members after 7-Zip's technical-listing separator.
 // Never execute the installer, the nested uninstaller or an extracted DLL.
-export function embeddedMembers(listing,{nested=false}={}){
+export function embeddedMembers(listing,{nested=false,payloadFiles=[]}={}){
  const lines=listing.split(/\r?\n/);const separator=lines.findIndex(x=>x==='----------');
  if(separator<0)throw Error('No technical archive member list.');
  const members=lines.slice(separator+1).filter(x=>x.startsWith('Path = ')).map(x=>x.slice(7));
- const plugins=members.filter(x=>/\.dll$/i.test(x));
- for(const p of plugins)if(!/^\$PLUGINSDIR[\\/][A-Za-z0-9_.-]+\.dll$/i.test(p))throw Error(`Unexpected DLL member path: ${p}`);
+ const plugins=[],payloadDlls=[];
+ const expected=new Map((nested?[]:payloadFiles).filter(f=>/\.dll$/i.test(f.path)).map(f=>[f.path.toLowerCase(),f]));
+ for(const member of members.filter(x=>/\.dll$/i.test(x))){
+  if(/^\$PLUGINSDIR[\\/][A-Za-z0-9_.-]+\.dll$/i.test(member)){plugins.push(member);continue;}
+  const path=member.replace(/^\$INSTDIR[\\/]/i,'').replaceAll('\\','/');const row=expected.get(path.toLowerCase());
+  if(!row||path!==row.path)throw Error(`Unexpected DLL member path: ${member}`);
+  payloadDlls.push({member,...row});expected.delete(path.toLowerCase());
+ }
+ if(expected.size)throw Error('Missing native application DLL members: '+[...expected.keys()].join(', '));
+ if(payloadFiles.length&&members.some(x=>/^\$PLUGINSDIR[\\/]app-.*\.(?:7z|zip)$/i.test(x)))throw Error('Unexpected embedded application archive.');
  if(new Set(plugins.map(x=>x.toLowerCase())).size!==plugins.length)throw Error('Duplicate embedded plug-in member.');
  const uninstallers=members.filter(x=>/^\$R0[\\/]Uninstall STL Library Manager\.exe$/i.test(x));
  if(!plugins.length||(!nested&&uninstallers.length!==1)||nested&&uninstallers.length)throw Error('Incomplete or ambiguous installer member list.');
- return {plugins,uninstaller:nested?null:uninstallers[0]};
+ return {plugins,payloadDlls,uninstaller:nested?null:uninstallers[0]};
 }
 export function matchingPluginInputs(member,actual,bundles){
  const name=member.split(/[\\/]/).at(-1).toLowerCase();
  return bundles.flatMap(b=>b.files.filter(f=>f.path.toLowerCase().endsWith('/x86-unicode/'+name)&&f.sha256===actual.sha256&&f.size===actual.size).map(f=>({bundle:b.label,path:f.path})));
 }
-async function inspectEmbedded({seven,installer,listing,output,bundles,errors}){
- const temporary=await mkdtemp(join(tmpdir(),'stl-nsis-inspect-'));const artifacts=[];
+async function inspectEmbedded({seven,installer,listing,output,bundles,errors,payloadFiles}){
+ const temporary=await mkdtemp(join(tmpdir(),'stl-nsis-inspect-'));const artifacts=[],nativePayloadDlls=[];
  try{
   async function extractOne(archive,member){
    const destination=await mkdtemp(join(temporary,'member-'));
@@ -44,11 +53,12 @@ async function inspectEmbedded({seven,installer,listing,output,bundles,errors}){
   async function plugins(archive,scope,members){
    for(const member of members){try{const {file,...actual}=await extractOne(archive,member);const matches=matchingPluginInputs(member,actual,bundles);artifacts.push({scope,member,...actual,matches});if(matches.length!==1)errors.push(`${scope} ${member}: expected one exact x86-unicode cache match, found ${matches.length}.`);}catch(e){errors.push(`${scope} ${member}: ${e.message}`);}}
   }
-  const outer=embeddedMembers(listing);await plugins(installer,'installer',outer.plugins);
+  const outer=embeddedMembers(listing,{payloadFiles});await plugins(installer,'installer',outer.plugins);
+  for(const row of outer.payloadDlls){try{const {file,...actual}=await extractOne(installer,row.member);if(actual.size!==row.size||actual.sha256!==row.sha256)throw Error('Native application DLL differs from production evidence.');nativePayloadDlls.push({path:row.path,member:row.member,...actual});}catch(e){errors.push(`${row.member}: ${e.message}`);}}
   try{const {file,...actual}=await extractOne(installer,outer.uninstaller);artifacts.push({scope:'installer',member:outer.uninstaller,...actual});const innerListing=run(seven,['l','-slt','--',file]);await writeFile(join(output,'uninstaller-listing.txt'),innerListing);const inner=embeddedMembers(innerListing,{nested:true});await plugins(file,'uninstaller',inner.plugins);}catch(e){errors.push('Nested uninstaller inspection incomplete: '+e.message);}
  }catch(e){errors.push('Embedded installer inspection incomplete: '+e.message);}
  finally{await rm(temporary,{recursive:true,force:true});}
- return artifacts;
+ return {embedded:artifacts,nativePayloadDlls};
 }
 export async function collect({projectRoot=root,cache}={}){
  const pkg=JSON.parse(await readFile(join(projectRoot,'package.json'),'utf8'));const lock=JSON.parse(await readFile(join(projectRoot,'package-lock.json'),'utf8'));
@@ -75,13 +85,13 @@ export async function collect({projectRoot=root,cache}={}){
  if(coreMatches.length!==1)errors.push('Captured NSIS core LICENSE does not match the pinned NSIS 3.12 notice.');
  try{assertNsisCoreNotice(report.thirdPartyNotices?.find(n=>n.path===nsisCoreNotice.path)??{});}catch(e){errors.push(e.message);}
  try{const source=join(release,'win-unpacked','resources','legal','nsis','StdUtils.2018-10-27.Sources.tar');await writeFile(join(output,'stdutils-source-listing.txt'),run(seven,['l','-slt','--',source]));}catch(e){errors.push('StdUtils source inventory incomplete: '+e.message);}
- const embedded=listing?await inspectEmbedded({seven,installer,listing,output,bundles,errors}):[];
- try{assertNoWinShell(embedded);}catch(e){errors.push(e.message);}
+ const {embedded,nativePayloadDlls}=listing?await inspectEmbedded({seven,installer,listing,output,bundles,errors,payloadFiles:report.files}):{embedded:[],nativePayloadDlls:[]};
+ try{assertNoWinShell(embedded);assertNoUnapprovedPayloadComponents(report.files);const accepted=JSON.parse(await readFile(join(projectRoot,'legal','nsis','accepted-3.12-components.json'),'utf8'));assertApprovedPlugins(embedded,accepted.components);}catch(e){errors.push(e.message);}
  const elevate=report.files.find(f=>f.path==='resources/elevate.exe');
  const elevateMatches=elevate?bundles.flatMap(b=>b.files.filter(f=>f.path==='elevate.exe'&&f.sha256===elevate.sha256&&f.size===elevate.size).map(f=>({bundle:b.label,path:f.path}))):[];
  if(elevate&&pkg.build.nsis.packElevateHelper===false)errors.push('Unexpected packaged elevation helper.');
  if(elevate&&elevateMatches.length!==1)errors.push('Installed elevate.exe does not match exactly one cached input.');
- const summary={schemaVersion:2,toolset:nsisToolset,toolsetArchive,embedded,coreNoticeMatches:coreMatches,elevate:elevate?{...elevate,matches:elevateMatches}:null,status:'requires-manual-licence-review',version:pkg.version,installer:{name,...binary},electronBuilder:lock.packages['node_modules/electron-builder']?.version,expectedBundles,bundles,listingCollected:!!listing,errors,limitations:['7-Zip may be unable to inspect some nested NSIS members; any extraction or matching errors require review.','Binary matches establish cache provenance, not corresponding-source or licence compliance. The archive checksum does not independently prove every extracted cache file is identical to the archive.','Licence notices and corresponding source obligations must be mapped to the actual embedded components; no automatic legal approval.']};
+ const summary={schemaVersion:2,toolset:nsisToolset,toolsetArchive,embedded,nativePayloadDlls,coreNoticeMatches:coreMatches,elevate:elevate?{...elevate,matches:elevateMatches}:null,status:'requires-manual-licence-review',version:pkg.version,installer:{name,...binary},electronBuilder:lock.packages['node_modules/electron-builder']?.version,expectedBundles,bundles,listingCollected:!!listing,errors,limitations:['7-Zip may be unable to inspect some nested NSIS members; any extraction or matching errors require review.','Binary matches establish cache provenance, not corresponding-source or licence compliance. The archive checksum does not independently prove every extracted cache file is identical to the archive.','Licence notices and corresponding source obligations must be mapped to the actual embedded components; no automatic legal approval.']};
  await writeFile(join(output,'nsis-review.json'),JSON.stringify(summary,null,2)+'\n');console.log(`NSIS review evidence: ${output}\nManual review still required.`);return {output,summary};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){if(process.platform!=='win32'){console.error('Run on the Windows build machine.');process.exitCode=1;}else collect().then(({summary})=>{if(summary.errors.length)process.exitCode=1;}).catch(e=>{console.error(e.message);process.exitCode=1;});}

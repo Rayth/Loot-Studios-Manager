@@ -88,7 +88,8 @@
       "license": "LICENSE.txt",
       "include": "assets/installer-safety.nsh",
       "allowElevation": false,
-      "packElevateHelper": false
+      "packElevateHelper": false,
+      "differentialPackage": false
     },
     "publish": null,
     "electronFuses": {
@@ -99,7 +100,7 @@
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true
     },
-    "copyright": "Copyright © 2026 Ryan Morrison",
+    "copyright": "Copyright \u00a9 2026 Ryan Morrison",
     "extraResources": [
       {
         "from": "LICENSE.txt",

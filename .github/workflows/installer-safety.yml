@@ -83,6 +83,11 @@ jobs:
           foreach ($required in @('fresh-shortcut-app-identity','upgraded-shortcut-app-identity')) {
             if (@($report.cases | Where-Object { $_.name -ceq $required -and $_.status -ceq 'passed' }).Count -ne 1) { throw "Required shortcut identity evidence missing: $required" }
           }
+          $expectedPayloadCount = @((Get-Content -Raw "$env:RUNNER_TEMP\stl-installer-safety\input\inputs.json" | ConvertFrom-Json).payload).Count
+          if ($expectedPayloadCount -le 0) { throw 'Missing verified candidate payload manifest.' }
+          foreach ($required in @('fresh-candidate-install','silent-same-version-upgrade','ordinary-uninstall-and-reinstall','interrupted-upgrade-quarantine-and-reinstall')) {
+            if (@($report.operations | Where-Object { $_.case -ceq $required -and  $_.operation -ceq 'candidate-payload-verified' -and $_.files -eq $expectedPayloadCount }).Count -ne 1) { throw "Required exact installed payload verification missing: $required" }
+          }
           $skipped = @($report.cases | Where-Object status -eq 'not-run')
           if ($skipped.Count) { Write-Warning "$($skipped.Count) cases were not run; review evidence before acceptance." }
       - name: Retain safety evidence even on failure

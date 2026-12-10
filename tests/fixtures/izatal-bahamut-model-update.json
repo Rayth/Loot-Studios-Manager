@@ -1,0 +1,470 @@
+{
+  "source": "Maintainer model-update.json, 2026-12-10; private filesystem paths omitted. Non-print member bytes use the existing RC1 fixture in replay.",
+  "bundle": "https://app.lootstudios.com/bundle/izatal-bahamut-breath-weapon-head/",
+  "matches": [
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_LYCHEE/Bahamut_32mm_LYCHEE/Bahamut_32mm_HeadAlt_Supported.lys",
+      "sha256": "a8f15bb1504a87d9e03732203f8fcc3e6ac152fe7d76a5b6ef32d5fb7f6a6aac"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_LYCHEE/Bahamut_32mm_LYCHEE/Bahamut_32mm_NeckAlt_Supported.lys",
+      "sha256": "44a0a85303939e953690a512dcc746c34b998474a0ea749a96b6c947c8d42b4e"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_LYCHEE/Izatal_32mm_LYCHEE/Izatal_32mm_Fire_Supported.lys",
+      "sha256": "f1a7f916fac6547dd34ada2486eb77ca8613ab195f2c3999cd40a873ec2f3d39"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_LYCHEE/Izatal_32mm_LYCHEE/Izatal_32mm_Supported.lys",
+      "sha256": "2a876da11dafec4a7e161437e3982087381763b5020e9402b426b6023bfa508c"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_ReadyToSlice/Bahamut_32mm_ReadyToSlice/Bahamut_32mm_HeadAlt_Supported_Hollow.stl",
+      "sha256": "996882456fb1520c2d0c6d49ab75289fa5f28302881fcf502eb924bbcb7bf90f"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_ReadyToSlice/Bahamut_32mm_ReadyToSlice/Bahamut_32mm_NeckAlt_Supported_Hollow.stl",
+      "sha256": "62c10994ad65869ef237a3085abeba7e1d6ddcdb79ef897c325f79eaa5eb9339"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_ReadyToSlice/Izatal_32mm_ReadyToSlice/Izatal_32mm_Fire_Supported.stl",
+      "sha256": "dd6ebf20fcfea4263d004b5065a159ff30b78b43c937f8c44b1b79f01479e6ea"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_ReadyToSlice/Izatal_32mm_ReadyToSlice/Izatal_32mm_Supported_Hollow.stl",
+      "sha256": "a6bfa32a54b7e03251846048a303a3f558c8a3b6c5071f7dfb214d758d6a2043"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_UnSupported/Bahamut_32mm_UnSupported/Bahamut_32mm_HeadAlt.stl",
+      "sha256": "275d2afc92d4057be9efb65a247c99fede41d6dd87b7ce3b9da9f24468764de6"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_UnSupported/Bahamut_32mm_UnSupported/Bahamut_32mm_NeckAlt.stl",
+      "sha256": "dc83fdeb8e51bbb951907d992543340c439c99172a2ce5d976ba8d7446900605"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_UnSupported/Izatal_32mm_UnSupported/Izatal_32mm.stl",
+      "sha256": "6714efc6744482c184b0fdd900b4008de8a8c38adbe68b7c0859cae2a730a676"
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_UnSupported/Izatal_32mm_UnSupported/Izatal_32mm_Fire.stl",
+      "sha256": "b542d08685fc6f7d15a90c7124116ab226236307d13595fe6e98e71888809135"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Bahamut_75mm_LYCHEE/Bahamut_75mm_FireLed_Supported.lys",
+      "sha256": "64d0f5fdf418a96c60c4f2a39802a9c0b26513ced722cfd1a09a85b373670d82"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Bahamut_75mm_LYCHEE/Bahamut_75mm_Fire_Supported.lys",
+      "sha256": "1a2f067d5ad25d8eacf5ecb8720b42500ff2e42a6c8a5059d059ab69805b93c3"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Bahamut_75mm_LYCHEE/Bahamut_75mm_HeadAlt_Supported.lys",
+      "sha256": "09754b9ea73c42ba1d67fb91c9055d6e1acdafc777c7009861e731ec071b99d7"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Bahamut_75mm_LYCHEE/Bahamut_75mm_HeadLed_Bottom_Supported.lys",
+      "sha256": "f90539c66648a665e9c8935f3086ea39d82a6a3580689983327cfa6aed4797a1"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Bahamut_75mm_LYCHEE/Bahamut_75mm_HeadLed_Top_Supported.lys",
+      "sha256": "38d624b25da3e276aacbafb3b72b0d8115438f783e1dc47699ae93cf0a561c77"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Bahamut_75mm_LYCHEE/Bahamut_75mm_NeckAlt_Supported.lys",
+      "sha256": "c65f6a899a54784e0907098b5fecd5202a17e3cbd4ae3c2d0de3ca8e87203351"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Izatal_75mm_LYCHEE/Izatal_75mm_FireLed_Supported.lys",
+      "sha256": "c90634dc075e1098bf675ac15abbe288d5ea9b502a33691a52037307fb520e19"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Izatal_75mm_LYCHEE/Izatal_75mm_Fire_Supported.lys",
+      "sha256": "c1e0d998215cf6c8a6de78aa2e9e36d07af58bfb5f62ede61bab310418da5d72"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Izatal_75mm_LYCHEE/Izatal_75mm_Led_Bottom_Supported.lys",
+      "sha256": "992f97c1bbaf3c27d41da98c5f38b3d01f20c73944f1184b1738e77676f43700"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Izatal_75mm_LYCHEE/Izatal_75mm_Led_Top_Supported.lys",
+      "sha256": "9aa220c0fed668a772ba6f5b266c608840487b778137be9c4378e205d73e597a"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_LYCHEE/Izatal_75mm_LYCHEE/Izatal_75mm_Supported.lys",
+      "sha256": "91b313ab12f33931f874a61ba63ca6c5378c7023ad00a336e709059d09b7eb75"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Bahamut_75mm_ReadyToSlice/Bahamut_75mm_FireLed_Supported.stl",
+      "sha256": "5aafeb256bf8234fb63edb0dc2a1b4fa0ed53a50be64459934d2bd62f9f9ab2d"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Bahamut_75mm_ReadyToSlice/Bahamut_75mm_Fire_Supported_Hollow.stl",
+      "sha256": "4d715dd3bb969d3c0214e172a3f7a5521cb5f320a2547662c7580f195a70f5bb"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Bahamut_75mm_ReadyToSlice/Bahamut_75mm_HeadAlt_Supported_Hollow.stl",
+      "sha256": "b3ff906bc9900e15ea7b0438f8c06e520cf224721537339619e060552d8ee866"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Bahamut_75mm_ReadyToSlice/Bahamut_75mm_HeadLed_Bottom_Supported_Hollow.stl",
+      "sha256": "c3beaaf6144a96a866af6b99969be3608abec8a53ab1e78bf86bb64efbbe4511"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Bahamut_75mm_ReadyToSlice/Bahamut_75mm_HeadLed_Top_Supported.stl",
+      "sha256": "2b99267b554706a8aad9ec034575cd58322073a6d3d4946bcedc550cca7a9332"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Bahamut_75mm_ReadyToSlice/Bahamut_75mm_NeckAlt_Supported_Hollow.stl",
+      "sha256": "45a197cd97f646af099320fa0580af3fe23b25a7475e6731ca13c1ef9d88e945"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Izatal_75mm_ReadyToSlice/Izatal_75mm_FireLed_Supported.stl",
+      "sha256": "31e9f85951969affbcb0fbd5f8068d553eb91aa53fde968ea36abaf7ece11cb7"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Izatal_75mm_ReadyToSlice/Izatal_75mm_Fire_Supported_Hollow.stl",
+      "sha256": "986fac4aa4b9400a5c75c7ed403d2a7655848a74185a61111b4d9229f6422a89"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Izatal_75mm_ReadyToSlice/Izatal_75mm_Led_Botton_Supported_Hollow.stl",
+      "sha256": "1a811bdf9c5b1fc9a1318bb8ff7283997181ac05cf06d3f104719ae708dcbe57"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Izatal_75mm_ReadyToSlice/Izatal_75mm_Led_Top_Supported.stl",
+      "sha256": "2a0c6ed6ec8315adc61daeec2824c81523fd7fb0832aad9978522382286e17f2"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Izatal_75mm_ReadyToSlice/Izatal_75mm_Supported_Hollow.stl",
+      "sha256": "15d0e3c7b136009a04017a54b9ecd2193b17a294153d695d8c60c7008f32f904"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Bahamut_75mm_UnSupported/Bahamut_75mm_Fire.stl",
+      "sha256": "16faad5a8564fe81edbbd1df0772055cef7b9380436aa1a8dcad1843757f3710"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Bahamut_75mm_UnSupported/Bahamut_75mm_FireLed.stl",
+      "sha256": "aa23a2e85405599229c35a6238126fb3db6e561e60e0f8c866e9ed5447123270"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Bahamut_75mm_UnSupported/Bahamut_75mm_HeadAlt.stl",
+      "sha256": "be7aad58ceae0644d938b5d8f2dd70ce235b8a2cc7584bdd514b0211e715fc34"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Bahamut_75mm_UnSupported/Bahamut_75mm_HeadLed_Bottom.stl",
+      "sha256": "9a609075a11a9a690a37921b4134d452b5439b7d854176a2f27ab86f0ad5c69d"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Bahamut_75mm_UnSupported/Bahamut_75mm_HeadLed_Top.stl",
+      "sha256": "7ee74402c3c8e92f194dbfd4d5b8c290f75c015e657aae089286e4ef33864e5f"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Bahamut_75mm_UnSupported/Bahamut_75mm_NeckAlt.stl",
+      "sha256": "eea7611cf5dcb787f1731e3afe756d2fe0f527b49962761258ff0c77736a1d35"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Izatal_75mm_UnSupported/Izatal_75mm.stl",
+      "sha256": "44e608f2ab8608c10154d92f606d41670db386101c9eed7da432adefaf80a106"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Izatal_75mm_UnSupported/Izatal_75mm_Fire.stl",
+      "sha256": "390d5840f36655fd4f4bd22c5b6bf605cfa436af930f642d8d27e71fe51bddbc"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Izatal_75mm_UnSupported/Izatal_75mm_FireLed.stl",
+      "sha256": "44aad365d03746d413fb76034fa2d2acb9536604cb884adefa6a720c7473e4dd"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Izatal_75mm_UnSupported/Izatal_75mm_Led_Bottom.stl",
+      "sha256": "948aafb4d01fa08f93fb8de2ecb3b9ebe471bc277a33e78e5019a29d2656b20a"
+    },
+    {
+      "sourceId": "3b8ab87c246cf30bebd41811",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_UnSupported/Izatal_75mm_UnSupported/Izatal_75mm_Led_Top.stl",
+      "sha256": "3d12383d2de923d77221598dc305149aefd60bc59e35643dcf0b3adfe6fd8dd0"
+    },
+    {
+      "sourceId": "bf2d4be65e5a8a8990fd5622",
+      "originalPath": "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_3mf/Bahamut_32mm_3mf/Bahamut_32mm_3mf.3mf",
+      "sha256": "8943ad2669468fbbf7291dbc7d6599dac1d30de59e60dd95f7175d311bb349b3"
+    },
+    {
+      "sourceId": "bf2d4be65e5a8a8990fd5622",
+      "originalPath": "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_3mf/Izatal_32mm_3mf/Izatal_32mm_3mf.3mf",
+      "sha256": "a95fc5b3eb95f69cca91139e2cbec4ea37e4c867f4720666cd12847f66f9f2de"
+    },
+    {
+      "sourceId": "bf2d4be65e5a8a8990fd5622",
+      "originalPath": "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Bahamut_32mm_Unsupported/Bahamut_32mm_Fire_FDM.stl",
+      "sha256": "06020cde0249ff75bf8019593912de192bdbb460335f2a200d8294b5347c40db"
+    },
+    {
+      "sourceId": "bf2d4be65e5a8a8990fd5622",
+      "originalPath": "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Bahamut_32mm_Unsupported/Bahamut_32mm_Head_Alt_FDM.stl",
+      "sha256": "4e00af6bee3f826db7a75a3ef2675a9d70fe62c6fd29a9465c5f0e5dc1b512f7"
+    },
+    {
+      "sourceId": "bf2d4be65e5a8a8990fd5622",
+      "originalPath": "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Bahamut_32mm_Unsupported/Bahamut_32mm_Neck_Alt_FDM.stl",
+      "sha256": "52a9cf5de47974a461679468f7add13198227eea8bb19e093c0eb213597b5483"
+    },
+    {
+      "sourceId": "bf2d4be65e5a8a8990fd5622",
+      "originalPath": "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Izatal_32mm_Unsupported/Izatal_32mm_Fire_FDM.stl",
+      "sha256": "99367f68092186df2b6cd0fadf5a74eb8a89ac4557255253f4e9f2a6d5b47d3d"
+    },
+    {
+      "sourceId": "bf2d4be65e5a8a8990fd5622",
+      "originalPath": "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Izatal_32mm_Unsupported/Izatal_32mm_Head_Alt_FDM.stl",
+      "sha256": "82fdd9acbe67840c88550267b2fdeb7dbf22da5fbf7361e31f664d2c7d22412c"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_3mf/Bahamut_EpicScale_3mf/Bahamut_EpicScale_3mf.3mf",
+      "sha256": "5854a609d082358fd02f55aa88a948c29031497a792c756ab3018dec9696b53e"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_3mf/Izatal_EpicScale_3mf/Izatal_EpicScale_3mf.3mf",
+      "sha256": "b42208454a99029a2259945a7e084988e6d69cf40ef9d6da357bef6bf1109454"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Bahamut_EpicScale_Unsupported/Bahamut_EpicScale_Fire_FDM.stl",
+      "sha256": "60e30db6d03413d585e9060e2fc72b6390faac0c4a352fdcb5ec54daf06ce80a"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Bahamut_EpicScale_Unsupported/Bahamut_EpicScale_Fire_LED_FDM.stl",
+      "sha256": "625eb4667d377052dac4573b36439d3667f40c3d75bcaee0eaf913881bdf9a83"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Bahamut_EpicScale_Unsupported/Bahamut_EpicScale_Head_Alt_FDM.stl",
+      "sha256": "baad73ef56236d6d7017c7872b0e6523d2bab4eae72471aa80ea8c62bd50e391"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Bahamut_EpicScale_Unsupported/Bahamut_EpicScale_Head_LED_Bottom_FDM.stl",
+      "sha256": "712252c1df863ae2cfa35cf0e36dcb3e7ef9cc341295e7bf8f997e007f6a3a86"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Bahamut_EpicScale_Unsupported/Bahamut_EpicScale_Head_LED_Top_FDM.stl",
+      "sha256": "93d328035f376c46f43dd9340e26768d1e8a25d0bd38d268611cf165246b5219"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Bahamut_EpicScale_Unsupported/Bahamut_EpicScale_Neck_Alt_FDM.stl",
+      "sha256": "0f950df672be19a1e5330f9a87a910419523a910f7641311d5b81d4b2ce1a2eb"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Bahamut_EpicScale_Unsupported/Bahamut_EpicScale_Neck_LED_FDM.stl",
+      "sha256": "113fd70597fe4aed9f5348231750a796f4e2cc8bb18b6b8a0ccad94c5f93690d"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Izatal_EpicScale_Unsupported/Izatal_EpicScale_Fire_FDM.stl",
+      "sha256": "5b01cc7aabcb6df620e6ede3f193815bdb1bd6394f7b7a498a3320e7e0fee766"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Izatal_EpicScale_Unsupported/Izatal_EpicScale_Fire_LED_FDM.stl",
+      "sha256": "af273e9bfc385ee4d91af9ee736b9950a73a4e348fd4d4097215a2e1e4943f30"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Izatal_EpicScale_Unsupported/Izatal_EpicScale_Head_Alt_FDM.stl",
+      "sha256": "e8f037937a189b87ea862f1fe7c922c9638a41a5877c38fcadfa24b664e0766a"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Izatal_EpicScale_Unsupported/Izatal_EpicScale_Head_LED_Bottom_FDM.stl",
+      "sha256": "5773c1dcaa0cd04880a02295999429cf75633147c281c5d4dca559731c98d22e"
+    },
+    {
+      "sourceId": "54b07014ecb3049e677ec64e",
+      "originalPath": "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_Unsuported/Izatal_EpicScale_Unsupported/Izatal_EpicScale_Head_LED_Top_FDM.stl",
+      "sha256": "8846340cf9b73f0003c00a52750ef8b2ad56b1e6e3f19856a2ca924763d6bcb2"
+    }
+  ],
+  "newMembers": [
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "sourceFilename": "All_IzatalBahamutBreathWeaponHead_32mm.zip",
+      "sourceSHA256": "7e8ca872ae40e2e4b6f520a81f01eb75361878b279d71c63a42ed707c4492075",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_LYCHEE/Bahamut_32mm_LYCHEE/Bahamut_32mm_Fire_Supported.lys",
+      "extractedName": "000001.lys",
+      "kind": "Lychee",
+      "bytes": 11869358,
+      "sha256": "df726c9ccc67c47556a025b465d1132639929be1eb884b05a7fe2ee086162b41",
+      "crc32": "43D42B33",
+      "archiveCRCVerified": true,
+      "expectedCRC32": "43D42B33",
+      "modelId": "882935",
+      "model": "Bahamut Breath Weapon Head",
+      "group": "Bahamut Breath Weapon Head",
+      "material": "Resin",
+      "scale": "32 mm",
+      "variant": "Lychee",
+      "role": "print",
+      "status": "classified",
+      "reasons": [],
+      "evidence": [
+        "Archive filename and official download candidate"
+      ],
+      "confirmedFilenameAliases": [
+        "Bahamut"
+      ]
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "sourceFilename": "All_IzatalBahamutBreathWeaponHead_32mm.zip",
+      "sourceSHA256": "7e8ca872ae40e2e4b6f520a81f01eb75361878b279d71c63a42ed707c4492075",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_ReadyToSlice/Bahamut_32mm_ReadyToSlice/Bahamut_32mm_Fire_Supported.stl",
+      "extractedName": "000007.stl",
+      "kind": "printable",
+      "bytes": 32052284,
+      "sha256": "e6abf835037838b2a5d9b44e85f5bfa79ee41aba7a286113c5ad9fb5341055f2",
+      "crc32": "BFA88D04",
+      "archiveCRCVerified": true,
+      "expectedCRC32": "BFA88D04",
+      "modelId": "882935",
+      "model": "Bahamut Breath Weapon Head",
+      "group": "Bahamut Breath Weapon Head",
+      "material": "Resin",
+      "scale": "32 mm",
+      "variant": "Ready to Slice",
+      "role": "print",
+      "status": "classified",
+      "reasons": [],
+      "evidence": [
+        "Archive filename and official download candidate"
+      ],
+      "confirmedFilenameAliases": [
+        "Bahamut"
+      ]
+    },
+    {
+      "sourceId": "96b5f559c5c5482b0514efea",
+      "sourceFilename": "All_IzatalBahamutBreathWeaponHead_32mm.zip",
+      "sourceSHA256": "7e8ca872ae40e2e4b6f520a81f01eb75361878b279d71c63a42ed707c4492075",
+      "originalPath": "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_UnSupported/Bahamut_32mm_UnSupported/Bahamut_32mm_Fire.stl",
+      "extractedName": "000015.stl",
+      "kind": "printable",
+      "bytes": 30016284,
+      "sha256": "d664f07674ab9692eb1c97f668a40e5dbe7160d5cd0ce3cc54c67850423d8e3d",
+      "crc32": "B36AB383",
+      "archiveCRCVerified": true,
+      "expectedCRC32": "B36AB383",
+      "modelId": "882935",
+      "model": "Bahamut Breath Weapon Head",
+      "group": "Bahamut Breath Weapon Head",
+      "material": "Resin",
+      "scale": "32 mm",
+      "variant": "Unsupported",
+      "role": "print",
+      "status": "classified",
+      "reasons": [],
+      "evidence": [
+        "Archive filename and official download candidate"
+      ],
+      "confirmedFilenameAliases": [
+        "Bahamut"
+      ]
+    }
+  ],
+  "unresolvedPaths": [
+    "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_ReadyToSlice/Bahamut_32mm_ReadyToSlice/Bahamut.png",
+    "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_ReadyToSlice/Bahamut_32mm_ReadyToSlice/IzatalBahamut_AssemblyGuide_Resin.pdf",
+    "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_ReadyToSlice/Izatal_32mm_ReadyToSlice/Izatal.png",
+    "All_IzatalBahamutBreathWeaponHead_32mm/All_IzatalBahamut_32mm_ReadyToSlice/Izatal_32mm_ReadyToSlice/IzatalBahamut_AssemblyGuide_Resin.pdf",
+    "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Bahamut_75mm_ReadyToSlice/Bahamut.png",
+    "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Bahamut_75mm_ReadyToSlice/IzatalBahamut_AssemblyGuide_Resin.pdf",
+    "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Izatal_75mm_ReadyToSlice/Izatal.png",
+    "All_IzatalBahamutBreathWeaponHead_75mm/All_IzatalBahamut_75mm_ReadyToSlice/Izatal_75mm_ReadyToSlice/IzatalBahamut_AssemblyGuide_Resin.pdf",
+    "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_3mf/Bahamut_32mm_3mf/Bahamut.png",
+    "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_3mf/Bahamut_32mm_3mf/IzatalBahamut_AssemblyGuide_FDM.pdf",
+    "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_3mf/Izatal_32mm_3mf/Izatal.png",
+    "IzatalBahamutBreathWeaponHead_32mm_All/IzatalBahamutBreathWeaponHead_All_3mf/Izatal_32mm_3mf/IzatalBahamut_AssemblyGuide_FDM.pdf",
+    "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_3mf/Bahamut_EpicScale_3mf/Bahamut.png",
+    "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_3mf/Bahamut_EpicScale_3mf/IzatalBahamut_AssemblyGuide_FDM.pdf",
+    "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_3mf/Izatal_EpicScale_3mf/Izatal.png",
+    "IzatalBahamutBreathWeaponHead_EpicScale_All/IzatalBahamutBreathWeaponHead_All_3mf/Izatal_EpicScale_3mf/IzatalBahamut_AssemblyGuide_FDM.pdf"
+  ],
+  "transfers": [
+    {
+      "id": "96b5f559c5c5482b0514efea",
+      "filename": "All_IzatalBahamutBreathWeaponHead_32mm.zip",
+      "sha256": "7e8ca872ae40e2e4b6f520a81f01eb75361878b279d71c63a42ed707c4492075",
+      "bytes": 444332146,
+      "status": "verified-transfer"
+    },
+    {
+      "id": "3b8ab87c246cf30bebd41811",
+      "filename": "All_IzatalBahamutBreathWeaponHead_75mm.zip",
+      "sha256": "61e01f35b36933977e9525e155127a2b53e994d471a0d5e0d3256dbf2b06b827",
+      "bytes": 860734945,
+      "status": "verified-transfer"
+    },
+    {
+      "id": "bf2d4be65e5a8a8990fd5622",
+      "filename": "IzatalBahamutBreathWeaponHead_32mm_All.zip",
+      "sha256": "f1b209c1b1bda2c5a5d48d90161c06975cc2d7063dabbcf3324d1ac9f5be38aa",
+      "bytes": 293376114,
+      "status": "verified-transfer"
+    },
+    {
+      "id": "54b07014ecb3049e677ec64e",
+      "filename": "IzatalBahamutBreathWeaponHead_EpicScale_All.zip",
+      "sha256": "7ade73bffd956d7ece7244bee873ba2738c4a4e2dda5fa5a2ee7a35fd79bfe5e",
+      "bytes": 553958646,
+      "status": "verified-transfer"
+    }
+  ]
+}

@@ -564,3 +564,11 @@ Stage 6B scoped source collection passed hosted run 48593129969; actual artifact
 ### Stage 6B — Runtime build dependency inventory (10 December 2026)
 
 Local declaration inventory generated from the exact accepted retained runtime evidence: 443 root declarations, 75 hooks plus one pre-dependency hook, 559 ordered patches in 20 repositories. Pinned Chromium Windows guide requires VS 2026, Windows SDK release 10.0.28000.2270 (toolchain directory 10.0.28000.0). Windows and V8 PGO identities recorded; bytes not fetched. See `CHROMIUM-BUILD-ROUTE.md`. New metadata-only workflow retrieves pinned root and public first-level recursive DEPS metadata; hosted acceptance pending. Complete Windows dependency closure, source/relink route, remaining notices, legal approval, and durable source distribution remain blocked. Accepted installer, scoped source supplement and historical dry run remain unchanged.
+
+## 10 December 2026 — Hosted build inventory acceptance
+
+Run `48606283129` (source `4da1661f031217f7f7026e38d39d75e3bae6c281`) succeeded. Artifact `16432419515`, 362665 bytes, SHA-256 `55e094d6c09a6ad3286eca23b1b7b2a74e42d3a1dcacf365b34543548fd68acb` matched the maintainer-uploaded ZIP. ZIP integrity and 31 internal checksums verified. Six public recursive dependency manifests collected, three conditional private dependencies not requested, no reported errors. Status `build-inventory-incomplete-not-release-approval`. Accept only the bounded metadata collection; full recursive Windows dependency closure, build/relink route and legal determination remain open. No upstream source build or publication approved.
+
+## 10 December 2026 — Application model-update correction
+
+The historical Stage 6B and 6C evidence remains bound to the previously accepted installer, not this changed application source. A new private candidate must pass native regression testing, production typecheck and targeted authenticated model update acceptance before final candidate validation. See DEVELOPMENT-HISTORY.md for the correction, backup and recovery limitations. Reuse the existing Release preparation workflow with sign=false; do not publish or sign. Dependencies and installer configuration remain unchanged; licensing gates remain open. Final Stage 6 acceptance requires evidence bound to the new binary. Overall 5/10 main stages complete.

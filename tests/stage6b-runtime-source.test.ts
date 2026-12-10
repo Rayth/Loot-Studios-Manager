@@ -13,7 +13,7 @@ test('runtime source evidence is a separate read-only workflow, never a publicat
 test('alternate runtime probe pins the accepted installer and official alternate archive, tests only disposable copies',async()=>{
  const text=await readFile(new URL('../scripts/probe-alternate-ffmpeg.ps1',import.meta.url),'utf8');
  for(const sha of ['f6f846c39c109b4bf2a601d2370519690cc6a3910e6564471cb368292ede182d','cd214d64bfe65edeee5c6ea292779724f700ae278f21c6d327c117af87202385','efc62d5b97290331b2edde98c6d818b4d53b645a4274f7e24c640908bf16dfc8'])assert.ok(text.includes(sha));
- assert.match(text,/github-hosted/);assert.match(text,/Installed payload mismatch/);assert.match(text,/Copy-Item -LiteralPath \$install -Destination \$replacement/);assert.match(text,/Copy-Item -LiteralPath \$alternate -Destination \(Join-Path \$replacement 'ffmpeg.dll'\)/);assert.match(text,/Test-Startup 'original'/);assert.match(text,/Test-Startup 'alternate'/);assert.match(text,/Original installed DLL changed/);assert.match(text,/startup-passed-not-release-approval/);assert.match(text,/ffmpegLoadedFromCopy/);
+ assert.match(text,/github-hosted/);assert.match(text,/Installed payload mismatch/);assert.match(text,/Copy-Item -LiteralPath \$install -Destination \$replacement/);assert.match(text,/Copy-Item -LiteralPath \$alternate -Destination \(Join-Path \$replacement 'ffmpeg.dll'\)/);assert.match(text,/Test-Startup 'original'/);assert.match(text,/Test-Startup 'alternate'/);assert.match(text,/Original installed DLL changed/);assert.match(text,/renderer-health-passed-not-release-approval/);assert.match(text,/ffmpegLoadedFromCopy/);
 });
 test('alternate runtime workflow consumes only the fixed previous run, without building, signing or publishing',async()=>{
  const text=await readFile(new URL('../.github/workflows/runtime-alternate-probe.yml',import.meta.url),'utf8');assert.match(text,/run-id: 48452161169/);assert.match(text,/name: stage6b-test-inputs-1/);assert.match(text,/actions: read/);assert.match(text,/windows-2025/);assert.match(text,/persist-credentials: false/);assert.match(text,/if: always\(\)/);assert.doesNotMatch(text,/contents: write|gh release create|npm run dist:win|signpath/);
@@ -28,4 +28,13 @@ test('alternate probe persists primary evidence before cleanup and handles disap
  assert.match(text,/TotalSeconds -ge 5/);assert.match(text,/RedirectStandardOutput/);assert.match(text,/RedirectStandardError/);
  assert.match(text,/launchExitCode/);assert.match(text,/7e700613cfdf5df4a610aa46b45f955efb5212c0813278dfd6d2b2cb79241630/);
  assert.match(text,/Both startup cases must pass/);
+});
+
+test('alternate probe exercises the real packaged renderer and requires graceful shutdown before passing',async()=>{
+ const text=await readFile(new URL('../scripts/probe-alternate-ffmpeg.ps1',import.meta.url),'utf8');
+ assert.match(text,/--force-renderer-accessibility/);assert.match(text,/Add-Type -AssemblyName UIAutomationClient/);assert.match(text,/\$savedEnvironment/);assert.doesNotMatch(text,/Start-Process[^\n]* -Environment /);assert.match(text,/AutomationElement\]::FromHandle/);assert.match(text,/InvokePattern/);
+ assert.match(text,/Bundled 7-Zip 26\.06 — ready/);assert.match(text,/v1\.0\.20/);assert.match(text,/Get started/);
+ assert.match(text,/Invoke-RendererButton \$case \$exe 'Library Management'/);assert.match(text,/Collection overview/);assert.match(text,/Invoke-RendererButton \$case \$exe 'Settings'/);
+ assert.match(text,/Save-ActiveLogs \$case[\s\S]*CloseMainWindow\(\)/);assert.match(text,/Assert-True \(\$case\.ffmpegLoadedFromCopy\)/);assert.match(text,/gracefulShutdown=\$true[\s\S]*status='passed'/);
+ assert.doesNotMatch(text,/--remote-debugging-port|--no-sandbox|--disable-web-security/);
 });

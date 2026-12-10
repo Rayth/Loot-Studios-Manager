@@ -20,8 +20,8 @@ jobs:
           run-id: 48452161169
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/alternate-ffmpeg-input
-      - name: Verify baseline and alternate DLL startup in disposable copies
-        shell: pwsh
+      - name: Verify baseline and alternate renderer health in disposable copies
+        shell: powershell
         run: |
           & ./scripts/probe-alternate-ffmpeg.ps1 -InputDirectory "$env:RUNNER_TEMP/alternate-ffmpeg-input" -OutputDirectory "$env:RUNNER_TEMP/alternate-ffmpeg-evidence"
       - name: Retain probe evidence even on failure

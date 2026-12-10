@@ -1,0 +1,33 @@
+name: Stage 6A - Isolated beta build dependency candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stage6a-beta-build-candidate
+  cancel-in-progress: false
+jobs:
+  resolve:
+    if: github.repository == 'Rayth/STL-Library-Manager' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test candidate experiment safeguards
+        run: node --test tests/beta-build-candidate.test.ts
+      - name: Resolve and audit disposable candidate lockfile without executing packages
+        run: node scripts/probe-beta-build-candidate.mjs
+      - name: Retain candidate resolution and audit evidence even if blocked
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6a-beta-build-candidate-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/beta-build-candidate/**
+          if-no-files-found: error
+          retention-days: 14

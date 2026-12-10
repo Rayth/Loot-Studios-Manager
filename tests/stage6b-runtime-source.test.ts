@@ -38,3 +38,15 @@ test('alternate probe exercises the real packaged renderer and requires graceful
  assert.match(text,/Save-ActiveLogs \$case[\s\S]*CloseMainWindow\(\)/);assert.match(text,/Assert-True \(\$case\.ffmpegLoadedFromCopy\)/);assert.match(text,/gracefulShutdown=\$true[\s\S]*status='passed'/);
  assert.doesNotMatch(text,/--remote-debugging-port|--no-sandbox|--disable-web-security/);
 });
+
+ test('graceful shutdown retains the dashboard handle before closure and requires a real numeric zero exit code',async()=>{
+ const text=await readFile(new URL('../scripts/probe-alternate-ffmpeg.ps1',import.meta.url),'utf8');
+ const shutdown=text.slice(text.indexOf("$case.phase='graceful-shutdown'"),text.indexOf("$case.gracefulShutdown=$true"));
+ assert.match(shutdown,/\[System\.Diagnostics\.Process\]::GetProcessById\(\[int\]\$case\.windowPid\)/);
+ assert.match(shutdown,/\$dashboardHandle=\$main\.Handle[\s\S]*CloseMainWindow\(\)[\s\S]*WaitForExit\(15000\)[\s\S]*\$case\.dashboardExitCode=\$main\.PSBase\.ExitCode/);
+ assert.match(shutdown,/\$null -ne \$case\.dashboardExitCode -and \$case\.dashboardExitCode -is \[int\]/);
+ assert.match(shutdown,/\$case\.dashboardExitCode -eq 0/);
+ assert.match(shutdown,/finally \{ \$main\.Dispose\(\) \}/);
+ assert.match(shutdown,/Child processes remained after ordinary shutdown/);
+ assert.doesNotMatch(shutdown,/Kill\(|Stop-Process|\$main=Get-Process/);
+});

@@ -598,3 +598,12 @@ Local validation: 825/826 runnable Node tests passed (one Windows-only skip, no 
 Baseline main 2421a74e0c312b24391a9d0bdd4dd27e4cd62d3b. Maintainer reports all six Stage 7 private smoke tests passed; manual-only scope accepted, actual release discovery/upgrade remains untested. Maintainer confirms private reporting enabled and designates business email in PRIVACY.md; unsigned initial beta accepted in principle, conditional on other gates and explicit publication approval. Stage 6A locked audit and distribution licensing remain open. Added read-only locked audit workflow; no dependency changes or actual live audit yet. Canonical prerelease validation now supported by build and distribution evidence steps, but native beta build still untested. No application runtime, package version, lockfile, installer configuration or release approval changes. keep-these/ remains ignored.
 
 Local validation: 831 application test cases, 830 passed, 1 Windows-only skipped, zero failed; 44 Python tests passed; production TypeScript 5.8.3 check passed (available Node 25.1.0 types). Initial run caught two workflow/documentation regressions; corrected and full suite rerun. No hosted audit or exact locked Windows compiler/native beta build yet.
+
+## 10 December 2026 — exact locked beta audit
+
+Run 48653328339: blocked (11 moderate, one high), verified maintainer-uploaded evidence. `STAGE6A-BETA-CANDIDATE.md` records advisory paths and the isolated next experiment. Current lock and production installer guards unchanged; no audit, licence or distribution gate waiver.
+
+
+## 10 December 2026 — audit-clean beta dependency experiment and native migration
+
+Run 48662089303 accepted as audit-clean resolution only; zero findings, exact candidate lock retained, no promotion. See STAGE6A-BETA-CANDIDATE.md. Hosted-only isolated migration prepared for v27 ESM template binding, existing pinned NSIS native compiler and unchanged application payload checks. Baseline production manifest/lock unchanged. Native build, installer safety, security promotion and distribution licensing remain pending; no publication. Stage 7 accepted; six of ten stages complete.

@@ -7,3 +7,6 @@ legal/nsis/NSIS-3.04-COPYING.txt -text
 # Exact reviewed upstream licence bytes, including CRLF.
 legal/nsis/UAC-LICENSE.txt -text
 legal/nsis/StdUtils-*.txt -text
+
+# Preserve exact accepted candidate manifest and lockfile hashes.
+tests/fixtures/beta-native/*.json -text

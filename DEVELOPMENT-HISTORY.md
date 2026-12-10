@@ -847,3 +847,8 @@ Maintainer confirmed the corrected update worked and manually verified the files
 ## 10 December 2026 — Stage 7 initial manual application update check
 
 Settings adds explicit stable/beta release metadata check and fixed official release page action. No network request on startup for this feature, no automatic binary download or execution, no library or settings migration, no added npm dependencies. Strict release tag and asset metadata filtering, response bounds, no redirect/credentials and no arbitrary IPC URL. Updated privacy, support and user documentation. Public release and automatic updater remain disabled. See STAGE7.md and BETA-READINESS.md for scope and required native acceptance. The build dependency investigation remains separate.
+
+
+## 10 December 2026 — audit-clean beta dependency experiment and native migration
+
+Run 48662089303 accepted as audit-clean resolution only; zero findings, exact candidate lock retained, no promotion. See STAGE6A-BETA-CANDIDATE.md. Hosted-only isolated migration prepared for v27 ESM template binding, existing pinned NSIS native compiler and unchanged application payload checks. Baseline production manifest/lock unchanged. Native build, installer safety, security promotion and distribution licensing remain pending; no publication. Stage 7 accepted; six of ten stages complete.

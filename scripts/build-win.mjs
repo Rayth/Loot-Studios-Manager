@@ -41,7 +41,7 @@ export function smokeArguments(output){
  const escaped=output.replaceAll('$',()=> '$$');
  return ['-WX','-INPUTCHARSET','UTF8',`-XOutFile "${escaped}"`,'-XName "Stage 6B quoted argument smoke test"','-'];
 }
-async function smokeNativeCompiler(compiler){
+export async function smokeNativeCompiler(compiler){
  const temporary=await mkdtemp(join(tmpdir(),'stl nsis native smoke '));
  try{
   const output=join(temporary,'quoted output setup.exe');

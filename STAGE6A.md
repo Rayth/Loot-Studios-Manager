@@ -64,3 +64,12 @@ Verification: all 735 runtime tests passed (733 retained, two added) under Linux
 ## 10 December 2026 — upstream dependency checkpoint
 
 Upstream node-gyp PR 3396 merged 8 December and v13.2.0 released 9 December (see BETA-READINESS.md). Electron Rebuild main still declares node-gyp ^12.2.0 and latest release is v4.2.1; electron-builder issue 10683 remains open, newest builder prerelease is 27.0.0-alpha.17. The upstream fix is promising but not an accepted compatible locked dependency chain. No audit was rerun in this checkpoint, no package/lock changes or security gate waiver. Wait for compatible dependency-chain evidence before promoting a build candidate; independently advance private beta preparation.
+
+## 10 December 2026 — locked audit evidence and next experiment
+
+Run 48653328339 confirmed 12 package findings (11 moderate, one high). Uploaded artifact digest and CRLF input identities independently matched. See `STAGE6A-BETA-CANDIDATE.md` for the bounded cross-major resolution-only candidate experiment; no dependency installation, production override, native migration or gate waiver. Supersedes the prior instruction to wait passively for compatible releases, not the prohibition on promoting unverified overrides.
+
+
+## 10 December 2026 — audit-clean beta dependency experiment and native migration
+
+Run 48662089303 accepted as audit-clean resolution only; zero findings, exact candidate lock retained, no promotion. See STAGE6A-BETA-CANDIDATE.md. Hosted-only isolated migration prepared for v27 ESM template binding, existing pinned NSIS native compiler and unchanged application payload checks. Baseline production manifest/lock unchanged. Native build, installer safety, security promotion and distribution licensing remain pending; no publication. Stage 7 accepted; six of ten stages complete.

@@ -4,11 +4,16 @@ import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
 import {lstat,readFile,realpath,readdir} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {hashFile} from './verify-release.mjs';
 export const nsisToolset=Object.freeze({version:'1.2.1',compilerVersion:'3.12',builderVersion:'26.18.0',label:'nsis@1.2.1',archive:'nsis-bundle-3.12.tar.gz',archiveSha256:'56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4',compiler:'windows/Bin/makensis.exe',notice:'LICENSE'});
 export const nsisOverrides=['ELECTRON_BUILDER_NSIS_DIR','ELECTRON_BUILDER_NSIS_RESOURCES_DIR','CUSTOM_NSIS_RESOURCES'];
+export const experimentalBuilderVersion='27.0.0-alpha.17';
 export function assertNsisConfiguration(pkg,lock,env=process.env){
- if(pkg.build?.toolsets?.nsis!==nsisToolset.version||lock.packages?.['node_modules/electron-builder']?.version!==nsisToolset.builderVersion||lock.packages?.['node_modules/app-builder-lib']?.version!==nsisToolset.builderVersion)throw Error('Unreviewed NSIS toolset or electron-builder version.');
+ const builder=lock.packages?.['node_modules/electron-builder']?.version;
+ const experimental=builder===experimentalBuilderVersion&&env.STL_BETA_NATIVE_CANDIDATE==='1'&&env.GITHUB_ACTIONS==='true'&&env.RUNNER_ENVIRONMENT==='github-hosted'&&env.RUNNER_OS==='Windows'&&env.GITHUB_REPOSITORY?.toLowerCase()==='rayth/stl-library-manager'&&env.GITHUB_EVENT_NAME==='workflow_dispatch';
+ if(pkg.build?.toolsets?.nsis!==nsisToolset.version||(!experimental&&builder!==nsisToolset.builderVersion)||lock.packages?.['node_modules/app-builder-lib']?.version!==builder)throw Error('Unreviewed NSIS toolset or electron-builder version.');
+ if(experimental&&(pkg.build?.nativeModules?.npmRebuild!==false||'npmRebuild' in pkg.build||pkg.build.win?.sign!==false||pkg.build.publish!==null||pkg.devDependencies?.['electron-builder']!==experimentalBuilderVersion||pkg.overrides?.['@electron/rebuild@4.2.1']?.['node-gyp']!=='13.2.0'||lock.packages?.['node_modules/node-gyp']?.version!=='13.2.0'))throw Error('Unreviewed experimental NSIS build configuration.');
  if(nsisOverrides.some(k=>env[k])||pkg.build.nsis?.customNsisBinary||pkg.build.nsis?.customNsisResources)throw Error('Custom NSIS toolset override refused.');
 }
 export function assertCompilerVersion(version){if(!/^v?3\.12(?:$|[ .+_-])/.test(version))throw Error(`Unexpected NSIS compiler version: ${version}`);}
@@ -29,8 +34,10 @@ export async function resolvePinnedNsis({projectRoot,download=false,cache}={}){
  const pkg=JSON.parse(await readFile(join(projectRoot,'package.json'),'utf8'));const lock=JSON.parse(await readFile(join(projectRoot,'package-lock.json'),'utf8'));
  assertNsisConfiguration(pkg,lock);
  const require=createRequire(join(projectRoot,'package.json'));
- const {getCacheDirectory,downloadBuilderToolset}=require('app-builder-lib/out/util/electronGet.js');
- const selectedCache=cache??getCacheDirectory({allowEnvVarOverride:true});
+ const experimental=lock.packages['node_modules/electron-builder']?.version===experimentalBuilderVersion;
+ const tools=experimental?await import(pathToFileURL(require.resolve('app-builder-lib/internal')).href):require('app-builder-lib/out/util/electronGet.js');
+ const {downloadBuilderToolset}=tools;
+ const selectedCache=cache??(experimental?await tools.cacheDirectoryOverrideAllowed.value:tools.getCacheDirectory({allowEnvVarOverride:true}));
  // Use the exact locked builder's downloader, independent of its batch-file launcher.
  const downloaded=download?await downloadBuilderToolset({releaseName:nsisToolset.label,filenameWithExt:nsisToolset.archive,checksums:{[nsisToolset.archive]:nsisToolset.archiveSha256}}):null;
  const result=await validateCachedNsis(selectedCache);

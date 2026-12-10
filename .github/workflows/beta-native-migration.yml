@@ -1,0 +1,157 @@
+name: Stage 6A - Isolated beta native installer migration
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stage6a-beta-native-migration
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'Rayth/STL-Library-Manager' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare canonical Windows test temporary directory
+        run: node scripts/prepare-ci-temp.mjs
+      - name: Run baseline regression suite without changing production dependencies
+        run: npm test
+      - name: Stage tracked source into an isolated candidate workspace
+        shell: pwsh
+        env:
+          STL_BETA_NATIVE_CANDIDATE: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $work = Join-Path $env:RUNNER_TEMP 'stl-beta-native-work'
+          $evidence = Join-Path $env:RUNNER_TEMP 'stl-beta-native-evidence'
+          $archive = Join-Path $env:RUNNER_TEMP 'stl-beta-native-source.zip'
+          if ((Test-Path -LiteralPath $work) -or (Test-Path -LiteralPath $evidence) -or (Test-Path -LiteralPath $archive)) { throw 'Candidate directories must be fresh.' }
+          New-Item -ItemType Directory -Path $work,$evidence | Out-Null
+          git archive --format=zip -o $archive HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Source archive failed.' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $work
+          Push-Location $work
+          try {
+            node scripts/beta-native-candidate.mjs prepare | Tee-Object -FilePath "$evidence/preparation.json"
+            if ($LASTEXITCODE -ne 0) { throw 'Candidate preparation failed.' }
+            Copy-Item package.json,package-lock.json -Destination $evidence
+          } finally { Pop-Location }
+      - name: Install exact candidate without lifecycle scripts and repeat audit
+        shell: pwsh
+        env:
+          STL_BETA_NATIVE_CANDIDATE: '1'
+        working-directory: ${{ runner.temp }}/stl-beta-native-work
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'stl-beta-native-evidence'
+          npm.cmd ci --ignore-scripts --engine-strict --no-audit --no-fund --registry=https://registry.npmjs.org/ *> "$evidence/npm-ci.txt"
+          if ($LASTEXITCODE -ne 0) { Get-Content "$evidence/npm-ci.txt"; throw 'Candidate clean install failed.' }
+          npm.cmd audit --include=dev --audit-level=moderate --registry=https://registry.npmjs.org/ --json | Out-File -Encoding utf8 "$evidence/npm-audit.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate audit failed.' }
+          $audit = Get-Content -Raw "$evidence/npm-audit.json" | ConvertFrom-Json
+          if ($null -eq $audit.metadata.vulnerabilities.total -or $audit.metadata.vulnerabilities.total -ne 0) { throw 'Candidate audit is not zero findings.' }
+          node scripts/beta-native-candidate.mjs verify
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate input changed.' }
+          npm.cmd run typecheck *> "$evidence/typecheck.txt"
+          if ($LASTEXITCODE -ne 0) { Get-Content "$evidence/typecheck.txt"; throw 'Locked production typecheck failed.' }
+      - name: Build isolated unsigned migration candidate and verify production payload
+        shell: pwsh
+        working-directory: ${{ runner.temp }}/stl-beta-native-work
+        env:
+          STL_BETA_NATIVE_CANDIDATE: '1'
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/stl-beta-native-cache
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'stl-beta-native-evidence'
+          foreach ($script in @('prepare-7zip','prepare-electron','probe-nsis-shortcuts','build-win-v27-candidate','verify-release','collect-nsis-evidence','prepare-distribution-materials')) {
+            node "scripts/$script.mjs" *> "$evidence/$script.txt"
+            $code = $LASTEXITCODE
+            Get-Content "$evidence/$script.txt"
+            if ($code -ne 0) { throw "Candidate stage failed: $script ($code)" }
+          }
+          node scripts/beta-native-candidate.mjs verify
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate input changed during build.' }
+      - name: Prepare verified test inputs for separate disposable runner
+        id: inputs
+        shell: pwsh
+        working-directory: ${{ runner.temp }}/stl-beta-native-work
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --input-type=module -e "import {prepare} from './scripts/prepare-installer-sandbox.mjs'; import {appendFileSync} from 'node:fs'; const r=await prepare({sourceCommit:process.env.GITHUB_SHA}); appendFileSync(process.env.GITHUB_OUTPUT,'input='+r.input+'\n');"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare verified installer inputs.' }
+      - name: Transfer verified unsigned test inputs only
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6a-beta-native-test-inputs-${{ github.run_attempt }}
+          path: ${{ steps.inputs.outputs.input }}
+          retention-days: 7
+          if-no-files-found: error
+      - name: Retain migration build evidence even if blocked
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6a-beta-native-build-evidence-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/stl-beta-native-evidence/**
+            ${{ runner.temp }}/stl-beta-native-work/release/evidence/**
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Verify baseline checkout remains unchanged
+        if: always()
+        shell: pwsh
+        run: |
+          git diff --exit-code HEAD -- package.json package-lock.json scripts assets
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline checkout changed.' }
+  safety:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions: {}
+    steps:
+      - name: Prepare fresh disposable test directories
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows') { throw 'Only a GitHub-hosted Windows VM is supported.' }
+          $root = Join-Path $env:RUNNER_TEMP 'stl-installer-safety'
+          if (Test-Path -LiteralPath $root) { throw 'Test directories already exist.' }
+          New-Item -ItemType Directory -Path "$root\input","$root\evidence" | Out-Null
+      - uses: actions/download-artifact@v7
+        with:
+          name: stage6a-beta-native-test-inputs-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stl-installer-safety/input
+      - name: Execute isolated native installer tests
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:RUNNER_TEMP\stl-installer-safety\input\installer-safety-guest.ps1" -GitHubHosted
+          $report = Get-Content -Raw "$env:RUNNER_TEMP\stl-installer-safety\evidence\installer-safety.json" | ConvertFrom-Json
+          if ($report.state -cne 'automated-cases-passed' -or $report.sourceCommit -cne $env:GITHUB_SHA -or @($report.cases | Where-Object status -eq 'failed').Count -ne 0) { throw 'Safety tests did not pass.' }
+          foreach ($required in @('interrupted-upgrade','interrupted-upgrade-retry-refused','interrupted-upgrade-quarantine-and-reinstall')) {
+            if (@($report.cases | Where-Object { $_.name -ceq $required -and $_.status -ceq 'passed' }).Count -ne 1) { throw "Required native upgrade interruption evidence missing: $required" }
+          }
+          foreach ($required in @('fresh-shortcut-app-identity','upgraded-shortcut-app-identity')) {
+            if (@($report.cases | Where-Object { $_.name -ceq $required -and $_.status -ceq 'passed' }).Count -ne 1) { throw "Required shortcut identity evidence missing: $required" }
+          }
+          $expectedPayloadCount = @((Get-Content -Raw "$env:RUNNER_TEMP\stl-installer-safety\input\inputs.json" | ConvertFrom-Json).payload).Count
+          if ($expectedPayloadCount -le 0) { throw 'Missing verified candidate payload manifest.' }
+          foreach ($required in @('fresh-candidate-install','silent-same-version-upgrade','ordinary-uninstall-and-reinstall','interrupted-upgrade-quarantine-and-reinstall')) {
+            if (@($report.operations | Where-Object { $_.case -ceq $required -and  $_.operation -ceq 'candidate-payload-verified' -and $_.files -eq $expectedPayloadCount }).Count -ne 1) { throw "Required exact installed payload verification missing: $required" }
+          }
+          $skipped = @($report.cases | Where-Object status -eq 'not-run')
+          if ($skipped.Count) { Write-Warning "$($skipped.Count) cases were not run; review evidence before acceptance." }
+      - name: Retain safety evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6a-beta-native-safety-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stl-installer-safety/evidence/**
+          retention-days: 14
+          if-no-files-found: warn

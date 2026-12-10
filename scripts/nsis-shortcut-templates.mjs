@@ -29,14 +29,19 @@ export function verifiedRewrite(bytes,record){
  return record.path==='include/installer.nsh'?rewriteNativeExtraction(text):text;
 }
 async function assertNoCalls(dir){for(const entry of await readdir(dir,{withFileTypes:true})){const path=join(dir,entry.name);if(entry.isSymbolicLink())throw Error('Linked template input refused.');if(entry.isDirectory())await assertNoCalls(path);else if(/\.ns[hi]$/i.test(entry.name)&&/WinShell::/i.test(await readFile(path,'utf8')))throw Error('Unexpected WinShell template reference: '+entry.name);}}
+// The candidate uses the same strict rewrite with an isolated copy, but a
+// separate ESM path adapter instead of mutating a CommonJS export.
+export async function prepareShortcutOverlay(source,overlay,records=reviewedTemplates){
+ await cp(source,overlay,{recursive:true,errorOnExist:true,force:false,verbatimSymlinks:true});
+ for(const record of records){const file=join(overlay,record.path);await writeFile(file,verifiedRewrite(await readFile(file),record));}
+ await assertNoCalls(overlay);
+}
 export async function withShortcutTemplates(module,build){
  const descriptor=Object.getOwnPropertyDescriptor(module,'nsisTemplatesDir');
  if(!descriptor?.writable||typeof descriptor.value!=='string')throw Error('Locked NSIS template resolver incompatible.');
  const temp=await mkdtemp(join(tmpdir(),'stl-nsis-templates-'));
  try{
-  const overlay=join(temp,'nsis');await cp(descriptor.value,overlay,{recursive:true,errorOnExist:true,force:false,verbatimSymlinks:true});
-  for(const record of reviewedTemplates){const file=join(overlay,record.path);await writeFile(file,verifiedRewrite(await readFile(file),record));}
-  await assertNoCalls(overlay);
+  const overlay=join(temp,'nsis');await prepareShortcutOverlay(descriptor.value,overlay);
   module.nsisTemplatesDir=overlay;
   if(module.nsisTemplatesDir!==overlay)throw Error('Cannot activate reviewed shortcut template overlay.');
   return await build();

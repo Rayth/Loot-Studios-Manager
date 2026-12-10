@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,mkdtempSync,writeFileSync,rmSync,realpathSync} from 'node:fs';
+import {registerHooks} from 'node:module';
+import {tmpdir} from 'node:os';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+import {candidateInputs,migratedManifest,acceptedCandidate,assertHostedCandidate,sha256} from '../scripts/beta-native-candidate.mjs';
+import {verifyCandidateLock} from '../scripts/probe-beta-build-candidate.mjs';
+import {redirectTemplateBinding,templateLoadHook,assertNativeCompiler,reviewedV27Templates} from '../scripts/build-win-v27-candidate.mjs';
+import {assertNsisConfiguration} from '../scripts/nsis-toolset.mjs';
+import {directCompiler} from '../scripts/build-win.mjs';
+const root=fileURLToPath(new URL('..',import.meta.url));
+const read=(p:string)=>readFileSync(join(root,p));
+const baseline=JSON.parse(read('package.json').toString()),oldLock=JSON.parse(read('package-lock.json').toString());
+const env={STL_BETA_NATIVE_CANDIDATE:'1',GITHUB_ACTIONS:'true',RUNNER_ENVIRONMENT:'github-hosted',RUNNER_OS:'Windows',GITHUB_REPOSITORY:'Rayth/STL-Library-Manager',GITHUB_EVENT_NAME:'workflow_dispatch'};
+test('retained candidate bytes match the accepted hosted audit and existing production runtime pins',()=>{
+ const {candidate,lock,lockBytes}=candidateInputs(root);
+ assert.equal(sha256(lockBytes),acceptedCandidate.lockSha256);assert.ok(verifyCandidateLock(baseline,oldLock,candidate,lock).length>0);
+ const pkg=migratedManifest(candidate);assert.equal(pkg.build.nativeModules.npmRebuild,false);assert.equal(pkg.build.win.sign,false);assert.equal(pkg.build.publish,null);assert.equal(pkg.build.npmRebuild,undefined);
+ const restored=structuredClone(pkg);delete restored.build.nativeModules;delete restored.build.win.sign;restored.build.npmRebuild=false;assert.deepEqual(restored,candidate);
+ assert.equal(baseline.devDependencies['electron-builder'],'^26.0.0');assert.equal(oldLock.packages['node_modules/electron-builder'].version,'26.18.0');
+});
+test('candidate build and toolset cannot be used by the ordinary local production builder',()=>{
+ const {candidate,lock}=candidateInputs(root),pkg=migratedManifest(candidate);
+ assert.throws(()=>assertHostedCandidate(root,{},'win32','x64'),/dedicated hosted/);
+ assert.throws(()=>assertNsisConfiguration(pkg,lock,{}),/Unreviewed/);
+ assert.doesNotThrow(()=>assertNsisConfiguration(pkg,lock,env));
+ assert.throws(()=>assertNsisConfiguration({...pkg,build:{...pkg.build,win:{...pkg.build.win,sign:true}}},lock,env),/experimental/);
+ assert.throws(()=>assertNsisConfiguration(pkg,lock,{...env,ELECTRON_BUILDER_NSIS_DIR:'other'}),/override refused/);
+});
+test('ESM hook rewrites exactly one reviewed template binding and refuses changed bytes or format',()=>{
+ const src='import { getTemplatePath } from "../../../util/pathManager.js";\nexport const nsisTemplatesDir = getTemplatePath("nsis");\nexport const untouched = true;\n';
+ const overlay='C:\\test with spaces\\nsis',url='file:///candidate/dist/nsisUtil.js';
+ assert.match(redirectTemplateBinding(src,overlay),/export const untouched = true/);
+ assert.ok(redirectTemplateBinding(src,overlay).includes(JSON.stringify(overlay)));
+ assert.throws(()=>redirectTemplateBinding(src+src,overlay),/Unreviewed/);assert.throws(()=>redirectTemplateBinding('export const nsisTemplatesDir = other();',overlay),/Unreviewed/);
+ let calls=0;const hook=templateLoadHook(url,Buffer.from(src),overlay,()=>calls++);
+ const other={format:'module',source:'anything'};assert.equal(hook('file:///other.js',{},()=>other),other);assert.equal(calls,0);
+ const output=hook(url,{},()=>({format:'module',source:Buffer.from(src)}));assert.equal(calls,1);assert.equal(output.source,redirectTemplateBinding(src,overlay));
+ assert.throws(()=>hook(url,{},()=>({format:'module',source:src+'changed'})),/bytes changed/);assert.throws(()=>hook(url,{},()=>({format:'commonjs',source:src})),/format/);
+ assert.equal(reviewedV27Templates.length,2);assert.equal(reviewedV27Templates[0].counts.SetLnkAUMI,5);
+});
+test('candidate verifies upstream native compiler resolution without allowing batch or alternate toolset',()=>{
+ const expected=directCompiler(join('cache','nsis'), '1.2.1',null,{});assert.doesNotThrow(()=>assertNativeCompiler(expected,expected));
+ assert.throws(()=>assertNativeCompiler({...expected,path:'makensis.cmd'},expected),/differs/);
+ assert.throws(()=>assertNativeCompiler({...expected,env:{NSISDIR:'elsewhere'}},expected),/differs/);
+ assert.throws(()=>assertNativeCompiler({...expected,env:{...expected.env,OTHER:'1'}},expected),/differs/);
+});
+test('workflow isolates exact candidate and runs existing native safety only on separate runner',()=>{
+ const w=read('.github/workflows/beta-native-migration.yml').toString();
+ assert.match(w,/git archive --format=zip/);assert.match(w,/npm.cmd ci --ignore-scripts --engine-strict/);assert.match(w,/vulnerabilities.total -ne 0/);
+ assert.match(w,/build-win-v27-candidate','verify-release','collect-nsis-evidence','prepare-distribution-materials'/);
+ assert.match(w,/needs: build\s+runs-on: windows-2025/);assert.match(w,/permissions: \{\}/);assert.match(w,/if: always\(\)/);
+ assert.doesNotMatch(w,/contents: write|gh release|--publish always|signpath/);
+ const old=read('.github/workflows/installer-safety.yml').toString().split('  safety:\n')[1];
+ const safety=w.split('  safety:\n')[1];assert.equal(safety,old.replaceAll('stage6b-test-inputs-','stage6a-beta-native-test-inputs-').replaceAll('stage6b-installer-safety-','stage6a-beta-native-safety-'));
+});
+
+test('actual synchronous ESM loader redirects only the disposable module and leaves disk bytes unchanged',async()=>{
+ const temporary=realpathSync(mkdtempSync(join(tmpdir(),'stl-esm-test-')));
+ const file=join(temporary,'nsisUtil.mjs'),url=pathToFileURL(file).href;
+ const source=Buffer.from('const getTemplatePath = x => x;\nexport const nsisTemplatesDir = getTemplatePath("nsis");\nexport const untouched = 7;\n');
+ writeFileSync(file,source);let count=0;
+ const overlay=join(temporary,'overlay with spaces');
+ const hook=registerHooks({load:templateLoadHook(url,source,overlay,()=>count++)});
+ try{const module=await import(url);assert.equal(module.nsisTemplatesDir,overlay);assert.equal(module.untouched,7);assert.equal(count,1);assert.deepEqual(readFileSync(file),source);}
+ finally{hook.deregister();rmSync(temporary,{recursive:true,force:true});}
+});

@@ -1,0 +1,40 @@
+name: Stage 6B - Windows source route probes
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: stage6b-runtime-source-profile
+  cancel-in-progress: false
+jobs:
+  source-profile:
+    if: github.repository == 'Rayth/STL-Library-Manager' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test scenario and source probe safeguards
+        run: python3 -m unittest discover -s tests -p test_runtime_source_profile.py -v
+      - name: Retrieve accepted runtime metadata evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/Rayth/STL-Library-Manager/actions/artifacts/16432419515/zip > "$RUNNER_TEMP/accepted-inventory.zip"
+      - name: Profile Windows declarations and probe selected pinned public endpoints
+        run: |
+          set -euo pipefail
+          python3 scripts/profile-runtime-source.py --inventory "$RUNNER_TEMP/accepted-inventory.zip" --output "$RUNNER_TEMP/windows-source-profile" --probe 2>&1 | tee "$RUNNER_TEMP/source-profile.log"
+      - name: Retain diagnostics and source profile only
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6b-windows-source-profile-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/windows-source-profile/**
+            ${{ runner.temp }}/source-profile.log
+          if-no-files-found: warn
+          retention-days: 14

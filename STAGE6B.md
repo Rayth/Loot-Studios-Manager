@@ -270,3 +270,5 @@ For the current unresolved licensing decision and exact source map, see `STAGE6B
 ## Stage 6C preparation authorisation (10 December 2026)
 
 The maintainer authorises non-publishing preparation in parallel with the remaining Stage 6B licensing determination. The historical Stage 6C hold remains applicable to final distribution/publication approval, not the accepted-candidate preparation dry run. Functional acceptance is unchanged; no new installer or repeat acceptance required for this audit/CI-only update. See `STAGE6C.md` and the expanded `STAGE6B-LICENSING-DECISION.md`. No legal, security or signing waiver; overall 5/10 main stages complete.
+
+10 December 2026 — Runtime build metadata inventory implemented, locally tested against retained exact Electron/Chromium source evidence. Run only `Stage 6B - Runtime build dependency inventory` for the next bounded metadata collection; no installer build or functional acceptance repetition. See `CHROMIUM-BUILD-ROUTE.md` for counts, exact toolchain/profile pins, scope limitations and delivery recommendation.

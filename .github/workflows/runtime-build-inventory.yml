@@ -1,0 +1,41 @@
+name: Stage 6B - Runtime build dependency inventory
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: stage6b-runtime-build-inventory
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: github.repository == 'Rayth/STL-Library-Manager' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test metadata collector
+        run: python3 -m unittest discover -s tests -p test_runtime_build_inventory.py -v
+      - name: Retrieve retained runtime evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/Rayth/STL-Library-Manager/actions/artifacts/16357549484/zip > "$RUNNER_TEMP/runtime-input.zip"
+      - name: Collect pinned build and recursive dependency metadata only
+        run: |
+          set -euo pipefail
+          python3 scripts/inventory-runtime-build.py --runtime "$RUNNER_TEMP/runtime-input.zip" --output "$RUNNER_TEMP/build-inventory" --collect-metadata 2>&1 | tee "$RUNNER_TEMP/build-inventory.log"
+      - name: Retain metadata and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6b-runtime-build-inventory-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/build-inventory/**
+            ${{ runner.temp }}/build-inventory.log
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14

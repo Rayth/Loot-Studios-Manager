@@ -61,3 +61,5 @@ Stage 6C preparation may proceed without claiming compliance; new workflow reuse
 ## 10 December 2026 — Scoped Chromium source evidence implementation
 
 `CHROMIUM-SOURCE-REVIEW.md` documents the pinned linkage/patch findings and expanded MPL source scope (including Mozilla Windows Cert, PSM, ISimpleDOM, url_parse and AXE). New read-only workflow collects exact source archives and commit/tree proofs without executing upstream code. Await successful hosted verification and review; Blink LGPL linking/build closure, remaining component scope, durable source delivery, FFmpeg replacement and other gates remain unresolved. No distribution approval.
+
+10 December 2026 — The root build-declaration inventory and practical distribution proposal are recorded in `CHROMIUM-BUILD-ROUTE.md`. They do not establish a complete Windows gclient dependency graph or legal compliance. Hosted metadata-only collection is pending; no public distribution or signing permission is granted.

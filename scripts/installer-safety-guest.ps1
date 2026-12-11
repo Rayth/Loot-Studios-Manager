@@ -156,6 +156,33 @@ function Expect-UninstallRefusal([string]$arguments='/S /currentuser') {
   Assert-True ($code -eq 2) "Expected safety refusal (2) from uninstaller worker, got $code"
   Remove-Item -LiteralPath $worker
 }
+# A normal NSIS launcher can start a detached temporary uninstaller. Even
+# Start-Process -Wait may return before that worker has completed. Observe the
+# actual removal results, with a monotonic deadline, never delete leftovers.
+function Get-UninstallPostconditions($key,$uninstallKey) {
+  $directoryPresent = Test-Path -LiteralPath $install
+  $installKeyPresent = Test-Path -LiteralPath $key
+  $uninstallKeyPresent = Test-Path -LiteralPath $uninstallKey
+  $shortcutsPresent = @(Shortcut-Paths | Where-Object { Test-Path -LiteralPath $_ }).Count
+  return @{directoryPresent=$directoryPresent; installKeyPresent=$installKeyPresent; uninstallKeyPresent=$uninstallKeyPresent; shortcutsPresent=$shortcutsPresent; complete=(-not $directoryPresent -and -not $installKeyPresent -and -not $uninstallKeyPresent -and $shortcutsPresent -eq 0)}
+}
+function Wait-UninstallPostconditions($key,$uninstallKey) {
+  $timer=[Diagnostics.Stopwatch]::StartNew()
+  $initial=Get-UninstallPostconditions $key $uninstallKey
+  $state=$initial
+  $polls=1
+  while (-not $state.complete -and $timer.ElapsedMilliseconds -lt 30000) {
+    Start-Sleep -Milliseconds 100
+    $state=Get-UninstallPostconditions $key $uninstallKey
+    $polls++
+  }
+  $timer.Stop()
+  $operations.Add(@{case=$script:currentCase; operation='uninstaller-postconditions'; initial=$initial; final=$state; elapsedMs=$timer.ElapsedMilliseconds; polls=$polls; utc=[DateTime]::UtcNow.ToString('o')})
+  Save-Report 'running'
+  # This is a strict assertion of actual effects, not a successful launcher
+  # exit code or an assumed worker exit code. No retries or manual cleanup.
+  Assert-True $state.complete 'Ordinary uninstall postconditions were not satisfied within 30 seconds.'
+}
 function Invoke-OrdinaryUninstall {
   $original=Uninstaller
   $entry=Uninstall-Entry
@@ -167,6 +194,7 @@ function Invoke-OrdinaryUninstall {
   # insufficient; wait for the complete process tree and inspect its effects.
   $code=Run-Binary $original '/S /currentuser' -WaitForTree -operation 'uninstaller-launcher'
   Assert-True ($code -eq 0) "Uninstall launcher failed ($code)."
+  Wait-UninstallPostconditions $key $uninstallKey
   Assert-True (-not (Test-Path -LiteralPath $install)) 'Installation directory remained after ordinary uninstall.'
   Assert-True (-not (Test-Path -LiteralPath $uninstallKey)) 'Uninstall registration remained.'
   Assert-True (-not (Test-Path -LiteralPath $key)) 'Install registration remained.'

@@ -52,3 +52,27 @@ test('selected category still requires direct placement, despite matching legacy
  const f=fixture();f.alternative.selection='selected';f.dest.planHash=f.review.planHash=f.supplementary.planHash=hash(f.plan);
  assert.equal(missing(f),true);assert.equal(historical(f).complete,false);assert.ok(completionTargets(f.plan,f.dest).includes(f.alternative.id));assert.match(evaluate(f).missingContent.find(r=>r.id===f.alternative.id)?.reason??'',/^Selected printable/);
 });
+
+test('mixed narrow category is targeted for real recovery, not treated as covered',async()=>{
+ const {alternativeRecoveryScopes}=await import('../src/coverage-audit.mjs');const {missingVariantPlan}=await import('../src/variant-recovery.mjs');
+ const f=fixture();f.dest.results=f.dest.results.map(r=>r.modelId==='2'?{...r,variant:'Presupported Hollow'}:r);
+ const scopes=alternativeRecoveryScopes(f.plan,f.dest);assert.deepEqual(scopes,[{id:f.alternative.id,coverageIds:f.plan.rows.slice(1,4).map(r=>r.id)}]);
+ const audit={bundle:f.plan.bundle,planHash:f.dest.planHash,coverageVerified:false,publicationPerformed:false,previewOnly:true,coverage:{...auditCandidates(f.plan,f.dest,{includeConcreteVariants:true}),alternativeRecoveryScopes:scopes}};
+ assert.equal(missing(f),true);assert.equal(missingVariantPlan(f.plan,audit),null);const target=missingVariantPlan(f.plan,audit,{allowSelectedMissing:true});assert.ok(target);assert.deepEqual(target.recoveryScope.candidateIds,[f.alternative.id]);assert.deepEqual(target.rows.find(r=>r.id===f.alternative.id)?.proposedCoverage,scopes[0].coverageIds);
+ assert.throws(()=>missingVariantPlan(f.plan,{...audit,coverage:{...audit.coverage,alternativeRecoveryScopes:[{...scopes[0],coverageIds:scopes[0].coverageIds.slice(1)}]}},{allowSelectedMissing:true}),/Invalid category recovery candidate/);
+ assert.deepEqual(alternativeRecoveryScopes(f.plan,{...f.dest,results:f.dest.results.filter(r=>r.modelId!=='2')}),[]);
+ const complete=fixture();assert.deepEqual(alternativeRecoveryScopes(complete.plan,complete.dest),[]);
+ // Verified alternative members satisfy the archive only after inspection;
+ // no change to the generic model's existing hollow placement is required.
+ const rows=f.dest.results.filter(r=>r.modelId==='1').map(r=>({...r,sourceId:f.alternative.id,originalPath:r.originalPath.replace('DownloadAll_32mm/1 - Heroes/',''),extractedName:'alt-'+r.extractedName,proposedPath:'alt/'+r.proposedPath}));
+ f.dest.results.push(...rows);f.dest.planned=f.dest.results.length;assert.equal(evaluate(f).complete,true);
+});
+
+test('targeted category archive identifies a generic supported member by verified explicit delivery, not a contradictory hollow member',async()=>{
+ const {alternativeRecoveryScopes}=await import('../src/coverage-audit.mjs');const {missingVariantPlan}=await import('../src/variant-recovery.mjs');const {classifyExtracted}=await import('../src/file-classification.mjs');
+ const f=fixture();f.dest.results=f.dest.results.map(r=>r.modelId==='2'?{...r,variant:'Presupported Hollow'}:r);
+ const audit={bundle:f.plan.bundle,planHash:f.dest.planHash,coverageVerified:false,publicationPerformed:false,previewOnly:true,coverage:{...auditCandidates(f.plan,f.dest,{includeConcreteVariants:true}),alternativeRecoveryScopes:alternativeRecoveryScopes(f.plan,f.dest)}};
+ const target=missingVariantPlan(f.plan,audit,{allowSelectedMissing:true});const src=target.rows.find(r=>r.id===f.alternative.id);const sha256=hash('verified archive');const originalPath='Merric_32mm_Supported/32mm_Merric_Supported.stl';
+ const file={sourceId:src.id,sourceFilename:src.filename,sourceSHA256:sha256,originalPath,extractedName:'000001.stl',bytes:123,sha256:hash('member'),crc32:'12345678',expectedCRC32:'12345678',archiveCRCVerified:true};const inspection={bundle:f.plan.bundle,libraryRoot:'E:\\STL',stagingDirectory:'E:\\STL\\_Downloads\\stl-trial-test',planHash:hash(target),results:[{...src,sha256,modelCandidates:f.plan.rows.slice(1,4).map(r=>r.contexts[0])}],issues:[]};const extraction={extractionDirectory:inspection.stagingDirectory+'\\extracted-test',results:[file,{...file,originalPath:'Merric_32mm_Supported_Hollow/32mm_Merric_Hollow_Supported.stl',extractedName:'000002.stl',sha256:hash('hollow')}]};
+ const out=classifyExtracted(inspection,extraction,target,{routine:true});assert.equal(out.results[0].status,'classified',JSON.stringify(out.results[0]));assert.equal(out.results[0].variant,'Presupported Solid');assert.equal(out.results[1].status,'review');
+});

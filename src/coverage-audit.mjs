@@ -1,3 +1,4 @@
+import {concreteCategoryRecoveryScope} from './catalogue-coverage-scope.mjs';
 import {reviewedSupportVariant} from './reviewed-support-variant.mjs';
 import {statueTitle,isMetadataExclusion,isVerifiedEmptyMember,explicitScaleLabels} from './organisation-policy.mjs';
 import {lstat,realpath} from 'node:fs/promises';
@@ -30,7 +31,7 @@ function matchesScale(ctx,r,c){
 /**
  * @typedef {{status:string,bundleSourceId:string,url:string,checkedAt:string,attempts:{transport:string,httpStatus:number}[]}} DeferredReferenceEvidence
  * @typedef {{id:string, filename:string, selection:string, context:import('./download-plan.mjs').DeliveryContext, status:string, referenceNotFound?:DeferredReferenceEvidence|null, matchingFiles:string[], concreteVariantFiles?:Record<string,string[]>, note:string}} CoverageRow
- * @typedef {{rows:CoverageRow[], counts:Record<string,number>, fallbackCandidates:string[], untestedAlternatives:{id:string,filename:string,contexts:import('./download-plan.mjs').DeliveryContext[]}[]}} CoverageAudit
+ * @typedef {{rows:CoverageRow[], counts:Record<string,number>, fallbackCandidates:string[], untestedAlternatives:{id:string,filename:string,contexts:import('./download-plan.mjs').DeliveryContext[]}[], alternativeRecoveryScopes?:{id:string,coverageIds:string[]}[]}} CoverageAudit
  */
 /** @returns {CoverageAudit} */
 export function auditCandidates(plan,report,{includeConcreteVariants=false}={}){
@@ -50,6 +51,13 @@ export function auditCandidates(plan,report,{includeConcreteVariants=false}={}){
   return {id:c.id,filename:c.filename,selection:c.selection,context:ctx,status,...(concreteVariantFiles?{concreteVariantFiles}:{}),...(referenceNotFound?{referenceNotFound}:{}),matchingFiles:matching.map(r=>r.fileKey??r.extractedName),note:referenceNotFound?'Official selected image returned repeated HTTP 404; retain unresolved reference for future recovery.':status==='bulk-variant-present'?'Variant present; individual archive equivalence and component coverage not verified.':status==='direct-evidence'?'Classified source content present; dependencies and complete component scope not established.':status==='fallback-needed'?'No matching classified variant from proposed bulk source; inspect individual archive.':'Review source content or missing delivery.'};
  }));
  return {rows,counts:Object.fromEntries(['direct-evidence','bulk-variant-present','downloaded-needs-review','fallback-needed','missing-or-unclassified'].map(k=>[k,rows.filter(r=>r.status===k).length])),fallbackCandidates:uniq(rows.filter(r=>r.status==='fallback-needed').map(r=>r.id)),untestedAlternatives:plan.rows.filter(r=>r.selection==='alternative'&&!r.contexts.some(c=>['individual','reference','supplement'].includes(c.kind))).map(r=>({id:r.id,filename:r.filename,contexts:r.contexts}))};
+}
+// Scope uses the same classified members as the initial fallback audit.
+// All actual placements and dependencies are still verified after integration.
+export function alternativeRecoveryScopes(plan,report){
+ const audit=auditCandidates(plan,report,{includeConcreteVariants:true}).rows;
+ const present=new Set(report.results.map(r=>r.sourceId));
+ return plan.rows.filter(r=>!present.has(r.id)).flatMap(r=>{const coverageIds=concreteCategoryRecoveryScope(r,audit);return coverageIds?[{id:r.id,coverageIds}]:[];});
 }
 export function duplicateGroups(rows){const hashes=new Map();for(const r of rows){if(!/^[a-f0-9]{64}$/.test(r.sha256)||!Number.isSafeInteger(r.bytes)||r.bytes<1)throw Error('Invalid verified fingerprint');const key=r.sha256+':'+r.bytes;const group=hashes.get(key)??[];group.push(r);hashes.set(key,group);}return [...hashes.values()].filter(g=>g.length>1).map(g=>({sha256:g[0].sha256,bytes:g[0].bytes,files:g.map(r=>({extractedName:r.extractedName,...(r.fileKey?{fileKey:r.fileKey,sourceExtractionDirectory:r.sourceExtractionDirectory}:{}),originalPath:r.originalPath,proposedPath:r.proposedPath,modelId:r.modelId,material:r.material,scale:r.scale,variant:r.variant})),disposition:'retain-pending-review'}));}
 // No mkdir, link following, overwrite or deletion. Reject non-canonical paths.
@@ -75,7 +83,7 @@ export function crossBundleLeads(report,record,inventory){
  return {required,legacyInventoryAvailable:Array.isArray(inventory?.bundles),candidates,complete:false,note:required?'Cross-bundle review is outstanding even when no indexed match is found. Pending and unindexed bundles may contain overlapping models.':'Cross-bundle equality is not established by this audit.'};
 }
 export async function auditFileDestinations(plan,report,record,{legacyInventory,inspect=inspectExistingPath,progress=()=>{}}={}){
- const coverage=auditCandidates(plan,report),duplicates=duplicateGroups(report.results.filter(r=>!isMetadataExclusion(r)&&!(r.destinationStatus==='review'&&isVerifiedEmptyMember(r)))),existing=[];
+ const coverage=auditCandidates(plan,report),scopes=alternativeRecoveryScopes(plan,report);if(scopes.length)Object.assign(coverage,auditCandidates(plan,report,{includeConcreteVariants:true}),{alternativeRecoveryScopes:scopes});const duplicates=duplicateGroups(report.results.filter(r=>!isMetadataExclusion(r)&&!(r.destinationStatus==='review'&&isVerifiedEmptyMember(r)))),existing=[];
  for(const r of report.results.filter(r=>r.destinationStatus==='planned')){const relative=win32.relative(report.libraryRoot,r.proposedPath);if(!relative||win32.isAbsolute(relative)||relative.split('\\').includes('..')||!relative.startsWith('Loot Studios\\'))throw Error('Destination outside configured supplier library');progress({filename:r.finalName});existing.push({extractedName:r.extractedName,...(r.fileKey?{fileKey:r.fileKey,sourceExtractionDirectory:r.sourceExtractionDirectory}:{}),proposedPath:r.proposedPath,...await inspect(report.libraryRoot,relative.split('\\'),r)});}
  const dependencies=report.results.filter(r=>r.publicationChecks?.length).map(r=>({extractedName:r.extractedName,...(r.fileKey?{fileKey:r.fileKey,sourceExtractionDirectory:r.sourceExtractionDirectory}:{}),originalPath:r.originalPath,proposedPath:r.proposedPath,kind:r.kind,status:'unverified',reason:'Project must be verified self-contained or dependencies preserved; do not rename or publish yet.'}));
  return {schemaVersion:1,bundle:report.bundle,libraryRoot:report.libraryRoot,stagingDirectory:report.stagingDirectory,extractionDirectory:report.extractionDirectory,planHash:report.planHash,auditedAt:new Date().toISOString(),filesVerified:report.filesVerified,planned:report.planned,reviewCount:report.reviewCount,coverage,duplicateGroups:duplicates,existingDestinations:existing,existingDestinationCounts:Object.fromEntries(['absent','identical','different','path-conflict','unsafe-or-unreadable'].map(k=>[k,existing.filter(r=>r.status===k).length])),dependencyChecks:dependencies,crossBundle:crossBundleLeads(report,record,legacyInventory),issues:report.issues,coverageVerified:false,existingDestinationChecked:existing.length===report.planned,publicationPerformed:false,previewOnly:true};

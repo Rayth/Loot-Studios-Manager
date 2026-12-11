@@ -571,7 +571,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  if(automatic&&result.stage==='review-complete'){
   try{guard();const original=result.destinations,originalReview=result.finalReview;
    // Keep original evidence for the in-app resolver; only safe rows are authorised.
-   result.fullDestinations=original;
+   result.fullDestinations=original;result.fullFinalReview=originalReview;
    const subset=safeRoutineSubset(original,originalReview,{audit:result.audit,retainAll:original.reviewCount>0||originalReview.coverage.fallbackCandidates.length>0||report.results.some(r=>r.status==='failed'&&!r.referenceNotFound)});
    if(subset){
     result.destinations=subset;result.audit=await auditFileDestinations(fresh.plan,subset,record,options);result.finalReview=await finalReviewTrial(subset,result.audit,options);
@@ -597,7 +597,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  prepareCleanup:m=>prepareCleanupExecution(m.recordPath,commitOptions),
  applyCleanup:(m,p)=>applyCleanupExecution(m.recordPath,commitOptions,p.approvalToken)});
  phaseTiming.push({stage:'commit-finished',at:new Date().toISOString()});
- if(completed.bundleCompleted&&completed.cleanupPerformed&&!trialController.signal.aborted){phaseTiming.push({stage:'diagnostic-cleanup-start',at:new Date().toISOString()});completed.diagnosticCleanup=await cleanupCompletedDiagnostics(completed.managementRecord.recordPath,fresh.plan,{...commitOptions,guardStep:guardRecordedStep},guardRecorded,trialController.signal);phaseTiming.push({stage:'diagnostic-cleanup-finished',at:new Date().toISOString()});try{guardRecorded();completed.supersessions=await supersedeCompletedBundle(settings,url);}catch(e){completed.supersessionError=updateError(e);notice='Supersession review: '+completed.supersessionError;sendState();if(existsSync(activeTransactionPath(settings.libraryRoot))){completed.status='needs-review';completed.error='Supersession transaction interrupted; resume it in Review.';}}}
+ if(completed.bundleCompleted&&completed.cleanupPerformed&&!trialController.signal.aborted){phaseTiming.push({stage:'diagnostic-cleanup-start',at:new Date().toISOString()});completed.diagnosticCleanup=await cleanupCompletedDiagnostics(completed.managementRecord.recordPath,fresh.plan,{...commitOptions,guardStep:guardRecordedStep},guardRecorded,trialController.signal);phaseTiming.push({stage:'diagnostic-cleanup-finished',at:new Date().toISOString()});try{guardRecorded();completed.supersessions=await supersedeCompletedBundle(settings,url,result.fullFinalReview??result.finalReview);}catch(e){completed.supersessionError=updateError(e);notice='Supersession review: '+completed.supersessionError;sendState();if(existsSync(activeTransactionPath(settings.libraryRoot))){completed.status='needs-review';completed.error='Supersession transaction interrupted; resume it in Review.';}}}
  phaseTiming.push({stage:'routine-return',at:new Date().toISOString()});completed.phaseTiming=phaseTiming;completed.planningReuse={...planningCache.statistics};notice=`Routine run ${completed.status} (${completed.stage}); coverage ${completed.coverageVerified?'verified':'unverified'}.`;return completed;
  }
  notice=`Routine run ${result.status}; no permanent library or management changes.`;return result;
@@ -722,14 +722,17 @@ async function processSavedBundle(raw){
 // avoids rehashing unrelated bundles; the transaction independently verifies
 // both full publications and all physical files before committing.
 function notifySupersession(r){const msg=`${r.removedTitle} superseded by ${r.replacementTitle}: ${r.filesRemoved} redundant files removed (${(r.bytesRemoved/1048576).toFixed(2)} MiB). ${r.reason}`;notice=msg;sendState();try{if(Notification.isSupported())new Notification({icon:applicationIcon,title:'Standalone bundle superseded',body:msg}).show();}catch{/* durable receipt and UI status remain */}}
-async function supersedeCompletedBundle(settings,url){
+async function supersedeCompletedBundle(settings,url,review=null){
  const initial=legacyQueueEvidence(settings).inv.bundles,entry=initial.find(r=>r.url===url);if(!entry||entry.status!=='completed'||!entry.desktop_publication_record||!isStandalone(entry.category)&&!isPreferred(entry.category))return [];
- const base=await readUpdateBaseline(settings.libraryRoot,entry),pairs=[];
- for(const other of initial){if(other.url===url||other.status!=='completed'||!other.desktop_publication_record||!(isStandalone(entry.category)?isPreferred(other.category):isStandalone(other.category)))continue;
-  try{const candidate=await readUpdateBaseline(settings.libraryRoot,other);if(replacementMapping(isStandalone(entry.category)?base.files:candidate.files,isStandalone(entry.category)?candidate.files:base.files))pairs.push({source:isStandalone(entry.category)?url:other.url,replacement:isStandalone(entry.category)?other.url:url});}catch{/* legacy, stale or unverified publication is not eligible */}
+ const base=await readUpdateBaseline(settings.libraryRoot,entry),pairs=[],results=[];
+ const known=new Set(isPreferred(entry.category)?(review?.libraryComparison?.retainedOverlaps??[]).map(r=>r.url):[]);
+ const retain=(other,reason)=>{if(known.has(other.url)){results.push({status:'retained-for-review',sourceUrl:other.url,replacementUrl:url,reason});notice='Standalone retained for review: '+reason;sendState();}};
+ for(const other of initial){if(other.url===url||!(isStandalone(entry.category)?isPreferred(other.category):isStandalone(other.category)))continue;
+  if(other.status!=='completed'||!other.desktop_publication_record){retain(other,'Standalone has no completed desktop publication to verify; no files removed.');continue;}
+  try{const candidate=await readUpdateBaseline(settings.libraryRoot,other);if(replacementMapping(isStandalone(entry.category)?base.files:candidate.files,isStandalone(entry.category)?candidate.files:base.files))pairs.push({source:isStandalone(entry.category)?url:other.url,replacement:isStandalone(entry.category)?other.url:url});else retain(other,'Complete byte-identical replacement of standalone content not established; no files removed.');}catch(e){retain(other,updateError(e));}
  }
  if(isStandalone(entry.category)&&pairs.length>1){notice='Multiple verified replacement bundles; standalone retained for review.';sendState();return [];}
- const results=[];for(const pair of pairs){if(quitting||trialController?.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Supersession stopped or transaction requires review.');
+ for(const pair of pairs){if(quitting||trialController?.signal.aborted||JSON.stringify(loadSettings())!==JSON.stringify(settings)||existsSync(activeTransactionPath(settings.libraryRoot)))throw Error('Supersession stopped or transaction requires review.');
   const latest=legacyQueueEvidence(settings).inv.bundles,source=latest.find(r=>r.url===pair.source),replacement=latest.find(r=>r.url===pair.replacement);try{const r=await applySupersessionTransaction(settings.libraryRoot,source,replacement);if(r){results.push(r);notifySupersession(r);}}catch(e){if(existsSync(activeTransactionPath(settings.libraryRoot)))throw e;const reason=updateError(e);results.push({status:'retained-for-review',sourceUrl:pair.source,replacementUrl:pair.replacement,reason});notice='Standalone retained for review: '+reason;sendState();}
  }return results;
 }

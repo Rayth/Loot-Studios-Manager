@@ -26,3 +26,8 @@ test('partial integration preserves an unresolved comparison candidate while rec
  assert.equal(out.baseFiles,2);assert.equal(out.recoveredFiles,2);assert.equal(out.planned,4);assert.deepEqual(out.coverage.fallbackCandidates,[c]);assert.equal(out.coverageVerified,false);assert.equal(out.publicationPerformed,false);
  await assert.rejects(integrateClassifications(plan,audit,base,p,r,record,{allowPartial:true,deferCandidateIds:[d],inspect:async()=>({status:'absent'})}),/Incompatible base and recovery evidence/);
 });
+test('integration accounts identical recovered members even without a prior duplicate-resolution flag',async()=>{
+ const a=recovered.results[0],duplicate={...a,originalPath:'Aggregate/'+a.originalPath,extractedName:'000005.stl',sourceSHA256:'a'.repeat(64)};
+ const r={...recovered,filesVerified:5,results:[{...a,sourceSHA256:'a'.repeat(64)},...recovered.results.slice(1),duplicate]};
+ const out=await run(base,r);assert.equal(out.reviewCount,0);assert.equal(out.planned,6);assert.equal(out.excluded,1);const redundant=out.destinations.results.find(x=>x.duplicateOf);assert.equal(redundant?.fileKey,'recovery:000005.stl');assert.equal(redundant?.duplicateOf,'recovery:000001.stl');
+});

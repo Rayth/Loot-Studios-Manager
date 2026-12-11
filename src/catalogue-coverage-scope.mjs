@@ -61,3 +61,15 @@ export function catalogueAlternativeContexts(source,audit){
  }
  return required.length?[...new Map(required.map(r=>[JSON.stringify([r.id,r.context,r.concreteVariant??null]),{id:r.id,context:r.context,matchingFiles:r.matchingFiles,...(r.concreteVariant?{concreteVariant:r.concreteVariant}:{})}])).values()]:null;
 }
+
+// Recover a narrow category delivery when all its individual catalogue entries
+// are present, but broad Supported entries lack the requested concrete variant.
+// This is permission to inspect the actual archive, not to infer its contents.
+export function concreteCategoryRecoveryScope(source,audit){
+ if(source.selection!=='alternative'||source.contexts.length!==1||!/^\w.*\.(zip|7z|rar)$/i.test(source.filename))return null;
+ const c=source.contexts[0];if(c.kind!=='category-archive'||!c.group||!validMaterial(c)||!c.scale||!['Presupported Solid','Presupported Hollow'].includes(c.variant)||c.field!==(c.variant==='Presupported Solid'?'solid':'hollow'))return null;
+ const pool=audit.filter(r=>r.context.kind==='individual'&&r.context.group===c.group&&r.context.material===c.material);
+ const scope=scaleScope(source,c,pool).filter(r=>variantScope(c,r.context));
+ if(!scope.length||!scope.every(coveredCatalogueRow)||!scope.some(r=>narrowsPresupported(c,r.context)&&!r.concreteVariantFiles?.[c.variant]?.length)||!scope.some(r=>r.context.variant===c.variant||r.concreteVariantFiles?.[c.variant]?.length))return null;
+ return [...new Set(scope.map(r=>r.id))].sort();
+}

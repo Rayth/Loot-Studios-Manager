@@ -45,7 +45,7 @@ export async function runRoutineReview(plan,transfer,{signal,guard,findExtractio
   }
   // Partial routine recovery fetches audited independent candidates; unresolved
   // members remain in the base evidence and cannot be published by this stage.
-  if(recover&&prepared.audit.coverage?.fallbackCandidates?.length&&canRecoverRoutine(prepared.destinations,{allowOptionalReview:allowPartial,plan})){
+  if(recover&&(prepared.audit.coverage?.fallbackCandidates?.length||allowPartial&&prepared.audit.coverage?.alternativeRecoveryScopes?.length)&&canRecoverRoutine(prepared.destinations,{allowOptionalReview:allowPartial,plan})){
    await boundary('missing-variant-recovery');let recovered;try{recovered=await recover(prepared,boundary);}catch(e){if(!allowPartial||signal?.aborted)throw e;await guard();recovered={evidence:{status:'recovery-retained',error:String(e.message??e).replace(/https?:\/\/[^\s]+/g,'[URL redacted]')}};}
    report.recovery=recovered.evidence;
    if(recovered.integrated){prepared=recovered.integrated;report.destinations=prepared.destinations;report.audit=prepared.audit;}

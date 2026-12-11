@@ -74,7 +74,27 @@ export async function resolveSupersessionReview(report,review,record,options){
   const known=matches.filter(m=>{const f=prior.files.find(f=>eq(pathOf(f),m.path)&&sameBytes(f,m));if(!f)return false;const relevant=Array.isArray(m.matchingFiles)&&m.matchingFiles.length?m.matchingFiles.map(k=>current.find(c=>(c.fileKey??c.extractedName)===k.fileKey)):current.filter(c=>sameBytes(c,m));return relevant.length>0&&relevant.every(c=>c&&compatibleSupersessionFile(f,c,prior.files,current));});
   explained.push(...known);const map=replacementMapping(source,target);if(map)candidates.push({sourceUrl:isStandalone(record.category)?record.url:other.url,replacementUrl:isStandalone(record.category)?other.url:record.url});else if(known.length)retained.push({url:other.url,reason:'Partial overlap; unique or ambiguous content retained.'});
  }catch(e){retained.push({url:other.url,reason:String(e.message||e)});}}
- const remaining=lib.matches.filter(m=>!explained.includes(m)),libraryComparison={...lib,matches:remaining,verifiedCrossBundleMatches:explained,verifiedSharedSupplierMatches:shared,retainedOverlaps:retained};
+ // A verified new preferred delivery can be published independently even when
+ // a known standalone match cannot yet be proven safe to supersede. Require
+ // an exact inventory owner, a catalogue/name lead and a verified current
+ // source; never use this as deletion evidence or for unrelated overlaps.
+ const deferredStandaloneMatches=[];
+ if(isPreferred(record.category)&&supplierPlan){
+  for(const m of lib.matches.filter(m=>!explained.includes(m))){
+   const owners=entries.filter(e=>e.url!==record.url&&typeof e.bundle_path==='string'&&overlaps(e.bundle_path,m.path));
+   if(owners.length!==1||!isStandalone(owners[0].category)||!Array.isArray(m.matchingFiles)||!m.matchingFiles.length)continue;
+   const owner=owners[0];try{bundleParts(options.libraryRoot,owner.bundle_path,owner.category);}catch{continue;}
+   const relevant=m.matchingFiles.map(k=>current.find(c=>(c.fileKey??c.extractedName)===k.fileKey));
+   if(!relevant.every(c=>{
+    if(!c||!sameBytes(c,m)||!['print','reference'].includes(c.role)||!c.modelId||!c.model||!review.crossBundle?.candidates?.some(k=>k.modelId===c.modelId&&k.otherUrl===owner.url&&k.evidence==='Legacy model-name match only; compare supplier IDs and actual hashes'&&name(k.otherModel)===name(c.model)))return false;
+    if(c.role==='reference')return officialDirectReference(c,supplierPlan,record.url);
+    const source=supplierPlan.rows.find(r=>r.id===c.sourceId);if(!source||source.filename!==c.sourceFilename||!/^[a-f0-9]{64}$/.test(c.sourceSHA256??'')||c.archiveCRCVerified!==true||c.crc32!==c.expectedCRC32||!(/^[A-F0-9]{8}$/).test(c.crc32??''))return false;
+    return supplierPlan.rows.filter(r=>r.id===source.id||source.proposedCoverage?.includes(r.id)).some(r=>r.contexts.some(ctx=>ctx.kind==='individual'&&ctx.modelId===id(c)&&name(ctx.model)===name(c.model)&&ctx.group===c.group&&ctx.material===c.material&&ctx.scale===c.scale&&(ctx.variant===c.variant||ctx.variant==='Presupported'&&['Presupported Solid','Presupported Hollow'].includes(c.variant))));
+   }))continue;
+   deferredStandaloneMatches.push(m);retained.push({url:owner.url,reason:'Known standalone overlap; independently verified preferred delivery may publish. Standalone removal still requires complete replacement verification.',path:m.path});
+  }
+ }
+ const remaining=lib.matches.filter(m=>!explained.includes(m)&&!deferredStandaloneMatches.includes(m)),libraryComparison={...lib,matches:remaining,verifiedCrossBundleMatches:explained,verifiedSharedSupplierMatches:shared,retainedOverlaps:retained,...(deferredStandaloneMatches.length?{deferredStandaloneMatches}: {})};
  let crossBundle=resolveNoExistingMatch(review.crossBundle,libraryComparison);
  // Do not let an unrelated remaining file match hold a verified preferred
  // model merely because its old standalone title was indexed. Actual
@@ -85,6 +105,7 @@ export async function resolveSupersessionReview(report,review,record,options){
   const deferred=crossBundle.candidates.filter(c=>c.evidence==='Legacy model-name match only; compare supplier IDs and actual hashes'&&!blocked.has(c.modelId)&&current.some(r=>r.modelId===c.modelId)&&entries.some(e=>e.url===c.otherUrl&&isStandalone(e.category)));
   if(deferred.length){const pending=crossBundle.candidates.filter(c=>!deferred.includes(c));crossBundle={...crossBundle,candidates:pending,complete:pending.length===0,deferredCandidates:[...(crossBundle.deferredCandidates??[]),...deferred],disposition:'preferred-model-overlap-checked',note:'Verified library scan has no unexplained match for these preferred models; standalone deletion requires complete independent supersession verification.'};}
  }
+ if(deferredStandaloneMatches.length&&crossBundle.complete)crossBundle={...crossBundle,disposition:'preferred-publication-standalone-retained',note:'Independently verified preferred delivery may publish; standalone deletion is not authorised by this review.'};
  return {...review,libraryComparison,crossBundle,supersessionCandidates:candidates};
 }
 // Re-evaluate after normal publication and cleanup, not from a stale UI plan.

@@ -1,6 +1,11 @@
 name: Stage 6B - Installer safety
 on:
   workflow_dispatch:
+    inputs:
+      reviewed_v26_upgrade:
+        description: Test the exact historical v26 installer upgrade (artifact expires 17 December 2026)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -113,6 +118,57 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: stage6b-installer-safety-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stl-installer-safety/evidence/**
+          retention-days: 14
+          if-no-files-found: warn
+  reviewed-v26-upgrade:
+    if: inputs.reviewed_v26_upgrade
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      actions: read
+    steps:
+      - name: Prepare fresh disposable historical upgrade directories
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows') { throw 'Only a GitHub-hosted Windows VM is supported.' }
+          $root = Join-Path $env:RUNNER_TEMP 'stl-installer-safety'
+          $old = Join-Path $env:RUNNER_TEMP 'stl-reviewed-v26-input'
+          if ((Test-Path -LiteralPath $root) -or (Test-Path -LiteralPath $old)) { throw 'Test directories already exist.' }
+          New-Item -ItemType Directory -Path "$root\input","$root\evidence",$old | Out-Null
+      - uses: actions/download-artifact@v7
+        with:
+          name: stage6b-test-inputs-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stl-installer-safety/input
+      - name: Download fixed reviewed historical v26 installer
+        uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          repository: Rayth/STL-Library-Manager
+          run-id: 48540719708
+          name: stage6b-test-inputs-1
+          path: ${{ runner.temp }}/stl-reviewed-v26-input
+      - name: Execute historical upgrade regression
+        shell: powershell
+        env:
+          STL_REVIEWED_V26_UPGRADE: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:RUNNER_TEMP\stl-installer-safety\input\installer-safety-guest.ps1" -GitHubHosted
+          $report = Get-Content -Raw "$env:RUNNER_TEMP\stl-installer-safety\evidence\installer-safety.json" | ConvertFrom-Json
+          $inputs = Get-Content -Raw "$env:RUNNER_TEMP\stl-installer-safety\input\inputs.json" | ConvertFrom-Json
+          if ($report.state -cne 'reviewed-v26-upgrade-passed' -or $report.sourceCommit -cne $env:GITHUB_SHA -or $report.candidateSha256 -cne $inputs.files.candidate.sha256 -or $report.legacySha256 -cne '73f2900f47e1b201aa297e54869521f7d74594aada799f313dde3a835b652cd7' -or @($report.cases).Count -ne 3) { throw 'Historical upgrade identity or result mismatch.' }
+          foreach ($required in @('reviewed-v26-install','reviewed-v26-to-v27-upgrade','reviewed-v26-upgrade-uninstall')) {
+            if (@($report.cases | Where-Object { $_.name -ceq $required -and $_.status -ceq 'passed' }).Count -ne 1) { throw "Missing historical upgrade case: $required" }
+          }
+          if (@($inputs.payload).Count -le 0 -or @($report.operations | Where-Object { $_.case -ceq 'reviewed-v26-to-v27-upgrade' -and $_.operation -ceq 'candidate-payload-verified' -and $_.files -eq @($inputs.payload).Count }).Count -ne 1) { throw 'Historical upgrade exact payload verification missing.' }
+      - name: Retain historical upgrade evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage6b-reviewed-v26-upgrade-${{ github.run_attempt }}
           path: ${{ runner.temp }}/stl-installer-safety/evidence/**
           retention-days: 14
           if-no-files-found: warn

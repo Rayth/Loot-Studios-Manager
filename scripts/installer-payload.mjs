@@ -9,7 +9,10 @@ import {join,dirname} from 'node:path';
 import {constants} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
-const optionalFiles=['uninstallerIcon.ico','resources/elevate.exe','resources/package-type','resources/legal/nsis/NSIS-3.04-COPYING.txt'];
+// Historical v26 builds retained Electron's crash-reporting DLL name.
+// v27 renames it to the product name. Admit only this exact old root file;
+// the current payload inventory must still match the new name byte for byte.
+const optionalFiles=['electron_wer.dll','uninstallerIcon.ico','resources/elevate.exe','resources/package-type','resources/legal/nsis/NSIS-3.04-COPYING.txt'];
 export function payloadPolicy(paths){
  const files=new Set(),dirs=new Set(['']);const seen=new Set();
  for(const path of [...paths,...optionalFiles]){

@@ -1,5 +1,9 @@
 # Only disposable Windows Sandbox or a dedicated GitHub-hosted test VM.
 param([switch]$GitHubHosted)
+# The additional, fixed historical upgrade test is opt-in via the dedicated
+# hosted job. No arbitrary legacy installer is accepted on a hosted runner.
+$reviewedV26Upgrade = $GitHubHosted -and $env:STL_REVIEWED_V26_UPGRADE -ceq '1'
+$reviewedV26Hash = '73f2900f47e1b201aa297e54869521f7d74594aada799f313dde3a835b652cd7'
 $ErrorActionPreference = 'Stop'
 if ($GitHubHosted) {
   # Environment markers are an accidental-host-execution guard, not authentication.
@@ -34,7 +38,7 @@ $uninstallRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $admin = ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 function Save-Report($state) {
-  [ordered]@{schemaVersion=1; state=$state; version=$inputInfo.version; candidateSha256=$inputInfo.files.candidate.sha256; legacySha256=$inputInfo.files.legacy.sha256; environment=$(if ($GitHubHosted) {'github-hosted-windows'} else {'windows-sandbox'}); sourceCommit=$inputInfo.sourceCommit; runId=$(if ($GitHubHosted) {$env:GITHUB_RUN_ID} else {$null}); elevated=$admin; cases=@($results.ToArray()); operations=@($operations.ToArray()); utc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding UTF8
+  [ordered]@{schemaVersion=1; state=$state; version=$inputInfo.version; candidateSha256=$inputInfo.files.candidate.sha256; legacySha256=$(if ($reviewedV26Upgrade) {$reviewedV26Hash} else {$inputInfo.files.legacy.sha256}); environment=$(if ($GitHubHosted) {'github-hosted-windows'} else {'windows-sandbox'}); sourceCommit=$inputInfo.sourceCommit; runId=$(if ($GitHubHosted) {$env:GITHUB_RUN_ID} else {$null}); elevated=$admin; cases=@($results.ToArray()); operations=@($operations.ToArray()); utc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding UTF8
 }
 function Assert-True([bool]$condition,[string]$message) { if (-not $condition) { throw $message } }
 function Run-Binary([string]$path,[string]$arguments,[switch]$WaitForTree,[string]$operation='installer') {
@@ -213,6 +217,31 @@ try {
  function Preserve-Data { Assert-True ((Snapshot $testLibrary) -ceq $libBefore) 'Dummy library changed.'; Assert-True ((Snapshot $profile) -ceq $profileBefore) 'Dummy profile changed.' }
  $candidate=Join-Path $work 'candidate.exe'; Copy-Item (Join-Path $inputDir 'candidate.exe') $candidate
  Assert-True ((Hash-At $candidate) -ceq $inputInfo.files.candidate.sha256) 'Candidate hash mismatch.'
+ if ($reviewedV26Upgrade) {
+   Test-Case 'reviewed-v26-install' {
+     $old = Join-Path $env:RUNNER_TEMP 'stl-reviewed-v26-input/candidate.exe'
+     $item = Get-Item -LiteralPath $old -Force
+     Assert-True (-not $item.PSIsContainer -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $item.Length -eq 162123501 -and (Hash-At $old) -ceq $reviewedV26Hash) 'Historical installer identity mismatch.'
+     $legacy = Join-Path $work 'legacy.exe'
+     Copy-Item -LiteralPath $old -Destination $legacy
+     Assert-True ((Hash-At $legacy) -ceq $reviewedV26Hash) 'Historical installer copy mismatch.'
+     Assert-True ((Run-Binary $legacy '/S /currentuser') -eq 0) 'Historical v26 installation failed.'
+     Installed; Preserve-Data
+     $oldDll = Join-Path $install 'electron_wer.dll'
+     Assert-True (Test-Path -LiteralPath $oldDll -PathType Leaf) 'Historical DLL missing.'
+     Assert-True ((Hash-At $oldDll) -ceq '0d3c5c17829ae216d0646c66baf236b21502a4b96525405f1bf23b042b660baa') 'Historical DLL identity mismatch.'
+     Assert-True (-not (Test-Path -LiteralPath (Join-Path $install 'STL Library Manager_wer.dll'))) 'Historical installer already has new DLL name.'
+   }
+   Test-Case 'reviewed-v26-to-v27-upgrade' {
+     Assert-True ((Run-Binary $candidate '/S /currentuser') -eq 0) 'Historical v26 to v27 upgrade failed.'
+     Installed; Assert-CandidatePayload; Assert-ShortcutIdentity; Preserve-Data
+     Assert-True (-not (Test-Path -LiteralPath (Join-Path $install 'electron_wer.dll'))) 'Historical DLL remained after upgrade.'
+     Assert-True (Test-Path -LiteralPath (Join-Path $install 'STL Library Manager_wer.dll') -PathType Leaf) 'New DLL missing after upgrade.'
+   }
+   Test-Case 'reviewed-v26-upgrade-uninstall' { Invoke-OrdinaryUninstall }
+   Save-Report 'reviewed-v26-upgrade-passed'
+   return
+ }
  Test-Case 'reject-dummy-library-destination' { Expect-Refusal $candidate "/S /D=$testLibrary"; Preserve-Data }
  Test-Case 'reject-machine-wide' { Expect-Refusal $candidate '/S /allusers'; Preserve-Data }
  Test-Case 'reject-app-data-deletion-install' { Expect-Refusal $candidate '/S --delete-app-data'; Preserve-Data }

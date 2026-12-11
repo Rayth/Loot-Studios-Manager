@@ -20,7 +20,7 @@ const matches=(c,r,source,member)=>c.kind==='individual'?r.role==='print'&&(r.su
 // Catalogue completeness is not byte equivalence with every alternative delivery.
 // Recompute coverage from freshly verified, planned placements and accounted
 // redundant members. A fallback must match the original selected bulk scope.
-function catalogueAudit(plan,dest){return auditCandidates(plan,{...dest,results:dest.results.filter(r=>fp(r)&&(r.destinationStatus==='planned'||isDuplicateExclusion(r,dest.results)))}).rows;}
+function catalogueAudit(plan,dest){return auditCandidates(plan,{...dest,results:dest.results.filter(r=>fp(r)&&(r.destinationStatus==='planned'||isDuplicateExclusion(r,dest.results)))},{includeConcreteVariants:true}).rows;}
 function catalogueCovered(source,audit){
  const contexts=catalogueAlternativeContexts(source,audit);
  return contexts?{id:source.id,filename:source.filename,status:'catalogue-covered',members:contexts.length,contexts,basis:'Verified model/material/scale/variant catalogue coverage; alternative archive bytes and component equivalence not tested.'}:null;

@@ -29,11 +29,11 @@ function matchesScale(ctx,r,c){
 // Presence of a class is not proof of archive equivalence or completeness.
 /**
  * @typedef {{status:string,bundleSourceId:string,url:string,checkedAt:string,attempts:{transport:string,httpStatus:number}[]}} DeferredReferenceEvidence
- * @typedef {{id:string, filename:string, selection:string, context:import('./download-plan.mjs').DeliveryContext, status:string, referenceNotFound?:DeferredReferenceEvidence|null, matchingFiles:string[], note:string}} CoverageRow
+ * @typedef {{id:string, filename:string, selection:string, context:import('./download-plan.mjs').DeliveryContext, status:string, referenceNotFound?:DeferredReferenceEvidence|null, matchingFiles:string[], concreteVariantFiles?:Record<string,string[]>, note:string}} CoverageRow
  * @typedef {{rows:CoverageRow[], counts:Record<string,number>, fallbackCandidates:string[], untestedAlternatives:{id:string,filename:string,contexts:import('./download-plan.mjs').DeliveryContext[]}[]}} CoverageAudit
  */
 /** @returns {CoverageAudit} */
-export function auditCandidates(plan,report){
+export function auditCandidates(plan,report,{includeConcreteVariants=false}={}){
  if(plan.bundle!==report.bundle||!Array.isArray(plan.rows)||!Array.isArray(report.results))throw Error('Coverage evidence belongs to another bundle.');
  const classified=report.results.filter(r=>r.status==='classified');
  const rows=plan.rows.flatMap(c=>c.contexts.filter(x=>['individual','reference','supplement'].includes(x.kind)).map(ctx=>{
@@ -43,7 +43,11 @@ export function auditCandidates(plan,report){
   const status=matching.some(r=>r.sourceId===c.id)?'direct-evidence':direct.length?'downloaded-needs-review':matching.length?'bulk-variant-present':ctx.kind==='individual'?'fallback-needed':'missing-or-unclassified';
   const deferred=report.deferredReferences?.find(d=>d.id===c.id&&d.filename===c.filename&&d.contexts.some(x=>JSON.stringify(x)===JSON.stringify(ctx)));
   const referenceNotFound=status==='missing-or-unclassified'&&ctx.kind==='reference'?deferred?.evidence:null;
-  return {id:c.id,filename:c.filename,selection:c.selection,context:ctx,status,...(referenceNotFound?{referenceNotFound}:{}),matchingFiles:matching.map(r=>r.fileKey??r.extractedName),note:referenceNotFound?'Official selected image returned repeated HTTP 404; retain unresolved reference for future recovery.':status==='bulk-variant-present'?'Variant present; individual archive equivalence and component coverage not verified.':status==='direct-evidence'?'Classified source content present; dependencies and complete component scope not established.':status==='fallback-needed'?'No matching classified variant from proposed bulk source; inspect individual archive.':'Review source content or missing delivery.'};
+  // Only the completion callers supply planned or independently accounted
+  // members. Record exact concrete variant evidence separately from the broad
+  // Presupported catalogue match; never infer solid/hollow from the label.
+  const concreteVariantFiles=includeConcreteVariants&&ctx.kind==='individual'&&ctx.variant==='Presupported'?Object.fromEntries(['Presupported Solid','Presupported Hollow'].map(variant=>[variant,matching.filter(r=>r.variant===variant&&r.group===ctx.group&&Number.isSafeInteger(r.bytes)&&r.bytes>0&&/^[a-f0-9]{64}$/.test(r.sha256??'')).map(r=>r.fileKey??r.extractedName).filter(k=>typeof k==='string'&&k.length>0)])):null;
+  return {id:c.id,filename:c.filename,selection:c.selection,context:ctx,status,...(concreteVariantFiles?{concreteVariantFiles}:{}),...(referenceNotFound?{referenceNotFound}:{}),matchingFiles:matching.map(r=>r.fileKey??r.extractedName),note:referenceNotFound?'Official selected image returned repeated HTTP 404; retain unresolved reference for future recovery.':status==='bulk-variant-present'?'Variant present; individual archive equivalence and component coverage not verified.':status==='direct-evidence'?'Classified source content present; dependencies and complete component scope not established.':status==='fallback-needed'?'No matching classified variant from proposed bulk source; inspect individual archive.':'Review source content or missing delivery.'};
  }));
  return {rows,counts:Object.fromEntries(['direct-evidence','bulk-variant-present','downloaded-needs-review','fallback-needed','missing-or-unclassified'].map(k=>[k,rows.filter(r=>r.status===k).length])),fallbackCandidates:uniq(rows.filter(r=>r.status==='fallback-needed').map(r=>r.id)),untestedAlternatives:plan.rows.filter(r=>r.selection==='alternative'&&!r.contexts.some(c=>['individual','reference','supplement'].includes(c.kind))).map(r=>({id:r.id,filename:r.filename,contexts:r.contexts}))};
 }

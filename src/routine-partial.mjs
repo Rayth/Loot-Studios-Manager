@@ -13,7 +13,7 @@ const optional=c=>['reference','supplement'].includes(c.kind);
 export function routineCoverage(plan,dest,review,supplementary){
  if(plan.bundle!==dest.bundle||hash(plan)!==dest.planHash||review.planHash!==dest.planHash)throw Error('Routine coverage scope mismatch.');
  const rows=dest.results.filter(r=>r.status==='classified'&&r.destinationStatus==='planned');
- const coverage=auditCandidates(plan,{...dest,results:dest.results.filter(r=>rows.includes(r)||isDuplicateExclusion(r,dest.results))});
+ const coverage=auditCandidates(plan,{...dest,results:dest.results.filter(r=>rows.includes(r)||isDuplicateExclusion(r,dest.results))},{includeConcreteVariants:true});
  const reasons=[],missingContent=[],optionalRecovery=[],sources=[];
  for(const c of coverage.rows){if(['direct-evidence','bulk-variant-present'].includes(c.status))continue;const task={id:c.id,filename:c.filename,context:c.context,reason:c.status,...(c.referenceNotFound?{referenceNotFound:c.referenceNotFound}:{})};if(optional(c.context))optionalRecovery.push(task);else missingContent.push(task);}
  const unresolved=dest.results.filter(r=>r.destinationStatus!=='planned'&&!isAccountedExclusion(r,dest.results));
@@ -35,8 +35,13 @@ export function routineCoverage(plan,dest,review,supplementary){
   if(selectedMissing){missingContent.push({id:source.id,filename:source.filename,reason:'Selected printable archive has no verified placement'});continue;}
   if(direct.length||redundant.length)sources.push({id:source.id,filename:source.filename,status:'verified-source',members:direct.length+redundant.length,...(!direct.length?{basis:'All printable source members are accounted for by exact verified placements'}:{})});
   else if(requiredContexts.length&&requiredContexts.every(r=>['direct-evidence','bulk-variant-present'].includes(r.status)))sources.push({id:source.id,filename:source.filename,status:'catalogue-covered',members:requiredContexts.length,contexts:requiredContexts.map(r=>({id:r.id,context:r.context,matchingFiles:r.matchingFiles}))});
-  else if(required&&source.selection!=='selected'&&!contexts.length&&catalogueAlternativeContexts(source,coverage.rows))sources.push({id:source.id,filename:source.filename,status:'alternative-not-required',members:0});
-  else if(required)missingContent.push({id:source.id,filename:source.filename,reason:'Selected printable archive has no verified placement'});
+  else if(required){
+   const alternative=source.selection!=='selected'&&!contexts.length?catalogueAlternativeContexts(source,coverage.rows):null;
+   if(alternative){
+    if(alternative.some(r=>r.concreteVariant))sources.push({id:source.id,filename:source.filename,status:'alternative-not-required',members:0,contexts:alternative,basis:'Verified concrete print variants within the advertised catalogue scope; alternative archive bytes not compared.'});
+    else sources.push({id:source.id,filename:source.filename,status:'alternative-not-required',members:0});
+   }else missingContent.push({id:source.id,filename:source.filename,reason:source.selection==='selected'?'Selected printable archive has no verified placement':'Alternative printable archive has unverified catalogue coverage'});
+  }
  }
  if(missingContent.length)reasons.push('Printable content requires recovery or classification.');
  if(!rows.some(r=>r.role==='print'))reasons.push('No verified printable content.');

@@ -5,10 +5,13 @@ import {aliasKey,deliveryAlias} from './model-aliases.mjs';
 export const coveredCatalogueRow=r=>['direct-evidence','bulk-variant-present'].includes(r.status)&&Array.isArray(r.matchingFiles)&&r.matchingFiles.length>0&&r.matchingFiles.every(k=>typeof k==='string'&&k.length>0);
 const validMaterial=c=>['Resin','FDM'].includes(c.material);
 const validVariant=c=>typeof c.variant==='string'&&c.variant.length>0&&!c.variant.includes('(review)');
+// Broad legacy individual deliveries can satisfy a narrower category only
+// through their actually classified members, never by a reversed wildcard.
+const narrowsPresupported=(c,x)=>['Presupported Solid','Presupported Hollow'].includes(c.variant)&&x.variant==='Presupported'&&['solid','hollow'].includes(x.field)&&x.field===c.field;
 function variantScope(c,x){
  if(c.variant==='Aggregate')return c.field==null||c.field==='all';
  if(c.field==='slicer')return x.field==='slicer'&&(c.variant==='Lychee'||c.variant==='Chitubox'?c.variant===x.variant:true);
- return c.variant===x.variant||c.variant==='Presupported'&&['Presupported Solid','Presupported Hollow'].includes(x.variant);
+ return c.variant===x.variant||c.variant==='Presupported'&&['Presupported Solid','Presupported Hollow'].includes(x.variant)||narrowsPresupported(c,x);
 }
 function scaleScope(source,c,rows){
  const labels=explicitScaleLabels(source.filename);
@@ -48,7 +51,13 @@ export function catalogueAlternativeContexts(source,audit){
   // fully identified individual material contexts.
   if(!pool.length||pool.some(r=>!validMaterial(r.context)))return null;
   const scope=scaleScope(source,c,pool).filter(r=>variantScope(c,r.context));
-  if(!scope.length||!scope.every(coveredCatalogueRow))return null;required.push(...scope);
+  if(!scope.length||!scope.every(coveredCatalogueRow))return null;
+  for(const row of scope){
+   if(!narrowsPresupported(c,row.context)){required.push(row);continue;}
+   const matchingFiles=row.concreteVariantFiles?.[c.variant];
+   if(!Array.isArray(matchingFiles)||!matchingFiles.length||matchingFiles.some(k=>typeof k!=='string'||!k.length||!row.matchingFiles.includes(k)))return null;
+   required.push({...row,matchingFiles,concreteVariant:c.variant});
+  }
  }
- return required.length?[...new Map(required.map(r=>[JSON.stringify([r.id,r.context]),{id:r.id,context:r.context,matchingFiles:r.matchingFiles}])).values()]:null;
+ return required.length?[...new Map(required.map(r=>[JSON.stringify([r.id,r.context,r.concreteVariant??null]),{id:r.id,context:r.context,matchingFiles:r.matchingFiles,...(r.concreteVariant?{concreteVariant:r.concreteVariant}:{})}])).values()]:null;
 }

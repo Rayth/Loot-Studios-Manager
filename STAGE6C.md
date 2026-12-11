@@ -49,3 +49,10 @@ Validation: 806/806 application regression tests, 27/27 Python tests (11 dry-run
 ## 10 December 2026 — Application model-update correction
 
 The historical Stage 6B and 6C evidence remains bound to the previously accepted installer, not this changed application source. A new private candidate must pass native regression testing, production typecheck and targeted authenticated model update acceptance before final candidate validation. See DEVELOPMENT-HISTORY.md for the correction, backup and recovery limitations. Reuse the existing Release preparation workflow with sign=false; do not publish or sign. Dependencies and installer configuration remain unchanged; licensing gates remain open. Final Stage 6 acceptance requires evidence bound to the new binary. Overall 5/10 main stages complete.
+
+
+## 11 December 2026 — promoted build evidence validation
+
+Normal build acceptance recorded in STAGE6A-PRODUCTION-ACCEPTANCE.json. `verify-promoted-release-evidence.py` reuses the parameterised historical installer verification, adds strict zero-audit and v27 migration provenance checks plus removal observations; actual uploaded promoted build/safety/materials ZIPs verified. No new native build necessary for this offline checkpoint. General final assembly remains pending: bind exact beta installer, tested source, native version records, SBOM, licence scope and durable source delivery to a final non-publishing manifest. Do not reuse the old fixed historical release dry-run as the final assembler. See BETA-READINESS.md for critical path.
+
+Local verification: 846 application tests discovered, 845 passed, one Windows-only skipped, zero failed; 49 Python tests passed (five new verifier cases). Local production TypeScript check passed with available compiler 5.8.3. Actual three accepted archives verified offline by the reusable helper. No further Windows build performed or required for this documentation/evidence-only update.

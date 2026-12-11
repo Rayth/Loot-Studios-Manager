@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "status": "promoted-build-accepted-not-release-approval",
+  "publicationAllowed": false,
+  "sourceCommit": "f3cfc7dafd4cfac6a4e661deaf45c1434f8be52c",
+  "runId": "48687664423",
+  "version": "1.0.20",
+  "installer": {
+    "path": "STL-Library-Manager-1.0.20-Windows-x64-Setup.exe",
+    "size": 162138595,
+    "sha256": "6a0f9cce5651a2a826a3bd408007bc840267f0d7b903775534c789c5f598b960"
+  },
+  "artifacts": {
+    "build": {
+      "id": 16475426615,
+      "sha256": "ce26f17f0cc7e3a1992e347ca0a2426074b57dec2a26095bd1385ffe7b7b1b3b"
+    },
+    "safety": {
+      "id": 16474338454,
+      "sha256": "c5dd80496612928696e2e4fe6e18d2c4f51c7efec783e4a6a833d0fbb4773d77"
+    },
+    "materials": {
+      "id": 16475616361,
+      "sha256": "e3141c34e4ac445d628f22779b081b1398c5529b6a8193bfde0c8071f9b34af1"
+    }
+  },
+  "candidateArtifact": {
+    "id": 16474779837,
+    "sha256": "7c070f6936ff73a1cbae6827a18c52330bae5e2344be1e3c3222fa6277105bda",
+    "expires": "2026-12-18T01:13:06Z",
+    "independentlyDownloaded": false
+  },
+  "packageSha256": "7b8e589e46323f749467f5bff60581c9cf4f378e0745761dfa6e7c718bc8c83d",
+  "lockSha256": "741af0ffb5dceb835322af1931907e28208ca2f9c690edf8f354f69b06ebe00e",
+  "hostedRegressionTests": 846,
+  "hostedAuditFindings": 0,
+  "productionTypecheckPassed": true,
+  "productionFiles": 92,
+  "distributionMaterials": 14,
+  "safetyCases": [
+    {
+      "name": "reject-dummy-library-destination",
+      "status": "passed"
+    },
+    {
+      "name": "reject-machine-wide",
+      "status": "passed"
+    },
+    {
+      "name": "reject-app-data-deletion-install",
+      "status": "passed"
+    },
+    {
+      "name": "reject-fresh-nonempty-target",
+      "status": "passed"
+    },
+    {
+      "name": "reject-root-junction",
+      "status": "passed"
+    },
+    {
+      "status": "not-run",
+      "name": "legacy-install-and-upgrade",
+      "message": "No reviewed legacy installer supplied."
+    },
+    {
+      "name": "fresh-candidate-install",
+      "status": "passed"
+    },
+    {
+      "name": "fresh-shortcut-app-identity",
+      "status": "passed"
+    },
+    {
+      "name": "silent-same-version-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "upgraded-shortcut-app-identity",
+      "status": "passed"
+    },
+    {
+      "name": "reject-legacy-custom-registry-path",
+      "status": "passed"
+    },
+    {
+      "name": "reject-unexpected-file-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "reject-unexpected-file-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "reject-nested-junction-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "reject-nested-junction-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "reject-app-data-deletion-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "ordinary-uninstall-and-reinstall",
+      "status": "passed"
+    },
+    {
+      "status": "not-run",
+      "name": "non-administrator-token",
+      "message": "Test token is elevated; test separately in a standard-user VM."
+    },
+    {
+      "name": "symbolic-link-specific-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "symbolic-link-specific-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-upgrade-retry-refused",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-upgrade-quarantine-and-reinstall",
+      "status": "passed"
+    },
+    {
+      "name": "prepare-interruption-fresh-target",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-fresh-install",
+      "status": "passed"
+    }
+  ],
+  "installedFileChecks": 368,
+  "runtimeFFmpeg": {
+    "electronVersion": "45.6.1",
+    "platform": "win32",
+    "arch": "x64",
+    "path": "ffmpeg.dll",
+    "size": 1675776,
+    "sha256": "7e700613cfdf5df4a610aa46b45f955efb5212c0813278dfd6d2b2cb79241630",
+    "archive": "ffmpeg-v45.6.1-win32-x64.zip",
+    "archiveSha256": "efc62d5b97290331b2edde98c6d818b4d53b645a4274f7e24c640908bf16dfc8",
+    "sourceCommit": "5be310e6f2e0fe786f6496fb7cfbf113f99c8139",
+    "ffmpegBaseCommit": "9db86ce5b5b454dfc96c435f9f0723012980c37f",
+    "buildArgs": "build/args/ffmpeg.gn",
+    "ffmpegBranding": "Chromium",
+    "proprietaryCodecs": false
+  },
+  "migration": {
+    "schemaVersion": 1,
+    "sourceCommit": "f3cfc7dafd4cfac6a4e661deaf45c1434f8be52c",
+    "scope": "promoted-build",
+    "builderVersion": "27.0.0-alpha.17",
+    "templateModuleSha256": "a9b365bf02cc290bbf18282acdff8178c1941b74bafe993456b3d071011fa216",
+    "templates": [
+      {
+        "path": "include/installer.nsh",
+        "blob": "b6dcc0d5b9c6634efd02b5a323096e424164ea35",
+        "counts": {
+          "SetLnkAUMI": 5,
+          "UninstShortcut": 2,
+          "UninstAppUserModelId": 0
+        }
+      },
+      {
+        "path": "uninstaller.nsh",
+        "blob": "5288b27e1eea057d4df42d0c15307dc59bd0b127",
+        "counts": {
+          "SetLnkAUMI": 0,
+          "UninstShortcut": 2,
+          "UninstAppUserModelId": 1
+        }
+      }
+    ],
+    "installSection": {
+      "path": "installSection.nsh",
+      "blob": "ba85784c5ccb3b2390fa9931df17e5d6d20e37e4"
+    },
+    "updaterMarkerRemoved": true,
+    "status": "built-awaiting-output-and-native-safety-verification",
+    "publicationAllowed": false,
+    "promotionAllowed": false,
+    "templateLoads": 1
+  },
+  "manualAcceptancePending": true
+}

@@ -115,19 +115,20 @@ def rows_by_path(rows):
     return result
 
 
-def verify_evidence(build, safety, materials, runtime):
+def verify_installer_evidence(build, safety, materials, *, version, commit, run, installer, runtime):
+    """Verify candidate-bound installer, installed payload and legal evidence; no publication approval."""
     prod = read_json(build, 'production-files.json')
-    require(prod['schemaVersion'] == 1 and prod['version'] == VERSION and prod['installer'] == INSTALLER, 'Production identity mismatch')
+    require(prod['schemaVersion'] == 1 and prod['version'] == version and prod['installer'] == installer, 'Production identity mismatch')
     rows = rows_by_path(prod['files'])
     require(len(rows) == 92, 'Unexpected production inventory count')
     ff = prod['runtimeFFmpeg']
-    require(rows['ffmpeg.dll']['sha256'] == ff['sha256'] == RUNTIME['ffmpegSha256'] and
-            rows['ffmpeg.dll']['size'] == ff['size'] == RUNTIME['ffmpegSize'] and
-            ff['sourceCommit'] == RUNTIME['electronCommit'] and ff['ffmpegBaseCommit'] == RUNTIME['ffmpegBaseCommit'] and
-            ff['electronVersion'] == RUNTIME['electron'] and ff['archiveSha256'] == RUNTIME['ffmpegArchiveSha256'] and ff['buildArgs']=='build/args/ffmpeg.gn' and ff['platform']=='win32' and ff['arch']=='x64' and ff['proprietaryCodecs'] is False and ff['ffmpegBranding'] == 'Chromium', 'Alternate FFmpeg mismatch')
+    require(rows['ffmpeg.dll']['sha256'] == ff['sha256'] == runtime['ffmpegSha256'] and
+            rows['ffmpeg.dll']['size'] == ff['size'] == runtime['ffmpegSize'] and
+            ff['sourceCommit'] == runtime['electronCommit'] and ff['ffmpegBaseCommit'] == runtime['ffmpegBaseCommit'] and
+            ff['electronVersion'] == runtime['electron'] and ff['archiveSha256'] == runtime['ffmpegArchiveSha256'] and ff['buildArgs']=='build/args/ffmpeg.gn' and ff['platform']=='win32' and ff['arch']=='x64' and ff['proprietaryCodecs'] is False and ff['ffmpegBranding'] == 'Chromium', 'Alternate FFmpeg mismatch')
     d = read_json(materials, 'distribution-materials.json')
-    require(d == read_json(build, 'distribution-materials.json') and d['sourceCommit'] == COMMIT and
-            d['version'] == VERSION and d['installer'] == INSTALLER and d['status'] == 'verified-materials-not-release-approval', 'Distribution identity mismatch')
+    require(d == read_json(build, 'distribution-materials.json') and d['sourceCommit'] == commit and
+            d['version'] == version and d['installer'] == installer and d['status'] == 'verified-materials-not-release-approval', 'Distribution identity mismatch')
     dr = rows_by_path(d['files']); notices = rows_by_path(prod['thirdPartyNotices'])
     require(set(dr) == set(LEGAL) and set(notices) == set(LEGAL[:12]), 'Missing or unexpected legal materials')
     require(set(n for n in materials.namelist() if not n.endswith('/')) == set(LEGAL + ['distribution-materials.json']), 'Unexpected materials archive contents')
@@ -135,7 +136,7 @@ def verify_evidence(build, safety, materials, runtime):
         require(dr[n] == rows[n] and (n not in notices or notices[n] == dr[n]), 'Legal inventory mismatch: '+n)
         check_bytes(materials.read(n), dr[n])
     s = read_json(safety, 'installer-safety.json')
-    require(s['schemaVersion'] == 1 and s['sourceCommit'] == COMMIT and s['version'] == VERSION and s['candidateSha256'] == INSTALLER['sha256'] and str(s['runId']) == RUN and s['state'] == 'automated-cases-passed', 'Safety identity mismatch')
+    require(s['schemaVersion'] == 1 and s['sourceCommit'] == commit and s['version'] == version and s['candidateSha256'] == installer['sha256'] and str(s['runId']) == run and s['state'] == 'automated-cases-passed', 'Safety identity mismatch')
     require(Counter(c['status'] for c in s['cases']) == {'passed':23,'not-run':2} and len({c['name'] for c in s['cases']}) == 25, 'Safety counts mismatch')
     require({c['name'] for c in s['cases'] if c['status']=='not-run'} == {'legacy-install-and-upgrade','non-administrator-token'}, 'Unexpected skipped cases')
     checks = [o for o in s['operations'] if o['operation']=='candidate-payload-verified']
@@ -143,12 +144,17 @@ def verify_evidence(build, safety, materials, runtime):
     nsis_names = [n for n in build.namelist() if re.fullmatch(r'nsis-review-[A-Za-z0-9]+/nsis-review.json', n)]
     require(len(nsis_names)==1,'Missing or ambiguous NSIS review')
     ns = read_json(build, nsis_names[0]); sp = read_json(build,'shortcut-probe.json')
-    require(ns['installer']=={'name':INSTALLER['path'],'size':INSTALLER['size'],'sha256':INSTALLER['sha256']} and ns['version']==VERSION and ns['electronBuilder']==RUNTIME['electronBuilder'] and not ns['errors'] and len(ns['nativePayloadDlls'])==7 and ns['elevate'] is None and ns['toolset']['compilerVersion']==RUNTIME['nsis'] and ns['toolset']['version']==RUNTIME['nsisToolset'], 'NSIS evidence mismatch')
+    require(ns['installer']=={'name':installer['path'],'size':installer['size'],'sha256':installer['sha256']} and ns['version']==version and ns['electronBuilder']==runtime['electronBuilder'] and not ns['errors'] and len(ns['nativePayloadDlls'])==7 and ns['elevate'] is None and ns['toolset']['compilerVersion']==runtime['nsis'] and ns['toolset']['version']==runtime['nsisToolset'], 'NSIS evidence mismatch')
     plugins=[x for x in ns['embedded'] if x['member'].lower().endswith('.dll')]
     require(Counter(x['member'].split('\\')[-1].lower() for x in plugins)=={n:2 for n in ['system.dll','stdutils.dll','uac.dll','nsdialogs.dll','nsexec.dll']} and all(len(x['matches'])==1 for x in plugins),'NSIS embedded plug-in mismatch')
     for x in ns['nativePayloadDlls']:
         require(x['size']==rows[x['path']]['size'] and x['sha256']==rows[x['path']]['sha256'],'Native embedded DLL mismatch')
-    require(sp['state']=='passed' and sp['sourceCommit']==COMMIT and str(sp['runId'])==RUN,'Shortcut evidence mismatch')
+    require(sp['state']=='passed' and sp['sourceCommit']==commit and str(sp['runId'])==run,'Shortcut evidence mismatch')
+    return prod, d
+
+
+def verify_evidence(build, safety, materials, runtime):
+    prod, d = verify_installer_evidence(build, safety, materials, version=VERSION, commit=COMMIT, run=RUN, installer=INSTALLER, runtime=RUNTIME)
     prefix='runtime-source/'
     report = dict(line.split('=',1) for line in runtime.read(prefix+'runtime-source-review.txt').decode().splitlines())
     for key, expected in {'electron_commit':RUNTIME['electronCommit'],'chromium_commit':RUNTIME['chromiumCommit'],

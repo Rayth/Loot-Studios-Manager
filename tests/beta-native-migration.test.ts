@@ -52,7 +52,9 @@ function safetyJob(source:string){
  const parts=source.replaceAll('\r\n','\n').split('  safety:\n');
  assert.equal(parts.length,2,'Expected exactly one safety job');
  assert.ok(parts[1].trim().length>0,'Safety job must not be empty');
- return parts[1];
+ // Stop at the next sibling job; compare every byte of the ordinary job.
+ const next=parts[1].search(/^  [A-Za-z0-9_-]+:[ \t]*$/m);
+ return next<0?parts[1]:parts[1].slice(0,next);
 }
 test('workflow isolates exact candidate and runs existing native safety only on separate runner',()=>{
  const w=read('tests/fixtures/beta-native-baseline/beta-native-migration.yml').toString().replaceAll('\r\n','\n');
@@ -69,6 +71,7 @@ test('workflow isolates exact candidate and runs existing native safety only on 
  assert.throws(()=>safetyJob('jobs:\n  build:\n'),/exactly one safety job/);
  assert.throws(()=>safetyJob(w+'\n  safety:\n'),/exactly one safety job/);
  assert.notEqual(safetyJob(w.replace('needs: build','needs: other')),expected);
+ assert.equal(safetyJob(w+'  another-job:\n    runs-on: windows-2025\n'),expected);
 });
 test('early regression failures retain diagnostics without allowing candidate build',()=>{
  const w=read('tests/fixtures/beta-native-baseline/beta-native-migration.yml').toString().replaceAll('\r\n','\n');

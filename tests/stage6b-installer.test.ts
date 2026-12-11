@@ -33,3 +33,28 @@ test('third-party notice verifier rejects missing or changed upstream notice byt
   for(const [,path] of inputs){const saved=map.get(path)!;map.set(path,{...saved,sha256:'0'.repeat(64)});await assert.rejects(verifyThirdPartyNotices({projectRoot:d,must}),/Third-party notice mismatch/);map.delete(path);await assert.rejects(verifyThirdPartyNotices({projectRoot:d,must}),/Missing production file/);map.set(path,saved);}
  }finally{await rm(d,{recursive:true,force:true});}
 });
+
+test('v26 crash-reporting DLL is admitted only at its historical root path',()=>{
+ const policy=payloadPolicy(['STL Library Manager_wer.dll','STL Library Manager.exe','resources/app.asar']);
+ assert.ok(policy.files.includes('electron_wer.dll'));
+ assert.ok(policy.files.includes('STL Library Manager_wer.dll'));
+ assert.ok(!policy.files.includes('resources/electron_wer.dll'));
+ assert.ok(!policy.files.includes('unknown_wer.dll'));
+ const script=renderPayloadInclude(policy);
+ assert.ok(script.includes('Delete "$INSTDIR\\electron_wer.dll"'));
+ assert.doesNotMatch(script,/RMDir\s+\/r|Delete\s+[^\n]*\*/i);
+});
+test('dedicated historical upgrade validates pinned v26 bytes and real new payload without replacing ordinary safety checks',()=>{
+ const workflow=read('.github/workflows/installer-safety.yml');
+ const guest=read('scripts/installer-safety-guest.ps1');
+ assert.match(workflow,/if: inputs\.reviewed_v26_upgrade/);
+ assert.match(workflow,/run-id: 48540719708/);
+ assert.match(workflow,/STL_REVIEWED_V26_UPGRADE: '1'/);
+ assert.match(guest,/\$reviewedV26Upgrade = \$GitHubHosted -and/);
+ assert.match(guest,/73f2900f47e1b201aa297e54869521f7d74594aada799f313dde3a835b652cd7/);
+ assert.match(guest,/0d3c5c17829ae216d0646c66baf236b21502a4b96525405f1bf23b042b660baa/);
+ assert.match(guest,/Installed; Assert-CandidatePayload; Assert-ShortcutIdentity; Preserve-Data/);
+ assert.match(guest,/Historical DLL remained after upgrade/);
+ assert.match(workflow,/Historical upgrade exact payload verification missing/);
+ assert.match(workflow,/Required exact installed payload verification missing/);
+});

@@ -497,7 +497,7 @@ async function downloadTrial(raw,missing=null,routine=false,finish=false,automat
  let revalidateResolvedBase;
  let comparedCandidateIds=new Set(),comparisonMembers=[],comparisonChecks=[];
  const result=await runRoutineReview(fresh.plan,report,{allowPartial:automatic&&finish,signal:trialController.signal,guard,findExtractions:dir=>findExtractionReports(fresh.plan,dir,options),extract:dir=>extractRecoveryTrial(fresh.plan,dir,options),prepare:(dir,extraction)=>prepareRoutineReview(fresh.plan,dir,extraction,record,options),review:(dest,audit)=>finalReviewTrial(dest,audit,options),compare:automatic&&finish?async(prepared,boundary)=>{
- const scope=classificationComparisonScope(fresh.plan,prepared.destinations);
+ const scope=classificationComparisonScope(fresh.plan,prepared.destinations,{maxCandidates:128});
  if(scope.status==='no-additional-candidates'){
   await boundary('comparison-existing-members');const resolved=await resolveComparison(fresh.plan,prepared.destinations,scope,null,null,record,options);
   revalidateResolvedBase=async base=>{const {planFileDestinations}=await import('../src/file-destinations.mjs');const original=planFileDestinations(base,record);await boundary('comparison-revalidation');const again=await resolveComparison(fresh.plan,original,scope,null,null,record,options);if(JSON.stringify(again.resolution)!==JSON.stringify(resolved.resolution))throw Error('Comparison resolution changed during recovery integration.');return again.destinations;};

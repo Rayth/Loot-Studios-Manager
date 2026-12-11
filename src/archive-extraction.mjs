@@ -1,12 +1,12 @@
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createReadStream,createWriteStream} from 'node:fs';
-import {lstat,realpath,statfs,writeFile,mkdtemp,readdir,readFile} from 'node:fs/promises';
+import {lstat,realpath,statfs,writeFile,mkdtemp,readdir,readFile,unlink,rmdir} from 'node:fs/promises';
 import {join,extname,dirname,basename} from 'node:path';
-import {Transform} from 'node:stream';
+import {Transform,PassThrough} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {crc32} from 'node:zlib';
-import {memberKind} from './archive-inspection.mjs';
+import {memberKind,listArchive} from './archive-inspection.mjs';
 const equal=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
 const crcHex=n=>n.toString(16).padStart(8,'0').toUpperCase();
 async function assertDir(dir,parent){const s=await lstat(dir);if(!s.isDirectory()||s.isSymbolicLink()||!equal(await realpath(dir),dir)||parent&&!equal(dirname(dir),parent))throw Error('Unsafe extraction directory.');}
@@ -16,7 +16,7 @@ async function checkSpace(dir,bytes){const s=await statfs(dir,{bigint:true});if(
 // 7-Zip never writes archive-controlled paths to disk. Each member is streamed
 // individually to a generated filename, using an exact literal include filter.
 // A failed extraction leaves its isolated output directory for review.
-export function openArchiveMember(archive,ext,member,sevenZip){
+function openFlatArchiveMember(archive,ext,member,sevenZip){
  const child=spawn(sevenZip,['x','-so','-bd','-y','-spd','-ssc','-t'+ext.slice(1),'-i!'+member.path,'--',archive],{windowsHide:true,stdio:['ignore','pipe','pipe']});
  child.stderr.resume();let timer;const completion=new Promise((resolve,reject)=>{child.once('error',()=>reject(Error('7-Zip extraction could not start.')));child.once('close',code=>code===0?resolve():reject(Error('7-Zip member extraction failed.')));timer=setTimeout(()=>{child.kill();reject(Error('7-Zip member extraction timed out.'));},600000);});
  // Mark rejection handled even before pipeline finishes.
@@ -31,6 +31,52 @@ async function writeVerified(source,dest,expected){
  if(bytes!==expected.bytes||expected.crc32&&actualCRC!==expected.crc32||expected.sha256&&sha256!==expected.sha256)throw Error('Extracted member size, CRC or SHA-256 mismatch.');
  const reread=await fingerprint(dest);if(reread.bytes!==bytes||reread.sha256!==sha256||reread.crc32!==actualCRC)throw Error('Extracted file changed during verification.');
  return {...reread,archiveCRCVerified:expected.crc32!=null};
+}
+// Nested archives are opened only through freshly listed, CRC-checked
+// container members. 7-Zip never writes supplier-controlled paths to disk.
+// Bound recursion and cumulative expansion before opening any inner archive.
+const nestedExtensions=new Set(['.zip','.7z','.rar']);
+const maxNestedDepth=3,maxNestedArchives=4096,maxExpandedMembers=100000,maxExpandedBytes=64*1024**3;
+async function withNestedArchive(parent,ext,member,sevenZip,openMember,action){
+ const innerExt=extname(member.path).toLowerCase();
+ if(!nestedExtensions.has(innerExt)||!Number.isSafeInteger(member.bytes)||member.bytes<=0||member.bytes>maxExpandedBytes||! /^[A-F0-9]{8}$/.test(member.crc32??''))throw Error('Nested archive lacks bounded size or verified CRC.');
+ const base=dirname(parent);await assertDir(base);await checkSpace(base,member.bytes);
+ const temp=await mkdtemp(join(base,'nested-'));await assertDir(temp,base);const file=join(temp,'member'+innerExt);
+ try{const verified=await writeVerified(openMember(parent,ext,member,sevenZip),file,member);return await action(file,innerExt,verified);}
+ finally{try{await regular(file);await unlink(file);}catch(e){if(e.code!=='ENOENT')throw e;}await rmdir(temp);}
+}
+/** Fresh bounded listing; all virtual leaf paths include their archive ancestry. */
+export async function listExpandedArchive(archive,ext,sevenZip,{list=listArchive,openMember=openFlatArchiveMember,signal}={}){
+ const leaves=[],seen=new Set();let total=0,containerBytes=0,containers=0;
+ const visit=async(path,type,chain)=>{
+  const entries=await list(path,type,sevenZip);
+  for(const entry of entries){if(signal?.aborted)throw Error('Nested archive inspection stopped.');if(entry.directory)continue;
+   const nested=nestedExtensions.has(extname(entry.path).toLowerCase());
+   if(nested){
+    if(chain.length>=maxNestedDepth||++containers>maxNestedArchives||!Number.isSafeInteger(entry.bytes)||entry.bytes<=0|| (containerBytes+=entry.bytes)>maxExpandedBytes)throw Error('Nested archive expansion limit reached.');
+    try{const before=leaves.length;await withNestedArchive(path,type,entry,sevenZip,openMember,(inner,innerType,verified)=>visit(inner,innerType,[...chain,{path:entry.path,bytes:entry.bytes,crc32:entry.crc32,sha256:verified.sha256}]));if(leaves.length===before)throw Error('Nested archive has no verified members.');}catch(e){throw Error('Nested archive inspection failed; original delivery retained. '+e.message);}
+   }else{
+    if(chain.length&&! /^[A-F0-9]{8}$/.test(entry.crc32??''))throw Error('Nested member lacks CRC verification.');
+    const virtual=[...chain.map(x=>x.path),entry.path].join('/'),key=virtual.normalize('NFC').toLowerCase();
+    if(seen.has(key)||!Number.isSafeInteger(entry.bytes)||entry.bytes<0||leaves.length>=maxExpandedMembers||(total+=entry.bytes)>maxExpandedBytes)throw Error('Nested archive member count, identity or size limit exceeded.');seen.add(key);
+    leaves.push({...entry,path:virtual,...(chain.length?{nestedChain:chain,leafPath:entry.path}:{})});
+   }
+  }
+ };
+ await visit(archive,ext,[]);if(!leaves.length)throw Error('Archive has no files.');return leaves;
+}
+/** Open a leaf through the verified ancestry. The source ZIP remains intact. */
+export function openArchiveMember(archive,ext,member,sevenZip,openMember=openFlatArchiveMember){
+ if(!member.nestedChain?.length)return openMember(archive,ext,member,sevenZip);
+ const out=new PassThrough();let active=null,stopped=false;
+ const chain=member.nestedChain;
+ const open=(a,t,m,z)=>{if(stopped)throw Error('Nested archive extraction stopped.');active=openMember(a,t,m,z);return active;};
+ const walk=async(a,t,i)=>{
+  if(i===chain.length){const leaf=open(a,t,{...member,path:member.leafPath},sevenZip);try{await Promise.all([pipeline(leaf.stream,out),leaf.completion]);}catch(e){leaf.stop?.();leaf.stream.destroy();await Promise.allSettled([leaf.completion]);throw e;}return;}
+  await withNestedArchive(a,t,chain[i],sevenZip,open,(p,innerExt)=>walk(p,innerExt,i+1));
+ };
+ const completion=(async()=>{if(chain.length>maxNestedDepth||typeof member.leafPath!=='string'||[...chain.map(x=>x.path),member.leafPath].join('/')!==member.path||chain.some(x=>! /^[a-f0-9]{64}$/.test(x.sha256??'')))throw Error('Invalid nested archive ancestry.');await walk(archive,ext,0);})();
+ completion.catch(e=>out.destroy(e));return {stream:out,completion,stop:()=>{stopped=true;active?.stop?.();out.destroy(Error('Nested archive extraction stopped.'));}};
 }
 function outputName(index,original){const ext=extname(original).toLowerCase();return String(index).padStart(6,'0')+(/^[.][a-z0-9]{1,12}$/.test(ext)?ext:'.bin');}
 // Search only recognised, isolated extraction scopes for verified member bytes.
@@ -61,7 +107,7 @@ export async function extractInspectedTrial(inspection,{sevenZip,openMember=open
   for(const record of inspection.results){await assertDir(dir);await assertDir(extractionDirectory,dir);if(!/^[a-f0-9]{24}\.(zip|rar|7z|png|pdf|jpg|jpeg|webp)$/.test(record.stagedName))throw Error('Invalid staged filename.');const archive=join(dir,record.stagedName);const before=await fingerprint(archive,{crc:false});if(before.sha256!==record.sha256||before.bytes!==record.bytes)throw Error('Staged source changed since inspection.');
    const members=record.members??[{path:record.filename,bytes:record.bytes,kind:memberKind(record.filename),sha256:record.sha256}];
    for(const member of members){await assertDir(extractionDirectory,dir);const name=outputName(++index,member.path),destination=join(extractionDirectory,name);progress({filename:record.filename,member:member.path,index});if(signal?.aborted)throw Error('Stop requested; retained extraction is safe.');let reuse=retained.get(JSON.stringify([record.id,record.sha256,member.path,member.bytes,member.crc32]));if(reuse){try{const fp=await fingerprint(reuse.path);if(fp.bytes!==member.bytes||fp.sha256!==reuse.sha256||fp.crc32!==member.crc32)reuse=null;}catch{reuse=null;}}
-    const source=reuse?{stream:createReadStream(reuse.path),completion:Promise.resolve()}:record.members?openMember(archive,extname(archive),member,sevenZip):{stream:createReadStream(archive),completion:Promise.resolve()};const verified=await writeVerified(source,destination,reuse?{...member,sha256:reuse.sha256}:member);if(reuse){reusedMembers++;reusedBytes+=verified.bytes;}results.push({sourceId:record.id,sourceFilename:record.filename,sourceSHA256:record.sha256,originalPath:member.path,extractedName:name,kind:member.kind,...verified,expectedCRC32:member.crc32??null});}
+    const source=reuse?{stream:createReadStream(reuse.path),completion:Promise.resolve()}:record.members?openArchiveMember(archive,extname(archive),member,sevenZip,openMember===openArchiveMember?openFlatArchiveMember:openMember):{stream:createReadStream(archive),completion:Promise.resolve()};const verified=await writeVerified(source,destination,reuse?{...member,sha256:reuse.sha256}:member);if(reuse){reusedMembers++;reusedBytes+=verified.bytes;}results.push({sourceId:record.id,sourceFilename:record.filename,sourceSHA256:record.sha256,originalPath:member.path,extractedName:name,kind:member.kind,...verified,expectedCRC32:member.crc32??null,...(member.nestedChain?.length?{nestedChain:member.nestedChain,leafPath:member.leafPath}:{})});}
    const after=await fingerprint(archive,{crc:false});if(after.sha256!==record.sha256||after.bytes!==record.bytes)throw Error('Staged source changed during extraction.');
   }
   const bytes=results.reduce((n,r)=>n+r.bytes,0);if(bytes!==total)throw Error('Extracted total differs from inspection.');const counts={};for(const r of results)counts[r.kind]=(counts[r.kind]??0)+1;

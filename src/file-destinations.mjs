@@ -1,5 +1,6 @@
 import {sameDuplicatePlacement} from './organisation-policy.mjs';
 import {memberLabel} from './model-aliases.mjs';
+import {printerConfiguration} from './printer-configuration.mjs';
 import {win32 as path} from 'node:path';
 import {safeName,destination} from './catalogue.ts';
 const compact=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -21,7 +22,7 @@ function printName(r,bundle,model){
  // Compare only a leading complete alias, allowing spaces, punctuation and compressed words.
  const tokens=raw.split(/[\s-]+/).filter(Boolean);let used=0;
  for(let i=1;i<=tokens.length;i++)if(aliases.some(a=>compact(a)===compact(tokens.slice(0,i).join(' '))))used=i;
- if(!used){const proof=r.classificationComparisonEvidence;if(!proof||proof.type!=='verified-individual-archive-member'||proof.sourceId!==r.sourceId||proof.originalPath!==r.originalPath||proof.sha256!==r.sha256||proof.bytes!==r.bytes||proof.matchingModelId!==(r.supplierModelId??r.modelId)||proof.material!==r.material||proof.scale!==r.scale||proof.variant!==r.variant||!proof.matches?.length)throw Error('Filename model alias not confirmed for readable name');}
+ if(!used&&!r.evidence?.includes('Verified delivery context permits original component filename')){const proof=r.classificationComparisonEvidence;if(!proof||proof.type!=='verified-individual-archive-member'||proof.sourceId!==r.sourceId||proof.originalPath!==r.originalPath||proof.sha256!==r.sha256||proof.bytes!==r.bytes||proof.matchingModelId!==(r.supplierModelId??r.modelId)||proof.material!==r.material||proof.scale!==r.scale||proof.variant!==r.variant||!proof.matches?.length)throw Error('Filename model alias not confirmed for readable name');}
  let rest=tokens.slice(used).join(' ').replace(/\b(LArm|RArm|LHand|RHand|LWing|RWing|Holow)\b/g,x=>({LArm:'Left Arm',RArm:'Right Arm',LHand:'Left Hand',RHand:'Right Hand',LWing:'Left Wing',RWing:'Right Wing',Holow:'Hollow'})[x]).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\bBase([ABC])\b/g,'Base $1').trim();
  // Preserve hollow/solid distinctions even when supplied in the filename.
  rest=rest.replace(/\s+(Hollow|Solid)\b/gi,' - $1');
@@ -54,7 +55,7 @@ export function planFileDestinations(report,record){
     filename=component(model+(r.archiveReferenceMaterial?' - Archive '+r.archiveReferenceMaterial+' - '+r.sha256.slice(0,12):r.referenceLabel==='FDM'?' - FDM'+(distinct?' - '+r.sha256.slice(0,12):''):'')+ext);
    }else if(r.role==='print'){
     if(!materials.has(r.material)||(r.scale!==null&&!/^([1-9]\d* mm|Epic Scale|Bust|Statue)$/.test(r.scale??''))||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
-    target=path.join(modelPath,r.material,...(r.scale===null?[]:[r.scale]),r.variant);filename=printName(r,report.bundle,model);
+    target=path.join(modelPath,r.material,...(r.scale===null?[]:[r.scale]),r.variant,...(r.evidence?.includes('Explicit supplier printer configuration retained')?(printerConfiguration(r.originalPath,r.model,r.confirmedFilenameAliases??[])??[]).map(component):[]));filename=printName(r,report.bundle,model);
     if(['Lychee','Chitubox','3MF'].includes(r.variant))row.publicationChecks.push('Verify slicer dependencies and safe renaming before publication');
    }else throw Error('Supplementary scope requires review');
    const proposed=path.join(target,filename);if(proposed.length>247)throw Error('Proposed path exceeds 247-character limit');

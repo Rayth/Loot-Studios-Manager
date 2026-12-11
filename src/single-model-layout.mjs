@@ -11,7 +11,7 @@ const cataloguePath=(root,record,title=record.title)=>destination(root,{url:reco
 // Apply only after all model identities, variants and redundant members have
 // been established. A partial extraction containing one model is not enough.
 export function singleModelLayout(plan,report,record){
- if(!fullyAccounted(report)||!report.planned||plan.bundle!==report.bundle||record.url!==report.bundle||report.planHash!==hash(plan))return report;
+ if(report.results?.some(r=>r.evidence?.includes('Explicit supplier printer configuration retained'))||!fullyAccounted(report)||!report.planned||plan.bundle!==report.bundle||record.url!==report.bundle||report.planHash!==hash(plan))return report;
  const official=[...new Set(plan.rows.flatMap(s=>s.contexts.filter(c=>c.kind==='individual').map(c=>c.modelId)))].sort();
  if(!official.length||official.length!==plan.modelCount||plan.issues.some(x=>/^(No verified print archive candidate:|Unclassified aggregate group:)/.test(x)))return report;
  const rows=report.results.filter(r=>!isMetadataExclusion(r)&&!['@bundle-cover','@bundle-supplement'].includes(r.modelId)),ids=new Set(rows.map(r=>r.modelId)),titles=new Set(rows.map(r=>r.model));

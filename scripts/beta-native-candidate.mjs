@@ -6,6 +6,7 @@ import {join,dirname,resolve,relative,isAbsolute} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {verifyCandidateLock} from './probe-beta-build-candidate.mjs';
+import {assertLockedReleaseVersion} from './release-version.mjs';
 export const acceptedCandidate=Object.freeze({sourceCommit:'4215c86f1f7dbaf7a312a19046796db7cb32ddef',artifactSha256:'c0ed7010947c87ce6743d4f895dd3a41d545c8cc491560973be1cf45eb0f861b',packageSha256:'80fb830a0e56a8757dd8821700879711f4b19cada7a8c9cdd0a255ebcfa765b0',lockSha256:'741af0ffb5dceb835322af1931907e28208ca2f9c690edf8f354f69b06ebe00e'});
 export const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function assertHostedCandidate(root,env=process.env,platform=process.platform,arch=process.arch){
@@ -46,6 +47,17 @@ export function verifyNativeCandidate(root){
  assertHostedCandidate(root);
  const {candidate,lockBytes}=candidateInputs(root);
  if(!isDeepStrictEqual(JSON.parse(readFileSync(join(root,'package.json'))),migratedManifest(candidate))||!readFileSync(join(root,'package-lock.json')).equals(lockBytes))throw Error('Native candidate manifest or lock changed.');
+}
+// Production uses the exact accepted dependency graph and build policy.
+// Version-only changes must still pass the normal release-version contract.
+export function verifyPromotedCandidate(root){
+ const {candidate,lock:expectedLock}=candidateInputs(root);
+ const pkg=JSON.parse(readFileSync(join(root,'package.json'))),lock=JSON.parse(readFileSync(join(root,'package-lock.json')));
+ assertLockedReleaseVersion(pkg,lock);
+ const expected=migratedManifest(candidate);expected.version=pkg.version;
+ expectedLock.version=pkg.version;expectedLock.packages[''].version=pkg.version;
+ if(!isDeepStrictEqual(pkg,expected)||!isDeepStrictEqual(lock,expectedLock))throw Error('Promoted manifest or dependency graph differs from the accepted candidate. Review before building.');
+ return {pkg,lock};
 }
 const here=fileURLToPath(import.meta.url);
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){

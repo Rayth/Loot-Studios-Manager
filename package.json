@@ -25,10 +25,10 @@
     "prepare:electron": "node scripts/prepare-electron.mjs"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "typescript": "^5.8.3",
-    "electron": "^45.6.1",
-    "electron-builder": "^26.0.0"
+    "electron": "45.6.1",
+    "typescript": "5.9.3",
+    "@types/node": "24.19.4",
+    "electron-builder": "27.0.0-alpha.17"
   },
   "main": "desktop/main.mjs",
   "productName": "STL Library Manager",
@@ -59,7 +59,6 @@
       "CODE-SIGNING.md"
     ],
     "asar": true,
-    "npmRebuild": false,
     "downloadAlternateFFmpeg": true,
     "win": {
       "target": [
@@ -71,7 +70,8 @@
         }
       ],
       "icon": "assets/icon.ico",
-      "artifactName": "STL-Library-Manager-${version}-Windows-${arch}-Setup.${ext}"
+      "artifactName": "STL-Library-Manager-${version}-Windows-${arch}-Setup.${ext}",
+      "sign": false
     },
     "nsis": {
       "oneClick": false,
@@ -101,7 +101,7 @@
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true
     },
-    "copyright": "Copyright \u00a9 2026 Ryan Morrison",
+    "copyright": "Copyright © 2026 Ryan Morrison",
     "extraResources": [
       {
         "from": "LICENSE.txt",
@@ -157,6 +157,9 @@
     "afterPack": "scripts/after-pack.cjs",
     "toolsets": {
       "nsis": "1.2.1"
+    },
+    "nativeModules": {
+      "npmRebuild": false
     }
   },
   "author": {
@@ -166,5 +169,10 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Rayth/STL-Library-Manager.git"
+  },
+  "overrides": {
+    "@electron/rebuild@4.2.1": {
+      "node-gyp": "13.2.0"
+    }
   }
 }

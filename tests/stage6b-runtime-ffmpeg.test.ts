@@ -17,7 +17,7 @@ test('exact alternate DLL size and SHA are required; default and missing or chan
  for(const bad of [null,{...exact,size:exact.size+1},{...exact,sha256:'0'.repeat(64)},{size:3097600,sha256:'cd214d64bfe65edeee5c6ea292779724f700ae278f21c6d327c117af87202385'}])assert.throws(()=>assertAlternateFFmpeg(bad),/differs/);
 });
 test('alternate FFmpeg verification runs before payload creation and again during final production verification',()=>{
- assert.match(read('scripts/build-win.mjs'),/assertAlternateFFmpegConfig\(pkg,lock\)/);
+ assert.match(read('scripts/build-win-v27-candidate.mjs'),/assertAlternateFFmpegConfig\(pkg,lock\)/);
  const hook=read('scripts/installer-payload.mjs');assert.match(hook,/assertAlternateFFmpeg\(await hashFile\(join\(context\.appOutDir,'ffmpeg\.dll'\)\)\)[\s\S]*const rows=await inventory/);
  const verify=read('scripts/verify-release.mjs');assert.match(verify,/const runtimeFFmpeg=assertAlternateFFmpeg\(must\('ffmpeg\.dll'\)\)/);assert.match(verify,/files,thirdPartyNotices,runtimeFFmpeg/);
  const notice=read('THIRD-PARTY-NOTICES.md');for(const pin of [alternateFFmpeg.sha256,alternateFFmpeg.archiveSha256,alternateFFmpeg.sourceCommit,alternateFFmpeg.ffmpegBaseCommit])assert.ok(notice.includes(pin));

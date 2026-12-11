@@ -17,7 +17,7 @@ test('CI fixture temp root resolves aliases before creating isolated directories
 test('both hosted build workflows prepare canonical temp before executing all tests',()=>{
  for(const name of ['installer-safety.yml','release-preparation.yml']){
   const workflow=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
-  assert.match(workflow,/run: node scripts\/prepare-ci-temp\.mjs\s+- run: npm ci\s+- run: npm test/);
+  assert.match(workflow,/run: node scripts\/prepare-ci-temp\.mjs\s+- run: npm ci --ignore-scripts --engine-strict --no-audit --no-fund --registry=https:\/\/registry\.npmjs\.org\/\s+- run: npm test/);
  }
  assert.throws(()=>prepareCiTemp({}),/Only the hosted Windows build job/);
  assert.throws(()=>prepareCiTemp({GITHUB_ACTIONS:'true',RUNNER_ENVIRONMENT:'self-hosted',RUNNER_OS:'Windows',GITHUB_ENV:'unused'}),/Only the hosted Windows build job/);

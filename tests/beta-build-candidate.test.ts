@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {candidateManifest,verifyCandidateLock,runCandidateExperiment,candidatePins} from '../scripts/probe-beta-build-candidate.mjs';
 const read=(p:string)=>readFileSync(new URL('../'+p,import.meta.url));
-const pkg=JSON.parse(read('package.json').toString()),baseline=JSON.parse(read('package-lock.json').toString());
+const pkg=JSON.parse(read('tests/fixtures/beta-native-baseline/package.json').toString()),baseline=JSON.parse(read('tests/fixtures/beta-native-baseline/package-lock.json').toString());
 function fixture(){
  const manifest=candidateManifest(pkg,baseline),lock=structuredClone(baseline);
  lock.packages[''].devDependencies={...manifest.devDependencies};
@@ -34,7 +34,7 @@ test('candidate identity checks reject unresolved override, changed Electron, un
 test('isolated experiment retains successful and blocked audit evidence without modifying original package or lock',()=>{
  const temporary=mkdtempSync(join(tmpdir(),'stl-beta-probe-'));
  try{
-  const root=join(temporary,'checkout');mkdirSync(root);for(const p of ['package.json','package-lock.json'])writeFileSync(join(root,p),read(p));
+  const root=join(temporary,'checkout');mkdirSync(root);for(const p of ['package.json','package-lock.json'])writeFileSync(join(root,p),read('tests/fixtures/beta-native-baseline/'+p));
   for(const mode of ['clean','blocked','resolution-failed','changed-candidate','bad-audit']){
    const output=join(temporary,mode),calls:string[]=[];
    const summary=runCandidateExperiment({root,output,npmCli:'mock-npm',sourceCommit:'a'.repeat(40),invoke:(_exe,args,opts)=>{
@@ -49,12 +49,12 @@ test('isolated experiment retains successful and blocked audit evidence without 
     return {status:mode==='blocked'?1:0,stdout:mode==='bad-audit'?'bad':JSON.stringify({metadata:{vulnerabilities:{moderate:0,high:mode==='blocked'?1:0,critical:0}}}),stderr:''};
    }});
    assert.equal(summary.status,mode==='clean'?'audit-clean-experiment-native-migration-required':'candidate-not-accepted');assert.equal(summary.originalFilesUnchanged,true);assert.equal(summary.publicationAllowed,false);assert.equal(summary.promotionAllowed,false);assert.deepEqual(calls,mode==='resolution-failed'?['install']:['install','audit']);
-   assert.deepEqual(readFileSync(join(root,'package.json')),read('package.json'));assert.deepEqual(readFileSync(join(root,'package-lock.json')),read('package-lock.json'));
+   assert.deepEqual(readFileSync(join(root,'package.json')),read('tests/fixtures/beta-native-baseline/package.json'));assert.deepEqual(readFileSync(join(root,'package-lock.json')),read('tests/fixtures/beta-native-baseline/package-lock.json'));
   }
   assert.throws(()=>runCandidateExperiment({root,output:join(root,'bad'),npmCli:'mock',sourceCommit:'a'.repeat(40)}),/outside checkout/);
  }finally{rmSync(temporary,{recursive:true,force:true});}
 });
 test('candidate workflow has no publication, install execution or build authority',()=>{
- const workflow=read('.github/workflows/beta-build-candidate.yml').toString();assert.match(workflow,/contents: read/);assert.match(workflow,/if: always\(\)/);assert.doesNotMatch(workflow,/contents: write|npm ci|dist:win|gh release create/);
+ const workflow=read('tests/fixtures/beta-native-baseline/beta-build-candidate.yml').toString();assert.match(workflow,/contents: read/);assert.match(workflow,/if: always\(\)/);assert.doesNotMatch(workflow,/contents: write|npm ci|dist:win|gh release create/);
  assert.match(read('.github/workflows/release-preparation.yml').toString(),/distribution-approved: 'false'/);
 });

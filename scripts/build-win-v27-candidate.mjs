@@ -1,11 +1,11 @@
 // The v27 builder is ESM. Redirect only the exact reviewed NSIS template
-// binding in memory during the isolated build; never patch installed files.
+// binding in memory during the reviewed build; never patch installed files.
 import {registerHooks,createRequire} from 'node:module';
 import {readFile,mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises';
 import {join,dirname,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {tmpdir} from 'node:os';
-import {assertHostedCandidate,verifyNativeCandidate,sha256} from './beta-native-candidate.mjs';
+import {assertHostedCandidate,verifyNativeCandidate,verifyPromotedCandidate,sha256} from './beta-native-candidate.mjs';
 import {assertNsisConfiguration,resolvePinnedNsis,experimentalBuilderVersion} from './nsis-toolset.mjs';
 import {directCompiler,smokeNativeCompiler} from './build-win.mjs';
 import {prepareShortcutOverlay,gitBlob} from './nsis-shortcut-templates.mjs';
@@ -66,13 +66,24 @@ export function assertNativeCompiler(actual,expected){
 }
 export async function buildV27Candidate(root){
  assertHostedCandidate(root);verifyNativeCandidate(root);
+ return buildReviewedV27(root,'nsis',{isolated:true});
+}
+export async function buildReviewedV27(root,target,{isolated=false}={}){
+ if(process.platform!=='win32'||process.arch!=='x64'||!['nsis','dir'].includes(target))throw Error('Only reviewed Windows x64 build targets are supported.');
+ if(isolated)verifyNativeCandidate(root);else verifyPromotedCandidate(root);
  const pkg=JSON.parse(await readFile(join(root,'package.json'))),lock=JSON.parse(await readFile(join(root,'package-lock.json')));
  assertLockedReleaseVersion(pkg,lock);assertNsisConfiguration(pkg,lock);assertAlternateFFmpegConfig(pkg,lock);
  for(const name of ['electron-builder','app-builder-lib'])if(JSON.parse(await readFile(join(root,'node_modules',name,'package.json'))).version!==experimentalBuilderVersion)throw Error('Unexpected installed v27 builder version.');
  const lib=join(root,'node_modules','app-builder-lib'),modulePath=join(lib,'dist','targets','win','nsis','nsisUtil.js');
+ if(target==='dir'){
+  const require=createRequire(join(root,'package.json'));
+  const {build,createTargets,Platform}=await import(pathToFileURL(require.resolve('electron-builder')).href);
+  const result=await build({projectDir:root,targets:createTargets([Platform.WINDOWS],'dir','x64'),publish:'never'});
+  verifyPromotedCandidate(root);return result;
+ }
  const moduleUrl=pathToFileURL(modulePath).href,original=await readFile(modulePath);
  const temporary=await mkdtemp(join(tmpdir(),'stl-v27-nsis-')),overlay=join(temporary,'nsis');
- let calls=0,hook;const report={schemaVersion:1,sourceCommit:process.env.GITHUB_SHA,builderVersion:experimentalBuilderVersion,templateModuleSha256:sha256(original),templates:reviewedV27Templates,installSection:reviewedV27InstallSection,updaterMarkerRemoved:false,status:'failed',publicationAllowed:false,promotionAllowed:false};
+ let calls=0,hook;const report={schemaVersion:1,sourceCommit:process.env.GITHUB_SHA??null,scope:isolated?'isolated-candidate':'promoted-build',builderVersion:experimentalBuilderVersion,templateModuleSha256:sha256(original),templates:reviewedV27Templates,installSection:reviewedV27InstallSection,updaterMarkerRemoved:false,status:'failed',publicationAllowed:false,promotionAllowed:false};
  try{
   await prepareShortcutOverlay(join(lib,'templates','nsis'),overlay,reviewedV27Templates);
   const installSection=join(overlay,reviewedV27InstallSection.path);
@@ -91,7 +102,7 @@ export async function buildV27Candidate(root){
   await build({projectDir:root,targets:createTargets([Platform.WINDOWS],'nsis','x64'),publish:'never',effectiveOptionComputed:native.configure});
   native.assertUsed();if(calls!==1)throw Error('V27 build did not load the reviewed NSIS template binding.');
   if(!(await readFile(modulePath)).equals(original))throw Error('Installed v27 module was modified.');
-  verifyNativeCandidate(root);
+  if(isolated)verifyNativeCandidate(root);else verifyPromotedCandidate(root);
   report.status='built-awaiting-output-and-native-safety-verification';
  }catch(e){report.error=e.message;throw e;}
  finally{

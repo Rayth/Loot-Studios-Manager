@@ -35,7 +35,7 @@ test('template overlay rejects unreviewed input and restores resolver without mo
 });
 test('shortcut operations use standard System COM APIs and retain cleanup',()=>{
  const macros=read('assets/nsis-shortcuts.nsh');for(const name of ['IPersistFile::Load','IPropertyStore::SetValue','IPropertyStore::Commit','IPersistFile::Save','V_SetPointer','System::Free $7','ICustomDestinationList::DeleteList','IApplicationDestinations::RemoveAllDestinations','UnpinShortcut'])assert.ok(macros.includes(name));
- assert.doesNotMatch(macros,/WinShell::/);assert.match(read('scripts/build-win.mjs'),/withShortcutTemplates\(require\(/);
+ assert.doesNotMatch(macros,/WinShell::/);assert.match(read('scripts/build-win-v27-candidate.mjs'),/prepareShortcutOverlay\(join\(lib,'templates','nsis'\),overlay,reviewedV27Templates\)/);
 });
 test('both installer scopes reject WinShell, and workflow requires inspection and shortcut identity tests',()=>{
  for(const scope of ['installer','uninstaller'])assert.throws(()=>assertNoWinShell([{scope,member:'$PLUGINSDIR\\WinShell.dll'}]),/Unexpected WinShell/);

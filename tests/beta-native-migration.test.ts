@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,mkdtempSync,writeFileSync,rmSync,realpathSync} from 'node:fs';
+import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,realpathSync} from 'node:fs';
 import {registerHooks} from 'node:module';
 import {tmpdir} from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join} from 'node:path';
-import {candidateInputs,migratedManifest,acceptedCandidate,assertHostedCandidate,sha256} from '../scripts/beta-native-candidate.mjs';
+import {candidateInputs,migratedManifest,acceptedCandidate,assertHostedCandidate,sha256,verifyPromotedCandidate} from '../scripts/beta-native-candidate.mjs';
 import {verifyCandidateLock} from '../scripts/probe-beta-build-candidate.mjs';
 import {redirectTemplateBinding,templateLoadHook,assertNativeCompiler,reviewedV27Templates,reviewedV27InstallSection,removeV27UpdaterMarker,verifiedV27InstallSection} from '../scripts/build-win-v27-candidate.mjs';
 import {assertNsisConfiguration} from '../scripts/nsis-toolset.mjs';
 import {directCompiler} from '../scripts/build-win.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const read=(p:string)=>readFileSync(join(root,p));
-const baseline=JSON.parse(read('package.json').toString()),oldLock=JSON.parse(read('package-lock.json').toString());
+const baseline=JSON.parse(read('tests/fixtures/beta-native-baseline/package.json').toString()),oldLock=JSON.parse(read('tests/fixtures/beta-native-baseline/package-lock.json').toString());
 const env={STL_BETA_NATIVE_CANDIDATE:'1',GITHUB_ACTIONS:'true',RUNNER_ENVIRONMENT:'github-hosted',RUNNER_OS:'Windows',GITHUB_REPOSITORY:'Rayth/STL-Library-Manager',GITHUB_EVENT_NAME:'workflow_dispatch'};
 test('retained candidate bytes match the accepted hosted audit and existing production runtime pins',()=>{
  const {candidate,lock,lockBytes}=candidateInputs(root);
@@ -21,12 +21,13 @@ test('retained candidate bytes match the accepted hosted audit and existing prod
  const restored=structuredClone(pkg);delete restored.build.nativeModules;delete restored.build.win.sign;restored.build.npmRebuild=false;assert.deepEqual(restored,candidate);
  assert.equal(baseline.devDependencies['electron-builder'],'^26.0.0');assert.equal(oldLock.packages['node_modules/electron-builder'].version,'26.18.0');
 });
-test('candidate build and toolset cannot be used by the ordinary local production builder',()=>{
+test('historical isolated entry stays hosted-only; promoted v27 requires reviewed unsigned configuration',()=>{
  const {candidate,lock}=candidateInputs(root),pkg=migratedManifest(candidate);
  assert.throws(()=>assertHostedCandidate(root,{},'win32','x64'),/dedicated hosted/);
- assert.throws(()=>assertNsisConfiguration(pkg,lock,{}),/Unreviewed/);
+ assert.doesNotThrow(()=>assertNsisConfiguration(pkg,lock,{}));
+ assert.doesNotThrow(()=>verifyPromotedCandidate(root));
  assert.doesNotThrow(()=>assertNsisConfiguration(pkg,lock,env));
- assert.throws(()=>assertNsisConfiguration({...pkg,build:{...pkg.build,win:{...pkg.build.win,sign:true}}},lock,env),/experimental/);
+ assert.throws(()=>assertNsisConfiguration({...pkg,build:{...pkg.build,win:{...pkg.build.win,sign:true}}},lock,env),/v27 NSIS build configuration/);
  assert.throws(()=>assertNsisConfiguration(pkg,lock,{...env,ELECTRON_BUILDER_NSIS_DIR:'other'}),/override refused/);
 });
 test('ESM hook rewrites exactly one reviewed template binding and refuses changed bytes or format',()=>{
@@ -54,7 +55,7 @@ function safetyJob(source:string){
  return parts[1];
 }
 test('workflow isolates exact candidate and runs existing native safety only on separate runner',()=>{
- const w=read('.github/workflows/beta-native-migration.yml').toString().replaceAll('\r\n','\n');
+ const w=read('tests/fixtures/beta-native-baseline/beta-native-migration.yml').toString().replaceAll('\r\n','\n');
  assert.match(w,/git archive --format=zip/);assert.match(w,/npm.cmd ci --ignore-scripts --engine-strict/);assert.match(w,/vulnerabilities.total -ne 0/);
  assert.match(w,/build-win-v27-candidate','verify-release','collect-nsis-evidence','prepare-distribution-materials'/);
  assert.match(w,/needs: build\s+runs-on: windows-2025/);assert.match(w,/permissions: \{\}/);assert.match(w,/if: always\(\)/);
@@ -70,7 +71,7 @@ test('workflow isolates exact candidate and runs existing native safety only on 
  assert.notEqual(safetyJob(w.replace('needs: build','needs: other')),expected);
 });
 test('early regression failures retain diagnostics without allowing candidate build',()=>{
- const w=read('.github/workflows/beta-native-migration.yml').toString().replaceAll('\r\n','\n');
+ const w=read('tests/fixtures/beta-native-baseline/beta-native-migration.yml').toString().replaceAll('\r\n','\n');
  const build=w.split('  safety:\n')[0];
  assert.ok(build.indexOf('Initialise migration evidence')<build.indexOf('actions/checkout@v6'));
  assert.ok(build.indexOf('Initialise migration evidence')<build.indexOf('Run baseline regression suite'));
@@ -115,13 +116,34 @@ test('v27 removes the exact automatic-updater marker, retaining payload installa
  for(const changed of [upstreamMarkerContext.replace('FileWrite $0 "nsis"','FileWrite $0 "other"'),upstreamMarkerContext+upstreamMarkerContext,'!insertmacro installApplicationFiles\n!insertmacro registryAddInstallInfo'])assert.throws(()=>removeV27UpdaterMarker(changed),/Unreviewed/);
  assert.throws(()=>removeV27UpdaterMarker(upstreamMarkerContext+'\nFileOpen $0 "$INSTDIR\\resources\\package-type" w'),/reference remains/);
 });
-test('only the isolated v27 overlay removes the marker; exact installed payload checks remain mandatory',()=>{
+test('reviewed v27 overlay removes the marker; exact installed payload checks remain mandatory',()=>{
  const candidate=read('scripts/build-win-v27-candidate.mjs').toString();
  assert.match(candidate,/join\(overlay,reviewedV27InstallSection.path\)/);
  assert.match(candidate,/writeFile\(installSection,verifiedV27InstallSection\(await readFile\(installSection\)\)\)/);
  assert.ok(candidate.indexOf('report.updaterMarkerRemoved=true')<candidate.indexOf('hook=registerHooks'));
- assert.doesNotMatch(read('scripts/build-win.mjs').toString(),/removeV27UpdaterMarker|verifiedV27InstallSection/);
+ assert.match(read('scripts/build-win.mjs').toString(),/return buildReviewedV27\(root,target\)/);
  const guest=read('scripts/installer-safety-guest.ps1').toString();
  assert.match(guest,/\$extra = @\('uninstallerIcon.ico', \(Split-Path -Leaf \(Uninstaller\)\)\)/);
  assert.match(guest,/Unexpected installed candidate file/);
+});
+
+// Permit a synchronized canonical version change, not policy or graph drift.
+test('promoted input guard permits only synchronized version changes and rejects graph or policy drift',()=>{
+ const temporary=mkdtempSync(join(tmpdir(),'stl-promoted-test-'));
+ try{
+  const fixture=join(temporary,'tests','fixtures','beta-native');
+  mkdirSync(fixture,{recursive:true});
+  for(const name of ['package.json','package-lock.json'])writeFileSync(join(fixture,name),read('tests/fixtures/beta-native/'+name));
+  const pkg=JSON.parse(read('package.json').toString()),lock=JSON.parse(read('package-lock.json').toString());
+  const put=(p,l)=>{writeFileSync(join(temporary,'package.json'),JSON.stringify(p));writeFileSync(join(temporary,'package-lock.json'),JSON.stringify(l));};
+  put(pkg,lock);assert.doesNotThrow(()=>verifyPromotedCandidate(temporary));
+  const next=structuredClone(pkg),nextLock=structuredClone(lock);
+  next.version='1.0.21-beta.1';nextLock.version=next.version;nextLock.packages[''].version=next.version;
+  put(next,nextLock);assert.doesNotThrow(()=>verifyPromotedCandidate(temporary));
+  for(const change of [p=>{p.build.win.sign=true;},p=>{p.build.nsis.deleteAppDataOnUninstall=true;},p=>{p.overrides['@electron/rebuild@4.2.1']['node-gyp']='12.4.0';},p=>{p.build.downloadAlternateFFmpeg=false;}]){
+   const bad=structuredClone(pkg);change(bad);put(bad,lock);assert.throws(()=>verifyPromotedCandidate(temporary),/differs/);
+  }
+  const badLock=structuredClone(lock);badLock.packages['node_modules/node-gyp'].version='12.4.0';put(pkg,badLock);assert.throws(()=>verifyPromotedCandidate(temporary),/differs/);
+  put(next,lock);assert.throws(()=>verifyPromotedCandidate(temporary),/disagree/);
+ }finally{rmSync(temporary,{recursive:true,force:true});}
 });

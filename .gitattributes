@@ -10,3 +10,4 @@ legal/nsis/StdUtils-*.txt -text
 
 # Preserve exact accepted candidate manifest and lockfile hashes.
 tests/fixtures/beta-native/*.json -text
+tests/fixtures/beta-native-baseline/*.json -text

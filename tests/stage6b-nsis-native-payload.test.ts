@@ -16,7 +16,7 @@ test('native embedding selects the exact unpacked x64 payload and retains archit
  const hook=nativePayloadOptions(root,pkg,checks);const d=defines();const c=commands();assert.equal(await hook.configure([d,c]),false);
  assert.deepEqual(d,{...defines(),APP_BUILD_DIR:join(root,'release','win-unpacked')});assert.deepEqual(c,commands());assert.doesNotThrow(hook.assertUsed);
  await assert.rejects(hook.configure([defines(),commands()]),/Unexpected/);assert.throws(hook.assertUsed,/exactly once/);
- assert.match(read('scripts/build-win.mjs'),/effectiveOptionComputed:native\.configure/);
+ assert.match(read('scripts/build-win-v27-candidate.mjs'),/effectiveOptionComputed:native\.configure/);
 });
 test('native payload hook fails closed for absent invocation, differential, web, other architecture, zip or foreign staging paths',async()=>{
  assert.throws(nativePayloadOptions(root,pkg,checks).assertUsed,/not invoked/);

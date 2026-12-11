@@ -38,7 +38,7 @@ test('stable release identifies the independent project without adding runtime d
  assert.equal(pkg.build.publish,null);
  assert.equal(pkg.build.appId,'org.stllibrarymanager.desktop');
  assert.equal(pkg.build.win.artifactName,'STL-Library-Manager-${version}-Windows-${arch}-Setup.${ext}');
- assert.equal(pkg.build.npmRebuild,false);
+ assert.equal(pkg.build.nativeModules.npmRebuild,false);assert.equal(pkg.build.npmRebuild,undefined);assert.equal(pkg.build.win.sign,false);
 });
 test('package lock and release version are synchronised without changing the dependency declarations',()=>{
  const lock=JSON.parse(read('package-lock.json').toString());assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);assert.deepEqual(lock.packages[''].devDependencies,pkg.devDependencies);

@@ -1,0 +1,170 @@
+{
+  "name": "stl-library-manager",
+  "version": "1.0.20",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "desktop": "npm run prepare:7zip && electron .",
+    "dist:win": "npm run prepare:7zip && npm run prepare:electron && node scripts/build-win.mjs --win nsis --x64 --publish never && npm run verify:release",
+    "pack:win": "npm run prepare:7zip && npm run prepare:electron && node scripts/build-win.mjs --win dir --x64 --publish never",
+    "prepare:7zip": "node scripts/prepare-7zip.mjs",
+    "verify:release": "node scripts/verify-release.mjs",
+    "audit:release": "npm audit --include=dev --audit-level=moderate",
+    "diagnose:release": "node scripts/diagnose-release.mjs",
+    "probe:release-dependencies": "node scripts/probe-release-dependencies.mjs",
+    "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
+    "typecheck:all": "npm run typecheck && npm run typecheck:tests",
+    "test:installer:prepare": "node scripts/prepare-installer-sandbox.mjs",
+    "review:nsis": "node scripts/collect-nsis-evidence.mjs",
+    "prepare:electron": "node scripts/prepare-electron.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.3",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.0"
+  },
+  "main": "desktop/main.mjs",
+  "productName": "STL Library Manager",
+  "description": "Free, open-source Windows desktop manager for owned 3D printing libraries; currently supports Loot Studios.",
+  "build": {
+    "appId": "org.stllibrarymanager.desktop",
+    "productName": "STL Library Manager",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "desktop/**/*",
+      "src/**/*",
+      "assets/icon.png",
+      "assets/icon.ico",
+      "assets/logo.png",
+      "package.json",
+      "LICENSE.txt",
+      "PRIVACY.md",
+      "THIRD-PARTY-NOTICES.md",
+      "!src/cli.ts",
+      "vendor/7zip/manifest.json",
+      "USER-GUIDE.md",
+      "SECURITY.md",
+      "COPYRIGHT.md",
+      "BRANDING.md",
+      "CODE-SIGNING.md"
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "downloadAlternateFFmpeg": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "STL-Library-Manager-${version}-Windows-${arch}-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "runAfterFinish": false,
+      "shortcutName": "STL Library Manager",
+      "uninstallDisplayName": "STL Library Manager",
+      "license": "LICENSE.txt",
+      "include": "assets/installer-safety.nsh",
+      "allowElevation": false,
+      "packElevateHelper": false,
+      "differentialPackage": false
+    },
+    "publish": null,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "copyright": "Copyright \u00a9 2026 Ryan Morrison",
+    "extraResources": [
+      {
+        "from": "LICENSE.txt",
+        "to": "legal/LICENSE.txt"
+      },
+      {
+        "from": "PRIVACY.md",
+        "to": "legal/PRIVACY.md"
+      },
+      {
+        "from": "THIRD-PARTY-NOTICES.md",
+        "to": "legal/THIRD-PARTY-NOTICES.md"
+      },
+      {
+        "from": "vendor/7zip",
+        "to": "7zip",
+        "filter": [
+          "7z.exe",
+          "7z.dll"
+        ]
+      },
+      {
+        "from": "vendor/7zip",
+        "to": "legal/7zip",
+        "filter": [
+          "License.txt",
+          "Source-License.txt",
+          "copying.txt",
+          "7z2606-src.7z"
+        ]
+      },
+      {
+        "from": "USER-GUIDE.md",
+        "to": "legal/USER-GUIDE.md"
+      },
+      {
+        "from": "SECURITY.md",
+        "to": "legal/SECURITY.md"
+      },
+      {
+        "from": "COPYRIGHT.md",
+        "to": "legal/COPYRIGHT.md"
+      },
+      {
+        "from": "BRANDING.md",
+        "to": "legal/BRANDING.md"
+      },
+      {
+        "from": "CODE-SIGNING.md",
+        "to": "legal/CODE-SIGNING.md"
+      }
+    ],
+    "afterPack": "scripts/after-pack.cjs",
+    "toolsets": {
+      "nsis": "1.2.1"
+    }
+  },
+  "author": {
+    "name": "Ryan Morrison"
+  },
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rayth/STL-Library-Manager.git"
+  }
+}

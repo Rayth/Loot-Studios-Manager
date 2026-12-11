@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "status": "isolated-native-accepted-promotion-pending-native-validation",
+  "sourceCommit": "d0cc8ff02e8654f3503cfa614974123d1500c018",
+  "runId": "48678864475",
+  "installer": {
+    "path": "STL-Library-Manager-1.0.20-Windows-x64-Setup.exe",
+    "size": 162139224,
+    "sha256": "55938c0525da0cc3b239b295da93dd3c5d7e8017f6627338b896ca7b55efb865"
+  },
+  "artifacts": [
+    {
+      "id": 16471017528,
+      "name": "stage6a-beta-native-build-evidence-1.zip",
+      "sha256": "06706da414949d1c4810b812edd4a79b4d449821d2726d8d39a59fec9da5d56e"
+    },
+    {
+      "id": 16472265831,
+      "name": "stage6a-beta-native-safety-1.zip",
+      "sha256": "d68f789ebc4f37aa3d16daf27d62a71d21c9a51f1ddcff0a96b0e7dd3fd31a31"
+    }
+  ],
+  "packageSha256": "7b8e589e46323f749467f5bff60581c9cf4f378e0745761dfa6e7c718bc8c83d",
+  "lockSha256": "741af0ffb5dceb835322af1931907e28208ca2f9c690edf8f354f69b06ebe00e",
+  "hostedRegressionTests": 845,
+  "hostedAuditFindings": 0,
+  "productionTypecheckPassed": true,
+  "productionFiles": 92,
+  "distributionMaterials": 14,
+  "safetyCases": [
+    {
+      "name": "reject-dummy-library-destination",
+      "status": "passed"
+    },
+    {
+      "name": "reject-machine-wide",
+      "status": "passed"
+    },
+    {
+      "name": "reject-app-data-deletion-install",
+      "status": "passed"
+    },
+    {
+      "name": "reject-fresh-nonempty-target",
+      "status": "passed"
+    },
+    {
+      "name": "reject-root-junction",
+      "status": "passed"
+    },
+    {
+      "status": "not-run",
+      "name": "legacy-install-and-upgrade",
+      "message": "No reviewed legacy installer supplied."
+    },
+    {
+      "name": "fresh-candidate-install",
+      "status": "passed"
+    },
+    {
+      "name": "fresh-shortcut-app-identity",
+      "status": "passed"
+    },
+    {
+      "name": "silent-same-version-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "upgraded-shortcut-app-identity",
+      "status": "passed"
+    },
+    {
+      "name": "reject-legacy-custom-registry-path",
+      "status": "passed"
+    },
+    {
+      "name": "reject-unexpected-file-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "reject-unexpected-file-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "reject-nested-junction-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "reject-nested-junction-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "reject-app-data-deletion-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "ordinary-uninstall-and-reinstall",
+      "status": "passed"
+    },
+    {
+      "status": "not-run",
+      "name": "non-administrator-token",
+      "message": "Test token is elevated; test separately in a standard-user VM."
+    },
+    {
+      "name": "symbolic-link-specific-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "symbolic-link-specific-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-upgrade-retry-refused",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-upgrade-quarantine-and-reinstall",
+      "status": "passed"
+    },
+    {
+      "name": "prepare-interruption-fresh-target",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-fresh-install",
+      "status": "passed"
+    }
+  ],
+  "payloadComparisons": 368,
+  "publicationAllowed": false,
+  "productionPromotionValidated": false
+}

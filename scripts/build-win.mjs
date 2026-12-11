@@ -2,18 +2,13 @@
 // cross-spawn >=7.1.0 intentionally doubles quotes for .cmd/.bat arguments;
 // makensis.cmd forwards those quotes incorrectly for NSIS -X arguments.
 // Keep the security-patched cross-spawn and run the real NSIS compiler directly.
-import {createRequire} from 'node:module';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join,dirname,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {nsisToolset,nsisOverrides,resolvePinnedNsis,assertNsisConfiguration} from './nsis-toolset.mjs';
+import {nsisToolset,nsisOverrides} from './nsis-toolset.mjs';
 import {hashFile} from './verify-release.mjs';
-import {withShortcutTemplates} from './nsis-shortcut-templates.mjs';
-import {assertAlternateFFmpegConfig} from './runtime-ffmpeg.mjs';
-import {nativePayloadOptions} from './nsis-native-payload.mjs';
-import {assertLockedReleaseVersion} from './release-version.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 export function parseBuildArgs(args){
  if(args.length!==5||args[0]!=='--win'||!['nsis','dir'].includes(args[1])||args[2]!=='--x64'||args[3]!=='--publish'||args[4]!=='never')throw Error('Only reviewed unsigned Windows x64 build targets are supported.');
@@ -53,28 +48,8 @@ export async function smokeNativeCompiler(compiler){
 }
 export async function buildWindows(args){
  const target=parseBuildArgs(args);
- if(process.platform!=='win32')throw Error('Build on a Windows machine.');
- const pkg=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
- const lock=JSON.parse(await readFile(join(root,'package-lock.json'),'utf8'));
- assertLockedReleaseVersion(pkg,lock);
- assertNsisConfiguration(pkg,lock);
- assertAlternateFFmpegConfig(pkg,lock);
- const require=createRequire(join(root,'package.json'));
- for(const name of ['electron-builder','app-builder-lib']){
-  const installed=JSON.parse(await readFile(join(root,'node_modules',name,'package.json'),'utf8'));
-  if(installed.version!==nsisToolset.builderVersion)throw Error(`Unreviewed installed ${name} version.`);
- }
- const {bundle}=await resolvePinnedNsis({projectRoot:root,download:true});
- const toolsets=require('app-builder-lib/out/toolsets/windows.js');
- const compiler=directCompiler(bundle,nsisToolset.version,null);
- console.log(`Using native NSIS compiler ${compiler.path} (NSISDIR=${compiler.env.NSISDIR}); batch wrapper bypassed.`);
- if(target==='nsis')await smokeNativeCompiler(compiler);
- await withNativeCompiler(toolsets,bundle,async()=>{
-  const {build,createTargets,Platform}=require('electron-builder');
-  const native=target==='nsis'?nativePayloadOptions(root,pkg):null;
-  const run=async()=>{const result=await build({projectDir:root,targets:createTargets([Platform.WINDOWS],target,'x64'),publish:'never',...(native?{effectiveOptionComputed:native.configure}:{})});native?.assertUsed();return result;};
-  if(target==='nsis')return withShortcutTemplates(require('app-builder-lib/out/targets/nsis/nsisUtil.js'),run);
-  return run();
- },{requireInvocation:target==='nsis'});
+ if(process.platform!=='win32'||process.arch!=='x64')throw Error('Build on Windows x64.');
+ const {buildReviewedV27}=await import('./build-win-v27-candidate.mjs');
+ return buildReviewedV27(root,target);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){buildWindows(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1;});}

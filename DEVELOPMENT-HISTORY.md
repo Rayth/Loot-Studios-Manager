@@ -852,3 +852,7 @@ Settings adds explicit stable/beta release metadata check and fixed official rel
 ## 10 December 2026 — audit-clean beta dependency experiment and native migration
 
 Run 48662089303 accepted as audit-clean resolution only; zero findings, exact candidate lock retained, no promotion. See STAGE6A-BETA-CANDIDATE.md. Hosted-only isolated migration prepared for v27 ESM template binding, existing pinned NSIS native compiler and unchanged application payload checks. Baseline production manifest/lock unchanged. Native build, installer safety, security promotion and distribution licensing remain pending; no publication. Stage 7 accepted; six of ten stages complete.
+
+## 11 December 2026 — v27 production promotion checkpoint
+
+Accepted isolated run 48678864475 (845 Windows tests, zero audit findings, 23 native safety passes, 2 not run). Exact accepted package/lock promoted to ordinary build tooling; production native acceptance still pending. See STAGE6A-BETA-CANDIDATE.md and STAGE6A-NATIVE-ACCEPTANCE.json for scope, hashes, install policy and next steps. Distribution gates remain closed.

@@ -111,7 +111,7 @@ class ReleaseDryRunTests(unittest.TestCase):
         repo=self.root/'repo';repo.mkdir()
         def git(*args):return subprocess.check_output(['git','-C',str(repo),*args]).decode().strip()
         git('init','-q');git('config','user.name','Synthetic Test');git('config','user.email','test@example.invalid');git('config','core.autocrlf','false');git('config','commit.gpgsign','false')
-        for name in ('package.json','package-lock.json'):(repo/name).write_bytes((ROOT/name).read_bytes())
+        for name in ('package.json','package-lock.json'):(repo/name).write_bytes((ROOT/'tests/fixtures/beta-native-baseline'/name).read_bytes())
         (repo/'app.txt').write_text('accepted');git('add','.');git('commit','-qm','accepted');accepted=git('rev-parse','HEAD')
         (repo/'STAGE6C.md').write_text('audit only');git('add','.');git('commit','-qm','audit');head=git('rev-parse','HEAD')
         with patch.object(m,'COMMIT',accepted):

@@ -35,7 +35,7 @@ jobs:
         run: node scripts/release-version.mjs
       - name: Prepare canonical Windows test temporary directory
         run: node scripts/prepare-ci-temp.mjs
-      - run: npm ci
+      - run: npm ci --ignore-scripts --engine-strict --no-audit --no-fund --registry=https://registry.npmjs.org/
       - run: npm test
       - name: Record strict production compiler diagnostics (release signing requires success)
         id: typecheck
@@ -58,6 +58,8 @@ jobs:
         run: |
           npm audit --include=dev --audit-level=moderate --json | Out-File -Encoding utf8 "$env:RUNNER_TEMP/npm-audit.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $audit = Get-Content -Raw "$env:RUNNER_TEMP/npm-audit.json" | ConvertFrom-Json
+          if ($null -eq $audit.metadata.vulnerabilities.total -or $audit.metadata.vulnerabilities.total -ne 0) { throw 'Installed dependency audit is not zero findings.' }
       - name: Build and verify unpacked output
         run: npm run dist:win
       - name: Verify and collect separate third-party distribution materials

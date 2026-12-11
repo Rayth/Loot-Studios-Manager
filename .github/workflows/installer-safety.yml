@@ -21,9 +21,18 @@ jobs:
           package-manager-cache: false
       - name: Prepare canonical Windows test temporary directory
         run: node scripts/prepare-ci-temp.mjs
-      - run: npm ci
+      - run: npm ci --ignore-scripts --engine-strict --no-audit --no-fund --registry=https://registry.npmjs.org/
       - run: npm test
       - run: npm run typecheck
+      - name: Require zero installed dependency audit findings
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path release/evidence | Out-Null
+          npm.cmd audit --include=dev --audit-level=moderate --registry=https://registry.npmjs.org/ --json | Out-File -Encoding utf8 release/evidence/npm-audit.json
+          if ($LASTEXITCODE -ne 0) { throw 'Installed dependency audit failed.' }
+          $audit = Get-Content -Raw release/evidence/npm-audit.json | ConvertFrom-Json
+          if ($null -eq $audit.metadata.vulnerabilities.total -or $audit.metadata.vulnerabilities.total -ne 0) { throw 'Installed dependency audit is not zero findings.' }
       - name: Probe native shortcut identity before full build
         run: node scripts/probe-nsis-shortcuts.mjs
       - name: Build unsigned test installer and verify production package

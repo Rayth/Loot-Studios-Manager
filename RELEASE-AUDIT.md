@@ -615,3 +615,7 @@ Main baseline cde24fb300fe044e7d9beb1f1589b4cc0c7fe17f (309 files, matched previ
 ## 10 December 2026 — v27 native build evidence and safety marker correction
 
 Hosted run 48668939395 built the isolated audit-clean candidate successfully; exact locked production typecheck, 842 Windows tests, native NSIS compiler and shortcut probe, 92-file production verification and 14 distribution materials passed. Safety job failed on fresh install because v27 writes an unmanifested `resources/package-type` file for its automatic updater, after five negative cases passed. Both uploaded ZIP digests verified against GitHub. See STAGE6A-BETA-CANDIDATE.md for exact identities, limitations and the narrow pinned candidate-only template correction. No safety exemption, release gate waiver, production lock change, version change or publication. Local correction passed 843 of 844 tests (one Windows-only skip), 44 Python tests, and production TypeScript check; native rerun required. Stage 6 remains blocked. Keep both evidence archives in ignored keep-these/ without overwriting prior runs.
+
+## 11 December 2026 — v27 production promotion checkpoint
+
+Accepted isolated run 48678864475 (845 Windows tests, zero audit findings, 23 native safety passes, 2 not run). Exact accepted package/lock promoted to ordinary build tooling; production native acceptance still pending. See STAGE6A-BETA-CANDIDATE.md and STAGE6A-NATIVE-ACCEPTANCE.json for scope, hashes, install policy and next steps. Distribution gates remain closed.

@@ -51,7 +51,7 @@ This targeted correction is separate from Stage 3. It allows exact, verified ind
 
 In Activity & Logs, select **Export sanitised support report**, choose a private JSON diagnostic report (for example from the Queue Runs directory), confirm, and save to a new `.json` file. The export contains selected status/stage codes, numeric counts and verification flags only; paths, filenames, arbitrary strings, ownership identities, hashes, credentials and URLs are not copied. Up to 100 anonymous batch results are included. Reports must be regular JSON files of at most 64 MiB. The original is unchanged; export cannot overwrite a file. Review the summary before sharing. Raw console logs and operational evidence are private, not suitable for public support. See [PRIVACY.md](PRIVACY.md) for the privacy notice.
 
-Stage 1 local acceptance and npm audit were reported complete by the maintainer. The reported build-tool vulnerabilities (`glob`, `minimatch`, `tar`) remain tracked for Stage 6; do not force an incompatible downgrade. Stage 5 implements app-managed 7-Zip 26.06; native installer acceptance remains outstanding.
+Stage 1 local acceptance and npm audit were reported complete by the maintainer. The historical build-tool vulnerabilities (`glob`, `minimatch`, `tar`) were cleared in the isolated native v27 candidate; its production promotion requires a fresh audit and native verification. Do not force an incompatible downgrade. Stage 5 implements app-managed 7-Zip 26.06; native installer acceptance remains outstanding.
 
 ## v1.0.12 security preparation — read before upgrading
 
@@ -65,21 +65,21 @@ Stage 1 local acceptance and npm audit were reported complete by the maintainer.
 - Windows x64 (initial public support target Windows 11 x64; this installer requires Windows acceptance).
 - No separate 7-Zip installation is required. The installer is configured to include the official 7-Zip 26.06 x64 command-line executable and DLL. Local NTFS storage is required; it is checked at setup and before catalogue operations, and exclusive staging finalisation needs hard-link support.
 - A Loot Studios account with owned bundles, internet connection and enough free disk space for archives, extracted staging and permanent files.
-- Node.js 24 or later is needed to **build from source and run tests**, not to use the packaged application.
+- A compatible Node.js 24 LTS version (24.15.0 or later within 24.x; hosted validation used 24.22.3) is needed to **build from source and run tests**, not to use the packaged application.
 
 ## Build the Windows release
 
 Extract this source ZIP into a dedicated application source directory, **outside the model library**. Close any running development or installed application. In PowerShell in the extracted directory:
 
 ```powershell
-npm ci --include=dev
+npm ci --ignore-scripts --engine-strict --include=dev --no-audit --no-fund --registry=https://registry.npmjs.org/
 npm test
 npm run dist:win
 ```
 
-The expected installer is `release\STL-Library-Manager-1.0.17-Windows-x64-Setup.exe`. The first build requires network access to npm, Electron/electron-builder binary hosts and the official 7-Zip release hosts. `npm run dist:win`, `npm run pack:win` and `npm run desktop` automatically run `npm run prepare:7zip` before proceeding. The source ZIP contains the preparation script, not the upstream Windows binaries; see the build notes below. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
+The expected installer is `release\STL-Library-Manager-1.0.20-Windows-x64-Setup.exe`. The first build requires network access to npm, Electron/electron-builder binary hosts and the official 7-Zip release hosts. `npm run dist:win`, `npm run pack:win` and `npm run desktop` automatically run `npm run prepare:7zip` before proceeding. The source ZIP contains the preparation script, not the upstream Windows binaries; see the build notes below. The build uses a per-user NSIS installer and does not publish/upload a release. `npm run pack:win` builds an unpacked executable for smoke testing. `npm run desktop` starts the source version for development. Do not install into the STL library or staging directory.
 
-This package is source, not a prebuilt installer. The build is unsigned unless a legitimate Windows code-signing certificate is configured separately. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer configuration excludes regression fixtures, development history and the CLI entry point; it includes desktop runtime, processing modules, local branding, the project licence, privacy notice and third-party notice inventory. Readable copies of legal documents, the user guide and security policy are configured under `resources/legal` in the installation directory. The 7-Zip licence, LGPL text and matching source archive are configured under `resources/legal/7zip`. Actual generated contents still require inspection. ASAR and the production security fuses have been enabled since v1.0.12. Preserve the existing application identity and verify the packaged runtime after every build. ASAR is not encryption. The app's existing per-user data path and supplier session partition are intentionally unchanged.
+This package is source, not a prebuilt installer. The current reviewed build explicitly disables signing. The initial beta will be unsigned only after all remaining release gates pass. Do not bypass Windows security warnings; establish a trusted publisher/signing process before general distribution. Retain the generated package-lock.json for subsequent reproducible dependency installation. The installer configuration excludes regression fixtures, development history and the CLI entry point; it includes desktop runtime, processing modules, local branding, the project licence, privacy notice and third-party notice inventory. Readable copies of legal documents, the user guide and security policy are configured under `resources/legal` in the installation directory. The 7-Zip licence, LGPL text and matching source archive are configured under `resources/legal/7zip`. Actual generated contents still require inspection. ASAR and the production security fuses have been enabled since v1.0.12. Preserve the existing application identity and verify the packaged runtime after every build. ASAR is not encryption. The app's existing per-user data path and supplier session partition are intentionally unchanged.
 
 ## Using the application
 
@@ -114,7 +114,7 @@ The library contains organised models, covers, supplementary files, management r
 
 ## Release build security and reproducibility
 
-The supplied `package-lock.json` is synchronized to the source version. No npm dependency upgrades are included in v1.0.17. Retain the lockfile and use `npm ci --include=dev` if installing dependencies afresh. The source package does not include preinstalled dependencies.
+The supplied `package-lock.json` is synchronized to the source version. The audit-clean v27 builder dependency graph has been promoted after isolated native testing; retain the exact lockfile. Retain the lockfile and use `npm ci --ignore-scripts --engine-strict --include=dev --no-audit --no-fund --registry=https://registry.npmjs.org/` if installing dependencies afresh. The source package does not include preinstalled dependencies.
 
 The accepted RC1 build reported zero production npm audit findings, and the reported `tar`, `glob` and `minimatch` advisories affected the packaging toolchain. No forced dependency downgrade or major-version override is included. These build-time vulnerabilities remain open; use trusted build inputs in a controlled build environment. Run `npm audit` and `npm audit --omit=dev` for the actual stable build. A clean npm production audit does not assess the bundled Electron runtime. Verify the unpacked application contains no development dependencies or private test fixtures before distribution.
 

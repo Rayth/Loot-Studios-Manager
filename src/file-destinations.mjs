@@ -1,6 +1,6 @@
 import {sameDuplicatePlacement} from './organisation-policy.mjs';
 import {memberLabel} from './model-aliases.mjs';
-import {printerConfiguration} from './printer-configuration.mjs';
+import {printerConfiguration,uncutConfiguration} from './printer-configuration.mjs';
 import {win32 as path} from 'node:path';
 import {safeName,destination} from './catalogue.ts';
 const compact=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -55,7 +55,12 @@ export function planFileDestinations(report,record){
     filename=component(model+(r.archiveReferenceMaterial?' - Archive '+r.archiveReferenceMaterial+' - '+r.sha256.slice(0,12):r.referenceLabel==='FDM'?' - FDM'+(distinct?' - '+r.sha256.slice(0,12):''):'')+ext);
    }else if(r.role==='print'){
     if(!materials.has(r.material)||(r.scale!==null&&!/^([1-9]\d* mm|Epic Scale|Bust|Statue)$/.test(r.scale??''))||!variants.has(r.variant))throw Error('Invalid material, scale or print variant');
-    target=path.join(modelPath,r.material,...(r.scale===null?[]:[r.scale]),r.variant,...(r.evidence?.includes('Explicit supplier printer configuration retained')?(printerConfiguration(r.originalPath,r.model,r.confirmedFilenameAliases??[])??[]).map(component):[]));filename=printName(r,report.bundle,model);
+    const uncut=uncutConfiguration(r),printer=r.evidence?.includes('Explicit supplier printer configuration retained')?(printerConfiguration(r.originalPath,r.model,r.confirmedFilenameAliases??[])??[]).map(component):[];
+    target=path.join(modelPath,r.material,...(r.scale===null?[]:[r.scale]),r.variant,...(uncut?[uncut]:[]),...printer);filename=printName(r,report.bundle,model);
+    // Do not strip a component suffix that an overlong confirmed alias may
+    // have swallowed. Keep supplier component names for generic uncut sets;
+    // existing explicitly identified model variations retain their names.
+    if(uncut&&!r.modelVariation){filename=component(path.basename(r.originalPath));}
     if(['Lychee','Chitubox','3MF'].includes(r.variant))row.publicationChecks.push('Verify slicer dependencies and safe renaming before publication');
    }else throw Error('Supplementary scope requires review');
    const proposed=path.join(target,filename);if(proposed.length>247)throw Error('Proposed path exceeds 247-character limit');

@@ -1,0 +1,14 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {combineRoutineSuccessor} from '../src/routine-replay.mjs';
+import {compatibleSupersessionFile} from '../src/bundle-supersession.mjs';
+const bundle='https://app.lootstudios.com/bundle/test/';const libraryRoot='E:\\STL',bundlePath=libraryRoot+'\\Loot Studios\\Fantasy\\2021\\01 Test';
+const folder=bundlePath+'\\Enemies\\Troll\\Resin\\75 mm\\Unsupported';
+const prior={fileKey:'000001.stl',sourceDirectory:'old-trial',sourceId:'a'.repeat(24),sourceSHA256:'b'.repeat(64),originalPath:'Troll_75mm_NoSupports_NoCuts/75mm_TrollLarge.stl',extractedName:'000001.stl',sha256:'c'.repeat(64),bytes:100,modelId:'6965',model:'Troll',group:'Enemies',material:'Resin',scale:'75 mm',variant:'Unsupported',role:'print',proposedPath:folder+'\\Troll.stl',action:'copy-new'};
+const body={bundle,libraryRoot,bundlePath,outstanding:{completion:{policy:'routine-v2',complete:false}}};
+const baseline={bundle,bundleCompleted:false};
+const planned={...prior,sourceDirectory:'new-trial',proposedPath:folder+'\\No Cuts\\75mm_TrollLarge.stl'};
+const run=(old:any[],next:any[])=>combineRoutineSuccessor({...body,rows:next},baseline,{...body,rows:old});
+test('recovery reuses exact previously published uncut provenance instead of copying a new path',()=>{const x=run([prior],[planned]);assert.equal(x.rows.length,1);assert.equal(x.rows[0].proposedPath,prior.proposedPath);assert.equal(x.rows[0].priorPermanent,true);assert.equal(x.bytesToCopy,0);});
+test('different source member or changed fingerprint is not suppressed during recovery',()=>{for(const changes of [{originalPath:'Troll_75mm_NoSupports/75mm_TrollLarge.stl'},{sourceSHA256:'d'.repeat(64)},{sha256:'d'.repeat(64)}]){const x=run([{...prior,...changes}],[planned]);assert.equal(x.rows.length,2);assert.equal(x.bytesToCopy,100);}});
+test('archive-level marker can preserve prior exact placement, including a printer subtree',()=>{const previous={...prior,originalPath:'75mm_TrollLarge.stl',proposedPath:folder+'\\Large Printers\\Troll.stl'};const next={...previous,proposedPath:folder+'\\No Cuts\\Large Printers\\75mm_TrollLarge.stl'};assert.equal(run([previous],[next]).rows.length,1);});
+test('supersession cannot replace an uncut file with an otherwise identical multipart component',()=>{assert.equal(compatibleSupersessionFile(prior,{...prior,originalPath:'Troll_75mm_NoSupports/75mm_TrollLarge.stl'},[],[]),false);assert.equal(compatibleSupersessionFile(prior,planned,[],[]),true);});

@@ -4,7 +4,7 @@ import {lstat,realpath,readdir} from 'node:fs/promises';
 import {fingerprint} from './archive-extraction.mjs';
 import {resolveNoExistingMatch} from './cross-bundle-policy.mjs';
 import {bundleUrl} from './supplier-catalogue.mjs';
-import {printerConfiguration} from './printer-configuration.mjs';
+import {printerConfiguration,uncutConfiguration,uncutDestination} from './printer-configuration.mjs';
 const standalone=new Set(['Freebies','Loot Rewards']);
 const preferred=new Set(['Fantasy','Sci-Fi','Special Projects','Bonus Bundles','Welcome Packs']);
 export const isStandalone=c=>standalone.has(c);
@@ -22,7 +22,7 @@ const sameBytes=(a,b)=>valid(a)&&valid(b)&&a.bytes===b.bytes&&a.sha256===b.sha25
 // IDs require identical official render bytes and normalized model name.
 function identityEvidence(a,b,source,target){if(!id(a)||!id(b))return false;if(id(a)===id(b))return true;if(!name(a.model)||name(a.model)!==name(b.model))return false;
  return source.some(s=>s.role==='reference'&&id(s)===id(a)&&s.sourceId&&target.some(t=>t.role==='reference'&&id(t)===id(b)&&t.sourceId&&sameBytes(s,t)));}
-export function compatibleSupersessionFile(a,b,source,target){return sameBytes(a,b)&&a.role===b.role&&a.material===b.material&&a.scale===b.scale&&a.variant===b.variant&&(a.modelVariation??null)===(b.modelVariation??null)&&(printerConfiguration(a.originalPath,a.model)?.[0]??null)===(printerConfiguration(b.originalPath,b.model)?.[0]??null)&&identityEvidence(a,b,source,target);}
+export function compatibleSupersessionFile(a,b,source,target){return sameBytes(a,b)&&a.role===b.role&&a.material===b.material&&a.scale===b.scale&&a.variant===b.variant&&(a.modelVariation??null)===(b.modelVariation??null)&&(printerConfiguration(a.originalPath,a.model)?.[0]??null)===(printerConfiguration(b.originalPath,b.model)?.[0]??null)&&(uncutConfiguration(a)??uncutDestination(a))===(uncutConfiguration(b)??uncutDestination(b))&&identityEvidence(a,b,source,target);}
 export function replacementMapping(source,target){if(!Array.isArray(source)||!source.length||!source.some(r=>r.role==='print')||!Array.isArray(target)||!target.length||source.some(r=>!valid(r))||target.some(r=>!valid(r))||new Set(source.map(r=>pathKey(pathOf(r)))).size!==source.length||new Set(target.map(r=>pathKey(pathOf(r)))).size!==target.length)return null;
  const mapped=[],used=new Set();for(const a of source){const matches=target.filter(b=>!used.has(pathKey(pathOf(b)))&&compatibleSupersessionFile(a,b,source,target));if(matches.length!==1)return null;const b=matches[0];used.add(pathKey(pathOf(b)));mapped.push({source:pathOf(a),replacement:pathOf(b),bytes:a.bytes,sha256:a.sha256,modelId:id(a),replacementModelId:id(b),material:a.material??null,scale:a.scale??null,variant:a.variant??null,role:a.role});}return mapped;
 }

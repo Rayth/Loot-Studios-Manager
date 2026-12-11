@@ -1,3 +1,5 @@
+import {win32 as path} from 'node:path';
+import {uncutDestination} from './printer-configuration.mjs';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {filesHash,verifiedCompletion} from './coverage-completion.mjs';
@@ -15,7 +17,18 @@ export async function prepareRoutineSuccessor(prepared,baseline,options){
 export function combineRoutineSuccessor(prepared,baseline,old){
  if(prepared.bundle!==baseline.bundle||old.bundle!==prepared.bundle||!eq(prepared.bundlePath,old.bundlePath)||!eq(prepared.libraryRoot,old.libraryRoot)||old.outstanding?.completion?.policy!=='routine-v2'||prepared.outstanding?.completion?.policy!=='routine-v2')throw Error('Routine recovery scope mismatch.');
  const rows=old.rows.map(r=>({...r,priorPermanent:true,action:'reuse-identical'})),seen=new Map(rows.map(r=>[r.proposedPath.toLowerCase(),r]));
- for(const r of prepared.rows){const previous=seen.get(r.proposedPath.toLowerCase());if(previous){if(!identity(r,previous)||!eq(r.proposedPath,previous.proposedPath))throw Error('Recovery would replace a verified permanent file: '+r.proposedPath);continue;}const addition={...r,fileKey:replayKey(r)};rows.push(addition);seen.set(r.proposedPath.toLowerCase(),addition);}
+ for(const r of prepared.rows){const previous=seen.get(r.proposedPath.toLowerCase());if(previous){if(!identity(r,previous)||!eq(r.proposedPath,previous.proposedPath))throw Error('Recovery would replace a verified permanent file: '+r.proposedPath);continue;}// An old publication may predate the dedicated No Cuts folder. Keep the
+  // exact verified prior member in place, rather than copying it again just
+  // because the organisation policy changed. Never infer equivalence from
+  // a matching hash alone or reuse a multipart member as an uncut one.
+  if(uncutDestination(r)){
+   const components=r.proposedPath.split(/[\\/]/),i=components.lastIndexOf(r.variant);
+   components.splice(i+1,1);const previousDirectory=path.dirname(components.join('\\'));
+   const prior=old.rows.filter(x=>identity(r,x)&&x.sourceId===r.sourceId&&x.sourceSHA256===r.sourceSHA256&&/^[a-f0-9]{64}$/.test(r.sourceSHA256??'')&&x.originalPath===r.originalPath&&eq(path.dirname(x.proposedPath),previousDirectory));
+   if(prior.length===1)continue;
+   if(prior.length>1)throw Error('Ambiguous prior uncut placement: '+r.originalPath);
+  }
+  const addition={...r,fileKey:replayKey(r)};rows.push(addition);seen.set(r.proposedPath.toLowerCase(),addition);}
  const complete=prepared.coverageVerified===true;if(baseline.bundleCompleted&&!complete)throw Error('Optional recovery cannot downgrade an already completed bundle.');
  const {evidenceSHA256,...completionBody}=prepared.outstanding.completion;completionBody.filesSHA256=filesHash(rows);const completion={...completionBody,evidenceSHA256:hash(completionBody)};if(complete)verifiedCompletion(completion,prepared.bundle,prepared.planHash,rows);
  const {approvalToken,...body}=prepared;const {policyExcluded,redundantSources,...outstanding}=body.outstanding;

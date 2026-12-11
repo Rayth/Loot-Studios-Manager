@@ -30,3 +30,18 @@ export function configuredSupportVariant(context,delivery,member){
  if(leaf.includes(opposite)&&!configuration.slice(1).some(p=>aliasKey(p).includes(opposite)))return null;
  return expected;
 }
+
+// Explicit supplier labels describe an alternative print configuration, not
+// a material, scale or support variant. Do not infer it from mesh geometry.
+export function uncutConfiguration(row){
+ const marked=s=>/(?:^|[\s_./\\-])(?:no[ _-]*cuts?|one[ _-]*piece)(?=$|[\s_./\\-])/i.test(String(s??'').replace(/([a-z0-9])([A-Z])/g,'$1 $2'));
+ return row?.role==='print'&&(marked(row.originalPath)||marked(row.sourceFilename)||marked(row.modelVariation))?'No Cuts':null;
+}
+
+// Read the fixed configuration segment from an already verified destination.
+// This also covers an archive-level label which is absent from its leaf path.
+export function uncutDestination(row){
+ if(row?.role!=='print'||!row.variant||typeof row.proposedPath!=='string')return null;
+ const parts=row.proposedPath.split(/[\\/]/),i=parts.lastIndexOf(row.variant);
+ return i>=0&&i<parts.length-2&&parts[i+1]==='No Cuts'?'No Cuts':null;
+}

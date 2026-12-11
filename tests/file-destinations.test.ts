@@ -15,3 +15,15 @@ test('special projects retain date-free destination rules',()=>{const rec={url:'
 test('unresolved catalogue record cannot be planned',()=>{assert.throws(()=>run([row],{...record,metadataReviewRequired:true}));});
 
 test('explicit supplier Bust scale survives destination planning',()=>{const r=run([{...row,modelId:'9350',model:'Crystal Bust',group:'Busts',scale:'Bust',originalPath:'Crystal_Bust_Base_Supported.stl'}]);assert.equal(r.planned,1);assert.match(r.results[0].proposedPath,/Resin\\Bust\\Presupported Hollow/);});
+
+test('NoCuts and OnePiece labels preserve separate print configurations and component names',()=>{
+ const base={...row,modelId:'6965',model:'Troll Orconspiracy',group:'Enemies',variant:'Unsupported',confirmedFilenameAliases:['TrollLarge'],originalPath:'Troll_75mm_NoSupports/75mm_TrollLarge.stl',bytes:100};
+ const body={...base,originalPath:'Troll_75mm_NoSupports_NoCuts/75mm_TrollLarge.stl',extractedName:'000002.stl',sha256:'b'.repeat(64)};
+ const foot={...body,originalPath:'Troll_75mm_NoSupports_NoCuts/75mm_TrollLarge_Base.stl',confirmedFilenameAliases:['TrollLarge Base'],extractedName:'000003.stl',sha256:'c'.repeat(64)};
+ const r=run([base,body,foot]);assert.equal(r.planned,3);assert.equal(r.reviewCount,0);assert.match(r.results[0].proposedPath,/Unsupported\\Troll Orconspiracy\.stl$/);assert.match(r.results[1].proposedPath,/Unsupported\\No Cuts\\75mm_TrollLarge\.stl$/);assert.match(r.results[2].proposedPath,/Unsupported\\No Cuts\\75mm_TrollLarge_Base\.stl$/);
+ for(const tag of ['NoCuts','nocuts','No Cuts','no-cuts','OnePiece','onepiece','One Piece','one-piece']){const q=run([{...body,originalPath:`Troll_75mm_NoSupports/${tag}/75mm_TrollLarge.stl`}]);assert.equal(q.planned,1);assert.match(q.results[0].proposedPath,/Unsupported\\No Cuts\\/);}
+ const filename=run([{...body,originalPath:'75mm_TrollLarge_OnePiece.stl'}]);assert.match(filename.results[0].proposedPath,/Unsupported\\No Cuts\\/);
+ const delivery=run([{...base,sourceFilename:'Troll_75mm_NoSupports_NoCuts.zip'}]);assert.match(delivery.results[0].proposedPath,/Unsupported\\No Cuts\\/);
+ const same=run([body,{...body,extractedName:'000004.stl',sha256:'d'.repeat(64)}]);assert.equal(same.reviewCount,2);
+ const unrelated=run([{...base,originalPath:'StonePiece/75mm_TrollLarge.stl'}]);assert.doesNotMatch(unrelated.results[0].proposedPath,/No Cuts/);
+});

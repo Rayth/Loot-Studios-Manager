@@ -40,3 +40,7 @@ Maintainer confirms Stage 7 private smoke checks passed, GitHub private vulnerab
 ## 11 December 2026 — v27 production promotion checkpoint
 
 Accepted isolated run 48678864475 (845 Windows tests, zero audit findings, 23 native safety passes, 2 not run). Exact accepted package/lock promoted to ordinary build tooling; production native acceptance still pending. See STAGE6A-BETA-CANDIDATE.md and STAGE6A-NATIVE-ACCEPTANCE.json for scope, hashes, install policy and next steps. Distribution gates remain closed.
+
+## 11 December 2026 — corrected private acceptance and reusable core assembly
+
+The corrected private v1.0.20 build is accepted, including the pinned v26 transition and seven maintainer-reported runtime/standard-user checks. See STAGE6B-CORRECTED-INSTALLER-ACCEPTANCE.json and PRIVATE-CANDIDATE-PREPARATION.md for evidence retention and the offline, non-publishing core assembler. The earlier historical dry run and its pins are retained unchanged. This is not final asset assembly: source scope, runtime material delivery, matching SBOM, native metadata and signature status, fresh beta audit and native/manual acceptance still gate publication. The proposed beta is 1.0.21-beta.1; no version bump yet. Do not rerun the corrected private installer build merely to consolidate evidence.

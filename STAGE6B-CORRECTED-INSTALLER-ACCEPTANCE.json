@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "status": "promoted-build-accepted-not-release-approval",
+  "publicationAllowed": false,
+  "version": "1.0.20",
+  "sourceCommit": "2fb2ec4dd275f7b508de12230eb37420bc21b624",
+  "runId": "48696357064",
+  "installer": {
+    "path": "STL-Library-Manager-1.0.20-Windows-x64-Setup.exe",
+    "size": 162138640,
+    "sha256": "7f36a0e4a1243710231ce68fb9e3ca2fd99b3940a23c4dcc3b738e2ae067a9bd"
+  },
+  "artifacts": {
+    "build": {
+      "id": 16479271603,
+      "sha256": "1b91a7992f404580b82fbdc847cd2f4353949b6e76930ffcf12e0622b7a2fc95",
+      "size": 34770
+    },
+    "safety": {
+      "id": 16480013151,
+      "sha256": "526dffbcccc8012316d5f003b518dfcf5221968820808ec620414427f54f48c4",
+      "size": 1692
+    },
+    "materials": {
+      "id": 16479266598,
+      "sha256": "19899e7f51d991cd6ac3df2aca56f5d283fe169e8bb175401c5922443963c5cb",
+      "size": 2526713
+    }
+  },
+  "safetyCases": [
+    {
+      "name": "reject-dummy-library-destination",
+      "status": "passed"
+    },
+    {
+      "name": "reject-machine-wide",
+      "status": "passed"
+    },
+    {
+      "name": "reject-app-data-deletion-install",
+      "status": "passed"
+    },
+    {
+      "name": "reject-fresh-nonempty-target",
+      "status": "passed"
+    },
+    {
+      "name": "reject-root-junction",
+      "status": "passed"
+    },
+    {
+      "status": "not-run",
+      "name": "legacy-install-and-upgrade",
+      "message": "No reviewed legacy installer supplied."
+    },
+    {
+      "name": "fresh-candidate-install",
+      "status": "passed"
+    },
+    {
+      "name": "fresh-shortcut-app-identity",
+      "status": "passed"
+    },
+    {
+      "name": "silent-same-version-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "upgraded-shortcut-app-identity",
+      "status": "passed"
+    },
+    {
+      "name": "reject-legacy-custom-registry-path",
+      "status": "passed"
+    },
+    {
+      "name": "reject-unexpected-file-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "reject-unexpected-file-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "reject-nested-junction-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "reject-nested-junction-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "reject-app-data-deletion-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "ordinary-uninstall-and-reinstall",
+      "status": "passed"
+    },
+    {
+      "status": "not-run",
+      "name": "non-administrator-token",
+      "message": "Test token is elevated; test separately in a standard-user VM."
+    },
+    {
+      "name": "symbolic-link-specific-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "symbolic-link-specific-uninstall",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-upgrade",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-upgrade-retry-refused",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-upgrade-quarantine-and-reinstall",
+      "status": "passed"
+    },
+    {
+      "name": "prepare-interruption-fresh-target",
+      "status": "passed"
+    },
+    {
+      "name": "interrupted-fresh-install",
+      "status": "passed"
+    }
+  ],
+  "installedFileChecks": 368,
+  "runtimeFFmpeg": {
+    "electronVersion": "45.6.1",
+    "platform": "win32",
+    "arch": "x64",
+    "path": "ffmpeg.dll",
+    "size": 1675776,
+    "sha256": "7e700613cfdf5df4a610aa46b45f955efb5212c0813278dfd6d2b2cb79241630",
+    "archive": "ffmpeg-v45.6.1-win32-x64.zip",
+    "archiveSha256": "efc62d5b97290331b2edde98c6d818b4d53b645a4274f7e24c640908bf16dfc8",
+    "sourceCommit": "5be310e6f2e0fe786f6496fb7cfbf113f99c8139",
+    "ffmpegBaseCommit": "9db86ce5b5b454dfc96c435f9f0723012980c37f",
+    "buildArgs": "build/args/ffmpeg.gn",
+    "ffmpegBranding": "Chromium",
+    "proprietaryCodecs": false
+  },
+  "migration": {
+    "schemaVersion": 1,
+    "sourceCommit": "2fb2ec4dd275f7b508de12230eb37420bc21b624",
+    "scope": "promoted-build",
+    "builderVersion": "27.0.0-alpha.17",
+    "templateModuleSha256": "a9b365bf02cc290bbf18282acdff8178c1941b74bafe993456b3d071011fa216",
+    "templates": [
+      {
+        "path": "include/installer.nsh",
+        "blob": "b6dcc0d5b9c6634efd02b5a323096e424164ea35",
+        "counts": {
+          "SetLnkAUMI": 5,
+          "UninstShortcut": 2,
+          "UninstAppUserModelId": 0
+        }
+      },
+      {
+        "path": "uninstaller.nsh",
+        "blob": "5288b27e1eea057d4df42d0c15307dc59bd0b127",
+        "counts": {
+          "SetLnkAUMI": 0,
+          "UninstShortcut": 2,
+          "UninstAppUserModelId": 1
+        }
+      }
+    ],
+    "installSection": {
+      "path": "installSection.nsh",
+      "blob": "ba85784c5ccb3b2390fa9931df17e5d6d20e37e4"
+    },
+    "updaterMarkerRemoved": true,
+    "status": "built-awaiting-output-and-native-safety-verification",
+    "publicationAllowed": false,
+    "promotionAllowed": false,
+    "templateLoads": 1
+  },
+  "candidateArtifact": {
+    "id": 16478707389,
+    "sha256": "e1e913be364a13d74ab6c08e5b400590a5f118b4cea49689a7d1a75ba0c49c9d",
+    "size": 161900808,
+    "expiresUtc": "2026-12-18T02:17:21Z"
+  },
+  "historicalUpgrade": {
+    "artifact": {
+      "id": 16478139209,
+      "sha256": "09fd2aedff38bf6403c14871f4de4344805ca70e33020187f07c2c736ea76576",
+      "size": 863
+    },
+    "legacySha256": "73f2900f47e1b201aa297e54869521f7d74594aada799f313dde3a835b652cd7",
+    "cases": [
+      {
+        "name": "reviewed-v26-install",
+        "status": "passed"
+      },
+      {
+        "name": "reviewed-v26-to-v27-upgrade",
+        "status": "passed"
+      },
+      {
+        "name": "reviewed-v26-upgrade-uninstall",
+        "status": "passed"
+      }
+    ],
+    "installedFileChecks": 92
+  },
+  "manualAcceptancePending": false,
+  "manualAcceptance": {
+    "status": "maintainer-reported-passed",
+    "date": "2026-12-11",
+    "runId": "48696357064",
+    "sourceCommit": "2fb2ec4dd275f7b508de12230eb37420bc21b624",
+    "installerSha256": "7f36a0e4a1243710231ce68fb9e3ca2fd99b3940a23c4dcc3b738e2ae067a9bd",
+    "checks": {
+      "existing-install-upgrade": "passed",
+      "settings-library-preserved": "passed",
+      "supplier-browser-and-login": "passed",
+      "library-scan": "passed",
+      "owned-bundle-download-or-update": "passed",
+      "restart-session-persistence": "passed",
+      "separate-standard-user-install": "passed"
+    }
+  },
+  "limitations": [
+    "Historical upgrade verified against one pinned v26 installer, not every legacy version.",
+    "Standard-user and supplier runtime acceptance maintainer-reported, not independently observed.",
+    "Actual candidate archive retained by maintainer; binary not re-inspected during this checkpoint.",
+    "Final beta version and distribution licensing remain outstanding."
+  ],
+  "packageSha256": "7b8e589e46323f749467f5bff60581c9cf4f378e0745761dfa6e7c718bc8c83d",
+  "lockSha256": "741af0ffb5dceb835322af1931907e28208ca2f9c690edf8f354f69b06ebe00e",
+  "hostedRegressionTests": 848,
+  "hostedAuditFindings": 0,
+  "productionTypecheckPassed": true,
+  "productionFiles": 92,
+  "distributionMaterials": 14
+}

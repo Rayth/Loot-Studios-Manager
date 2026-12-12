@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('stlManager',{
+ reviewFileLocation:(url,key)=>ipcRenderer.invoke('catalogue:review-file-location',url,key),reviewFileOpen:(url,key)=>ipcRenderer.invoke('catalogue:review-file-open',url,key),reviewFileCopy:(url,key)=>ipcRenderer.invoke('catalogue:review-file-copy',url,key),
  classificationReview:url=>ipcRenderer.invoke('catalogue:classification-review',url),saveClassificationReview:(url,decisions)=>ipcRenderer.invoke('catalogue:save-classification-review',url,decisions),
  exportSupport:()=>ipcRenderer.invoke('support:export'),
  appVersion:()=>ipcRenderer.invoke('app:version'),

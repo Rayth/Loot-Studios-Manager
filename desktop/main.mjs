@@ -21,7 +21,7 @@ import {auditFileDestinations} from '../src/coverage-audit.mjs';
 import {completionTargets,completionComparisonPlan,assessCompletion,supplementaryObservation,reassessPermanentCatalogue} from '../src/coverage-completion.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {queueTargets,chooseAutomaticTrial,runQueue} from '../src/queue-runner.mjs';
-import {reviewClassificationRows,recoveryReviewDetails,validateClassificationDecisions,loadReusableClassificationDecisions,saveClassificationDecisions} from '../src/manual-classification.mjs';
+import {reviewClassificationRows,resolveClassificationFile,recoveryReviewDetails,validateClassificationDecisions,loadReusableClassificationDecisions,saveClassificationDecisions} from '../src/manual-classification.mjs';
 import {prepareRoutineSuccessor} from '../src/routine-replay.mjs';
 import {routineCoverage,safeRoutineSubset} from '../src/routine-partial.mjs';
 import {finishRoutineReview} from '../src/routine-completion.mjs';
@@ -46,7 +46,7 @@ import {planScript as basePlanScript, buildDownloadPlan, assertSavedPlanEligibil
 import { validateIpcArguments, ipcReadOnly, ipcQueueControl } from '../src/ipc-policy.mjs';
 import { requireBundledSevenZip, bundledSevenZipVersion } from '../src/bundled-seven-zip.mjs';
 import { assertNtfsStorage } from '../src/windows-prerequisites.mjs';
-import { app, BrowserWindow, session, ipcMain, dialog, Menu, Notification, shell } from 'electron';
+import { app, BrowserWindow, session, ipcMain, dialog, Menu, Notification, shell, clipboard } from 'electron';
 import { existsSync, statSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, basename, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -630,7 +630,17 @@ function classificationReviewEvidence(raw){
  const candidate=readProcessingReviews(join(settingsDirectory(),'Queue Runs'),settings).get(url);if(!candidate)throw Error('No saved classification review. Retry the bundle first.');
  const r=JSON.parse(readFileSync(candidate.evidencePath,'utf8')).report;const dest=r?.fullDestinations??r?.destinations;if(!dest||r.bundle!==url||dest.libraryRoot!==settings.libraryRoot||dest.planHash!==createHash('sha256').update(JSON.stringify(r.plan)).digest('hex'))throw Error('Classification review evidence mismatch.');return {settings,url,plan:r.plan,dest,report:r};
 }
-async function getClassificationReview(raw){const {settings,plan,dest,report}=classificationReviewEvidence(raw);busy=true;sendState();try{const {reviewSTLGeometry}=await import('../src/stl-geometry-review.mjs');return {files:reviewClassificationRows(plan,dest),...recoveryReviewDetails(report),geometryComparisons:await reviewSTLGeometry(plan,dest,settings)};}finally{busy=false;sendState();}}
+async function getClassificationReview(raw){const {settings,plan,dest,report}=classificationReviewEvidence(raw);busy=true;sendState();try{const {reviewSTLGeometry}=await import('../src/stl-geometry-review.mjs');return {files:reviewClassificationRows(plan,dest,settings),...recoveryReviewDetails(report),geometryComparisons:await reviewSTLGeometry(plan,dest,settings)};}finally{busy=false;sendState();}}
+async function classificationFileAction(raw,key,action){
+ const {settings,plan,dest}=classificationReviewEvidence(raw);
+ const path=await resolveClassificationFile(plan,dest,key,settings.downloadRoot);
+ if(JSON.stringify(loadSettings())!==JSON.stringify(settings)||quitting)throw Error('Settings changed. Reopen Resolve files.');
+ if(action==='location')shell.showItemInFolder(path);
+ else if(action==='open'){const error=await shell.openPath(path);if(error)throw Error('Unable to open the extracted file: '+error);}
+ else if(action==='copy')clipboard.writeText(path);
+ else throw Error('Invalid review file action.');
+ return {requested:true};
+}
 function setClassificationReview(raw,requests){const {settings,url,plan,dest}=classificationReviewEvidence(raw);const decisions=validateClassificationDecisions(plan,dest,requests);saveClassificationDecisions(settingsDirectory(),url,settings.libraryRoot,decisions);return {saved:decisions.length};}
 async function recoverOptionalContent(url){
  const settings=loadSettings(),entry=legacyQueueEvidence(settings).inv.bundles.find(e=>bundleUrl(e.url)===url&&e.status==='completed');
@@ -926,6 +936,9 @@ async function start(){
  handle('catalogue:classification-rows',classificationRows);
  handle('catalogue:classification-review',getClassificationReview);
  handle('catalogue:save-classification-review',setClassificationReview);
+ handle('catalogue:review-file-location',(url,key)=>classificationFileAction(url,key,'location'));
+ handle('catalogue:review-file-open',(url,key)=>classificationFileAction(url,key,'open'));
+ handle('catalogue:review-file-copy',(url,key)=>classificationFileAction(url,key,'copy'));
  handle('browser:state',browserState);
  handle('browser:open',async()=>{if(busy)throw new Error('Wait for the current browser operation to finish.');reviewedPlan=null;const b=ensureBrowser();b.show();b.focus();if(!allowedSupplierNavigation(b.webContents.getURL())&&!busy)return loadSupplier(true);void checkAuth();return browserState();});
  handle('browser:hide',()=>{browser?.hide();void checkAuth();return browserState();});

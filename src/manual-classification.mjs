@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync,renameSync,existsSync,readdirSync} from 'node
 import {join,win32} from 'node:path';
 import {memberLabel,prefixLength,officialAliases,aliasKey} from './model-aliases.mjs';
 import {explicitScaleLabels} from './organisation-policy.mjs';
+import {recordedReviewPath,verifiedReviewPath} from './review-file-access.mjs';
 import {reviewedSupportVariant} from './reviewed-support-variant.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const variants=['Unsupported','Presupported','Presupported Solid','Presupported Hollow','Ready to Slice','Lychee','Chitubox','3MF'];
@@ -63,7 +64,15 @@ export function classificationChoices(plan,r,rows=[]){
  return choices;
 }
 function defaultAlias(plan,r,rows){const label=memberLabel(win32.basename(r.originalPath)),tokens=label.split(/[\s-]+/).filter(Boolean);const choices=classificationChoices(plan,r,rows);const preferred=choices.filter(c=>c.modelId===(r.supplierModelId??r.modelId));const n=Math.max(0,...(preferred.length?preferred:choices).map(c=>prefixLength(label,officialAliases(c,plan))));const source=plan.rows.find(s=>s.id===r.sourceId),reviewed=source?.contexts.find(c=>reviewedSupportVariant(c,source,r));const statuePrefix=reviewed&&/\(statue\)\s*$/i.test(reviewed.model)&&tokens[0]?.toLowerCase()==='statue'&&aliasKey(tokens[1])===aliasKey(reviewed.model.split(/\s+/)[0]);return n?tokens.slice(0,n+(tokens[n]?.toLowerCase()==='prop'?1:0)).join(' '):statuePrefix?tokens.slice(0,2).join(' '):label.replace(/\b(?:Hollow|Solid)\b/gi,'').trim();}
-export function reviewClassificationRows(plan,dest){return (dest?.results??[]).filter(r=>r.destinationStatus==='review'&&printable(r)).map(r=>{const source=plan.rows.find(s=>s.id===r.sourceId),peer=source&&bulkPeerChoice(plan,r,dest.results,source);return {key:fingerprint(r),filename:r.originalPath,source:r.sourceFilename,reason:(r.destinationReasons??r.reasons??[]).join('; '),modelId:r.supplierModelId??r.modelId??peer?.modelId,material:r.material??peer?.material,scale:r.scale??peer?.scale,variant:r.variant??peer?.variant,alias:defaultAlias(plan,r,dest.results),choices:classificationChoices(plan,r,dest.results)};}).filter(r=>r.choices.length);}
+export function reviewClassificationRows(plan,dest,{downloadRoot}={}){return (dest?.results??[]).filter(r=>r.destinationStatus==='review'&&printable(r)).map(r=>{const source=plan.rows.find(s=>s.id===r.sourceId),peer=source&&bulkPeerChoice(plan,r,dest.results,source);return {key:fingerprint(r),filename:r.originalPath,source:r.sourceFilename,extractedName:r.extractedName,stagedPath:recordedReviewPath(dest,r,downloadRoot),reason:(r.destinationReasons??r.reasons??[]).join('; '),modelId:r.supplierModelId??r.modelId??peer?.modelId,material:r.material??peer?.material,scale:r.scale??peer?.scale,variant:r.variant??peer?.variant,alias:defaultAlias(plan,r,dest.results),choices:classificationChoices(plan,r,dest.results)};}).filter(r=>r.choices.length);}
+// Only a current editable classification row can authorize a file action.
+// Renderer input is a fingerprint, not a filesystem path.
+export async function resolveClassificationFile(plan,dest,key,downloadRoot){
+ const choices=reviewClassificationRows(plan,dest).filter(r=>r.key===key);
+ const matches=dest.results.filter(r=>r.destinationStatus==='review'&&printable(r)&&fingerprint(r)===key);
+ if(choices.length!==1||matches.length!==1)throw Error('Classification evidence changed or is ambiguous. Reopen Resolve files.');
+ return verifiedReviewPath(dest,matches[0],downloadRoot);
+}
 export function validateClassificationDecisions(plan,dest,requests){if(!Array.isArray(requests)||!requests.length||requests.length>1000)throw Error('Select one or more files to resolve.');const rows=reviewClassificationRows(plan,dest),seen=new Set();return requests.map(req=>{const row=rows.find(r=>r.key===req.key);if(!row||seen.has(req.key))throw Error('Classification evidence changed or duplicated.');seen.add(req.key);const choice=row.choices.find(c=>['modelId','material','scale','variant'].every(k=>c[k]===req[k]));if(!choice)throw Error('Choose an advertised model, material, scale and variant.');const alias=String(req.alias??'').trim();if(alias.length<1||alias.length>180||/[\\/\x00-\x1f]/.test(alias)||!prefixLength(memberLabel(win32.basename(row.filename)),[alias]))throw Error('Alias must match the start of the source filename.');return {key:req.key,...choice,alias};});}
 export function applyClassificationDecisions(plan,report,decisions=[]){
  const byKey=new Map(decisions.map(d=>[d.key,d]));
